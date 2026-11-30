@@ -5,6 +5,9 @@
   var socket = null, retryTimer = null, retryDelay = 1000, requestId = 0;
   var pending = {}, token = "", myLogin = "", chats = [], currentChat = null;
   var oldestMessageId = null, canLoadMore = false, activeTab = "all", currentFilter = "";
+  var history = [], knownIds = {};   // сообщения открытого чата без повторов, по возрастанию id
+  var chatVersion = 0;               // растёт при смене чата: опоздавшие ответы отбрасываются
+  var syncAfter = null, syncRun = 0, syncTimer = null; // с какого id дочитывать пропущенное
   var el = function (id) { return document.getElementById(id); };
 
   function text(node, value) { node.textContent = value == null ? "" : String(value); }
@@ -41,32 +44,66 @@
   }
   function connect() {
     if (socket && (socket.readyState === 0 || socket.readyState === 1)) return;
-    try { socket = new WebSocket(API); }
+    var ws;
+    try { ws = new WebSocket(API); }
     catch (e) { scheduleReconnect(); return; }
-    socket.onopen = function () {
-      retryDelay = 1000; setStatus(true, "Подключено");
-      if (token) {
-        request("resume", { token: token }).then(function (result) {
-          myLogin = result.login || myLogin; afterLogin();
-        }).catch(function () {
-          token = ""; try { window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
-          show(el("loginScreen")); hide(el("messenger"));
-        });
-      }
+    socket = ws;
+    ws.onopen = function () {
+      setStatus(true, "Подключено");
+      if (token) resume(ws); else retryDelay = 1000;
     };
-    socket.onmessage = function (event) {
+    ws.onmessage = function (event) {
       var data;
       try { data = JSON.parse(event.data); } catch (e) { return; }
       if (data.type === "reply") {
         var item = pending[data.rid];
         if (item) {
           window.clearTimeout(item.timer); delete pending[data.rid];
-          if (data.ok) item.resolve(data); else item.reject(new Error(data.error || "Ошибка запроса"));
+          if (data.ok) item.resolve(data);
+          else { var failure = new Error(data.error || "Ошибка запроса"); failure.code = data.code; item.reject(failure); }
         }
       } else handleEvent(data);
     };
-    socket.onclose = function () { failPending("Соединение потеряно"); setStatus(false, "Переподключение…"); scheduleReconnect(); };
-    socket.onerror = function () { setStatus(false, "Ошибка соединения"); };
+    ws.onclose = function () { if (socket === ws) dropSocket(); };
+    ws.onerror = function () { if (socket === ws) setStatus(false, "Ошибка соединения"); };
+  }
+  // закрывает соединение (в том числе «молчащее») и планирует новое
+  function dropSocket() {
+    var old = socket;
+    if (!old) return;
+    socket = null;
+    old.onopen = old.onmessage = old.onclose = old.onerror = null;
+    try { old.close(); } catch (e) {}
+    rememberSyncPoint();
+    failPending("Соединение потеряно");
+    setStatus(false, "Переподключение…");
+    scheduleReconnect();
+  }
+  function resume(ws) {
+    var used = token;
+    request("resume", { token: used }).then(function (result) {
+      if (socket !== ws || token !== used) return;
+      retryDelay = 1000;
+      text(el("loginError"), "");
+      myLogin = result.login || myLogin; afterLogin();
+      syncOpenChat();
+    }).catch(function (e) {
+      if (token !== used) return;
+      // выходим, только если сервер подтвердил, что сеанс недействителен
+      if (e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
+      if (socket !== ws && socket) return;
+      if (el("messenger").className.indexOf("hidden") >= 0) text(el("loginError"), "Не удалось восстановить вход, пробуем снова…");
+      else setStatus(false, "Переподключение…");
+      dropSocket();
+    });
+  }
+  function signOut(message) {
+    // в другой вкладке мог войти кто-то ещё: чужой токен не стираем
+    try { if (window.localStorage.getItem("avorerxml-token") === token) window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
+    token = "";
+    closeModal(); closeChat(); el("messages").innerHTML = "";
+    chats = []; el("chatList").innerHTML = "";
+    show(el("loginScreen")); hide(el("messenger")); text(el("loginError"), message || "");
   }
   function scheduleReconnect() {
     if (retryTimer) return;
@@ -139,31 +176,96 @@
     });
   }
   function openChatResult(result) {
-    currentChat = result.chat; oldestMessageId = null; canLoadMore = !!result.more;
+    resetHistory();
+    currentChat = result.chat; canLoadMore = !!result.more;
     text(el("chatTitle"), currentChat.name || "Чат");
     text(el("chatSubtitle"), currentChat.type === "group" ? "Групповой чат" : "личные сообщения");
     text(el("chatAvatar"), (currentChat.name || "X").charAt(0).toUpperCase());
     hide(el("emptyState")); show(el("messageArea")); show(el("sendForm"));
-    el("messages").innerHTML = "";
-    renderMessages(result.messages || [], false);
+    addMessages(result.messages || []);
     if (canLoadMore) show(el("loadOlderButton")); else hide(el("loadOlderButton"));
     el("messenger").className = "messenger chat-open";
     renderChatList();
     scrollBottom();
     refreshLists();
   }
-  function renderMessages(messages, prepend) {
-    var container = el("messages"), html = "", i, m, node;
-    for (i = 0; i < messages.length; i++) {
-      m = messages[i];
-      html += messageHtml(m);
+  function resetHistory() {
+    chatVersion += 1;
+    history = []; knownIds = {}; oldestMessageId = null;
+    syncAfter = null; syncRun += 1; window.clearTimeout(syncTimer);
+    el("messages").innerHTML = "";
+    el("loadOlderButton").disabled = false;
+  }
+  // единственное место, где сообщения попадают на экран: каждое id выводится один раз
+  function addMessages(list) {
+    var fresh = [], i, m, first, last;
+    for (i = 0; i < list.length; i++) {
+      m = list[i];
+      if (!knownIds.hasOwnProperty(m.id)) { knownIds[m.id] = m; fresh.push(m); }
+      else knownIds[m.id].from = m.from;
     }
-    if (prepend) {
-      var oldHeight = el("messageArea").scrollHeight;
-      container.innerHTML = html + container.innerHTML;
-      el("messageArea").scrollTop = el("messageArea").scrollHeight - oldHeight;
-    } else container.innerHTML += html;
-    if (messages.length) oldestMessageId = messages[0].id;
+    if (!fresh.length) return 0;
+    fresh.sort(byId);
+    first = history.length ? history[0].id : null;
+    last = history.length ? history[history.length - 1].id : null;
+    history = history.concat(fresh).sort(byId);
+    oldestMessageId = history[0].id;
+    // обычно новое идёт в конец или в начало; в середину — только пропущенное во время обрыва
+    if (last === null || fresh[0].id > last) el("messages").insertAdjacentHTML("beforeend", htmlFor(fresh));
+    else if (fresh[fresh.length - 1].id < first) el("messages").insertAdjacentHTML("afterbegin", htmlFor(fresh));
+    else el("messages").innerHTML = htmlFor(history);
+    return fresh.length;
+  }
+  function byId(a, b) { return a.id - b.id; }
+  function htmlFor(list) {
+    var html = "", i;
+    for (i = 0; i < list.length; i++) html += messageHtml(list[i]);
+    return html;
+  }
+  function nearBottom() {
+    var area = el("messageArea");
+    return area.scrollHeight - area.scrollTop - area.clientHeight < 80;
+  }
+  // запоминаем, где история была целой, пока новые события не успели прийти после переподключения
+  function rememberSyncPoint() {
+    syncRun += 1; window.clearTimeout(syncTimer);
+    if (currentChat && syncAfter === null) syncAfter = history.length ? history[history.length - 1].id : 0;
+  }
+  // дочитывает всё пропущенное: идём от свежей страницы назад, пока не дойдём до уже известного
+  function syncOpenChat() {
+    if (!currentChat || syncAfter === null) return;
+    var run = ++syncRun, version = chatVersion, chatId = currentChat.id, after = syncAfter, collected = [];
+    window.clearTimeout(syncTimer);
+    function outdated() { return run !== syncRun || version !== chatVersion; }
+    function take(result) {
+      if (outdated()) return null;
+      var page = result.messages || [];
+      collected = page.concat(collected);
+      if (result.more && page.length && page[0].id > after) {
+        return request("history", { chatId: chatId, before: page[0].id }).then(take);
+      }
+      // добавляем всё разом, чтобы при новой ошибке не осталось дыры в середине
+      var stick = nearBottom(), area = el("messageArea"), fromBottom = area.scrollHeight - area.scrollTop;
+      // в пустом чате пагинация ещё не начиналась
+      if (!history.length) {
+        canLoadMore = !!result.more;
+        if (canLoadMore) show(el("loadOlderButton")); else hide(el("loadOlderButton"));
+      }
+      syncAfter = null;
+      if (addMessages(collected)) { if (stick) scrollBottom(); else area.scrollTop = area.scrollHeight - fromBottom; }
+      refreshLists();
+      return null;
+    }
+    request("open", { chatId: chatId }).then(function (result) {
+      if (outdated()) return null;
+      currentChat = result.chat;
+      text(el("chatTitle"), currentChat.name || "Чат");
+      return take(result);
+    }).catch(function (e) {
+      if (outdated()) return;
+      if (e.code === "no_chat") { closeChat(); refreshLists(); return; } // чат удалён, пока не было связи
+      syncTimer = window.setTimeout(syncOpenChat, 3000);
+    });
   }
   function messageHtml(m) {
     var mine = m.from && m.from.toLowerCase() === myLogin.toLowerCase();
@@ -182,34 +284,41 @@
     var chatId = currentChat.id;
     input.value = "";
     request("send", { chatId: chatId, text: value }).then(function (result) {
-      if (currentChat && currentChat.id === chatId && result.message) { renderMessages([result.message], false); scrollBottom(); }
+      if (currentChat && currentChat.id === chatId && result.message) { addMessages([result.message]); scrollBottom(); }
     }).catch(function (e) { showError(e); input.value = value; });
     return false;
   }
   function loadOlder() {
-    if (!currentChat || !oldestMessageId) return;
+    if (!currentChat || !oldestMessageId || el("loadOlderButton").disabled) return;
+    var version = chatVersion;
     el("loadOlderButton").disabled = true;
     request("history", { chatId: currentChat.id, before: oldestMessageId }).then(function (result) {
-      canLoadMore = !!result.more; renderMessages(result.messages || [], true);
+      if (version !== chatVersion) return; // пока ждали, открыли другой чат
+      var area = el("messageArea"), fromBottom = area.scrollHeight - area.scrollTop;
+      canLoadMore = !!result.more;
       if (!canLoadMore) hide(el("loadOlderButton"));
+      addMessages(result.messages || []);
+      area.scrollTop = area.scrollHeight - fromBottom;
       el("loadOlderButton").disabled = false;
-    }).catch(function (e) { el("loadOlderButton").disabled = false; showError(e); });
+    }).catch(function (e) {
+      if (version !== chatVersion) return;
+      el("loadOlderButton").disabled = false; showError(e);
+    });
   }
   function handleEvent(data) {
     if (data.type === "message") {
       if (currentChat && data.message && data.message.chatId === currentChat.id) {
-        renderMessages([data.message], false);
-        scrollBottom();
+        if (addMessages([data.message])) scrollBottom();
         request("open", { chatId: currentChat.id }).then(function () { refreshLists(); }).catch(function () {});
       } else refreshLists();
     } else if (data.type === "invited" || data.type === "group_event" || data.type === "left") {
       refreshLists();
       if (data.type === "left" && currentChat && currentChat.id === data.chatId) closeChat();
     } else if (data.type === "kicked") {
-      token = ""; try { window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
-      show(el("loginScreen")); hide(el("messenger")); text(el("loginError"), "Сессия завершена. Войдите снова.");
+      signOut("Сессия завершена. Войдите снова.");
     } else if (data.type === "renamed") {
       if (data.from === myLogin) myLogin = data.to;
+      for (var i = 0; i < history.length; i++) if (history[i].from === data.from) history[i].from = data.to;
       refreshLists();
     } else if (data.type === "chat_deleted") {
       if (currentChat && currentChat.id === data.chatId) closeChat();
@@ -217,7 +326,8 @@
     }
   }
   function closeChat() {
-    currentChat = null; el("messenger").className = "messenger";
+    resetHistory(); currentChat = null;
+    el("messenger").className = el("messenger").className.indexOf("hidden") >= 0 ? "messenger hidden" : "messenger";
     hide(el("messageArea")); hide(el("sendForm")); show(el("emptyState")); renderChatList();
   }
   function showError(error) {
@@ -294,8 +404,7 @@
     };
     el("logoutButton").onclick = function () {
       request("logout", {}).then(function () {}).catch(function () {});
-      token = ""; try { window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
-      closeModal(); closeChat(); show(el("loginScreen")); hide(el("messenger"));
+      signOut("");
     };
   }
 
@@ -371,6 +480,18 @@
     var j; for (j = 0; j < tabs.length; j++) tabs[j].className = "tab";
     this.className = "tab active"; activeTab = this.getAttribute("data-tab"); renderChatList();
   };
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    if (!socket) {
+      window.clearTimeout(retryTimer); retryTimer = null; retryDelay = 1000; connect();
+      return;
+    }
+    if (socket.readyState !== 1 || !token) return;
+    var checked = socket;
+    var timer = window.setTimeout(function () { if (socket === checked) dropSocket(); }, 5000);
+    function alive() { window.clearTimeout(timer); }
+    request("whoami", {}).then(alive, function (e) { if (e.code) alive(); });
+  });
   try {
     token = window.localStorage.getItem("avorerxml-token") || "";
     if (window.localStorage.getItem("avorerxml-theme") === "dark") document.body.className += " dark";
