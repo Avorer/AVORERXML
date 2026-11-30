@@ -162,3 +162,48 @@ body.dark .auth-mode.active {
   color:#66adff;
   box-shadow:none;
 }
+
+
+/* Исправление расположения формы авторизации */
+.login-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.login-card {
+  display: block;
+  flex: 0 0 auto;
+  width: 360px;
+  max-width: 100%;
+  margin: 0;
+}
+
+.auth-switch {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  width: 100%;
+}
+
+.auth-mode {
+  display: block;
+  flex: 1 1 50%;
+  width: 50%;
+  min-width: 0;
+}
+
+.login-card input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.login-card .primary-button.full {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
