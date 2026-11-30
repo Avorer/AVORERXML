@@ -351,14 +351,35 @@
       request("createGroup", { name: name }).then(function (result) { closeModal(); refreshLists(); openChatResult(result); }).catch(showError);
     };
   }
+  // значки и разметка окон «⋮»; имена людей и групп всегда проходят через escapeHtml
+  var ICONS = {
+    invite: "M15 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM19 8v6M16 11h6",
+    members: "M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM22 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75",
+    leave: "M10 20H5a1 1 0 01-1-1V5a1 1 0 011-1h5M16 16l4-4-4-4M20 12H9",
+    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"
+  };
+  function icon(name) {
+    return '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></svg>';
+  }
+  function actionButton(id, className, iconName, label) {
+    return '<button id="' + id + '" class="' + className + '" type="button">' + icon(iconName) + '<span>' + label + '</span></button>';
+  }
   function chatInfoModal() {
     if (!currentChat) return;
-    var html = '<h3>' + escapeHtml(currentChat.name) + '</h3>';
-    if (currentChat.type === "group") {
-      html += '<button id="inviteMember" class="modal-action" type="button">Пригласить участника</button><button id="showMembers" class="modal-action" type="button">Список участников</button><button id="leaveGroup" class="modal-action" type="button">Покинуть группу</button>';
-    } else html += '<p class="muted">Личный диалог</p><button id="deleteDialog" class="modal-action" type="button" style="color:#d64b4b">Удалить переписку у обоих</button>';
+    var group = currentChat.type === "group";
+    var html = '<div class="profile"><div class="avatar profile-avatar' + (group ? ' group' : '') + '">' +
+      escapeHtml((currentChat.name || "X").charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
+      '<div class="profile-type">' + (group ? 'Групповой чат' : 'Личный диалог') + '</div></div>';
+    if (group) {
+      html += '<div class="action-list">' + actionButton("inviteMember", "modal-action", "invite", "Пригласить участника") +
+        actionButton("showMembers", "modal-action", "members", "Список участников") + '</div>' +
+        actionButton("leaveGroup", "danger-button", "leave", "Покинуть группу");
+    } else {
+      html += actionButton("deleteDialog", "danger-button", "trash", "Удалить переписку у обоих") +
+        '<div class="danger-note">Сообщения исчезнут у вас и у собеседника. Восстановить их нельзя.</div>';
+    }
     openModal(html);
-    if (currentChat.type === "group") {
+    if (group) {
       el("inviteMember").onclick = inviteModal;
       el("showMembers").onclick = membersModal;
       el("leaveGroup").onclick = function () {
@@ -388,11 +409,14 @@
   }
   function membersModal() {
     request("members", { chatId: currentChat.id }).then(function (result) {
-      var html = '<h3>Участники</h3>', i, m;
-      for (i = 0; i < (result.members || []).length; i++) {
-        m = result.members[i]; html += '<div class="member-line">' + escapeHtml(m.login) + (m.online ? ' · <span style="color:#36b779">в сети</span>' : '') + '</div>';
+      var members = result.members || [], html = '<h3>Участники · ' + members.length + '</h3><div class="member-list">', i, m;
+      for (i = 0; i < members.length; i++) {
+        m = members[i];
+        html += '<div class="member-line"><div class="avatar">' + escapeHtml(m.login.charAt(0).toUpperCase()) + '</div>' +
+          '<div class="member-text"><div class="member-name">' + escapeHtml(m.login) + '</div>' +
+          '<div class="member-status' + (m.online ? ' online">в сети' : '">не в сети') + '</div></div></div>';
       }
-      openModal(html);
+      openModal(html + '</div>');
     }).catch(showError);
   }
   function showToast(message) { openModal('<p>' + escapeHtml(message) + '</p><button id="toastOk" class="primary-button full" type="button">ОК</button>'); el("toastOk").onclick = closeModal; }
