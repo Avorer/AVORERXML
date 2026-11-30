@@ -101,7 +101,7 @@
     // в другой вкладке мог войти кто-то ещё: чужой токен не стираем
     try { if (window.localStorage.getItem("avorerxml-token") === token) window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
     token = "";
-    closeModal(); closeChat(); el("messages").innerHTML = "";
+    closeMenu(); closeModal(); closeChat(); el("messageInput").value = ""; fitInput(); el("messages").innerHTML = "";
     chats = []; el("chatList").innerHTML = "";
     show(el("loginScreen")); hide(el("messenger")); text(el("loginError"), message || "");
   }
@@ -176,6 +176,7 @@
     });
   }
   function openChatResult(result) {
+    closeMenu();
     resetHistory();
     currentChat = result.chat; canLoadMore = !!result.more;
     text(el("chatTitle"), currentChat.name || "Чат");
@@ -282,10 +283,10 @@
     var input = el("messageInput"), value = input.value.replace(/^\s+|\s+$/g, "");
     if (!value || !currentChat) return false;
     var chatId = currentChat.id;
-    input.value = "";
+    input.value = ""; fitInput();
     request("send", { chatId: chatId, text: value }).then(function (result) {
       if (currentChat && currentChat.id === chatId && result.message) { addMessages([result.message]); scrollBottom(); }
-    }).catch(function (e) { showError(e); input.value = value; });
+    }).catch(function (e) { showError(e); input.value = value; fitInput(); });
     return false;
   }
   function loadOlder() {
@@ -395,17 +396,50 @@
     }).catch(showError);
   }
   function showToast(message) { openModal('<p>' + escapeHtml(message) + '</p><button id="toastOk" class="primary-button full" type="button">ОК</button>'); el("toastOk").onclick = closeModal; }
-  function settingsModal() {
-    openModal('<h3>Настройки</h3><button id="themeToggle" class="modal-action" type="button">Переключить светлую / тёмную тему</button><button id="logoutButton" class="modal-action" type="button">Выйти из аккаунта</button><p class="muted">AVORERXML · Blue</p>');
-    el("themeToggle").onclick = function () {
-      if (document.body.className.indexOf("dark") >= 0) document.body.className = document.body.className.replace("dark", "");
-      else document.body.className += " dark";
-      try { window.localStorage.setItem("avorerxml-theme", document.body.className.indexOf("dark") >= 0 ? "dark" : "light"); } catch (e) {}
-    };
-    el("logoutButton").onclick = function () {
-      request("logout", {}).then(function () {}).catch(function () {});
-      signOut("");
-    };
+  var THEMES = ["light", "dark", "green", "amber", "white", "synth"];
+  function applyTheme(name) {
+    var options = document.getElementsByClassName("theme-option"), i, on;
+    if (THEMES.indexOf(name) < 0) name = "light";
+    // цветные темы строятся поверх тёмной
+    document.body.className = name === "light" ? "" : name === "dark" ? "dark" : "dark theme-" + name;
+    for (i = 0; i < options.length; i++) {
+      on = options[i].getAttribute("data-theme") === name;
+      options[i].className = on ? "menu-item theme-option active" : "menu-item theme-option";
+      options[i].setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+  function chooseTheme() {
+    var name = this.getAttribute("data-theme");
+    applyTheme(name);
+    try { window.localStorage.setItem("avorerxml-theme", name); } catch (e) {}
+  }
+  function closeMenu() {
+    hide(el("menu")); hide(el("menuBackdrop"));
+    el("menuButton").setAttribute("aria-expanded", "false");
+  }
+  function toggleMenu() {
+    if (el("menu").className.indexOf("hidden") < 0) { closeMenu(); return; }
+    show(el("menu")); show(el("menuBackdrop"));
+    el("menuButton").setAttribute("aria-expanded", "true");
+  }
+  function logout() {
+    request("logout", {}).then(function () {}).catch(function () {});
+    signOut("");
+  }
+  // поле растёт вместе с числом строк, не больше четырёх видимых
+  function fitInput() {
+    var extra = (Math.min(4, el("messageInput").value.split("\n").length) - 1) * 21;
+    var stick = nearBottom();
+    el("messageInput").style.height = (45 + extra) + "px";
+    el("sendForm").style.height = (62 + extra) + "px";
+    el("messageArea").style.bottom = (62 + extra) + "px";
+    if (stick) scrollBottom();
+  }
+  function onMessageKey(event) {
+    // Enter отправляет, Shift+Enter переносит строку; во время набора через IME не вмешиваемся
+    if (event.keyCode !== 13 || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    sendMessage();
   }
 
   var authMode = "login";
@@ -470,10 +504,16 @@
   el("loadOlderButton").onclick = loadOlder;
   el("newChatButton").onclick = newChatModal;
   el("chatMoreButton").onclick = chatInfoModal;
-  el("settingsButton").onclick = settingsModal;
   el("modalClose").onclick = closeModal;
   el("backButton").onclick = closeChat;
-  el("menuButton").onclick = settingsModal;
+  el("menuButton").onclick = toggleMenu;
+  el("menuBackdrop").onclick = closeMenu;
+  el("logoutButton").onclick = logout;
+  var themeOptions = document.getElementsByClassName("theme-option"), oi;
+  for (oi = 0; oi < themeOptions.length; oi++) themeOptions[oi].onclick = chooseTheme;
+  el("messageInput").onkeydown = onMessageKey;
+  el("messageInput").oninput = fitInput;
+  document.addEventListener("keydown", function (event) { if (event.keyCode === 27) closeMenu(); });
   el("searchInput").onkeyup = function () { currentFilter = this.value; renderChatList(); };
   var tabs = document.getElementsByClassName("tab"), ti;
   for (ti = 0; ti < tabs.length; ti++) tabs[ti].onclick = function () {
@@ -494,7 +534,7 @@
   });
   try {
     token = window.localStorage.getItem("avorerxml-token") || "";
-    if (window.localStorage.getItem("avorerxml-theme") === "dark") document.body.className += " dark";
+    applyTheme(window.localStorage.getItem("avorerxml-theme") || "light");
   } catch (e) {}
   connect();
 }());
