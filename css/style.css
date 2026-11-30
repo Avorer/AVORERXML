@@ -114,3 +114,51 @@ body.dark .tab.active { color:#66adff; border-color:#66adff; }
   .login-card label { margin-top:10px; }
   .primary-button { margin-top:12px; }
 }
+
+/* Переключатель входа и регистрации */
+.auth-switch {
+  display:table;
+  width:100%;
+  table-layout:fixed;
+  margin:18px 0 8px;
+  padding:3px;
+  background:#edf2f7;
+  border-radius:9px;
+}
+
+.auth-mode {
+  display:table-cell;
+  width:50%;
+  border:0;
+  border-radius:7px;
+  padding:10px 5px;
+  background:transparent;
+  color:#657386;
+  font-size:14px;
+  font-weight:600;
+  cursor:pointer;
+}
+
+.auth-mode.active {
+  background:#fff;
+  color:#2678d8;
+  box-shadow:0 1px 4px rgba(20,40,65,.12);
+}
+
+#repeatPasswordInput {
+  margin-bottom:2px;
+}
+
+body.dark .auth-switch {
+  background:#17212b;
+}
+
+body.dark .auth-mode {
+  color:#aab8c6;
+}
+
+body.dark .auth-mode.active {
+  background:#34495c;
+  color:#66adff;
+  box-shadow:none;
+}

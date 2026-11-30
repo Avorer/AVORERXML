@@ -266,16 +266,62 @@
     };
   }
 
+  var authMode = "login";
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    el("loginModeButton").className = mode === "login" ? "auth-mode active" : "auth-mode";
+    el("registerModeButton").className = mode === "register" ? "auth-mode active" : "auth-mode";
+    text(el("authDescription"), mode === "login" ? "Войдите в свой аккаунт" : "Создайте новый аккаунт");
+    text(el("authSubmitButton"), mode === "login" ? "Войти" : "Создать аккаунт");
+    el("repeatPasswordLabel").className = mode === "register" ? "" : "hidden";
+    el("repeatPasswordInput").className = mode === "register" ? "" : "hidden";
+    el("repeatPasswordInput").required = mode === "register";
+    el("repeatPasswordInput").value = "";
+    text(el("loginError"), "");
+  }
+
+  el("loginModeButton").onclick = function () { setAuthMode("login"); };
+  el("registerModeButton").onclick = function () { setAuthMode("register"); };
+
   el("loginForm").onsubmit = function (event) {
     if (event && event.preventDefault) event.preventDefault();
-    var login = el("loginInput").value.replace(/^\s+|\s+$/g, ""), password = el("passwordInput").value;
+
+    var login = el("loginInput").value.replace(/^\s+|\s+$/g, "");
+    var password = el("passwordInput").value;
+    var repeatPassword = el("repeatPasswordInput").value;
+
     text(el("loginError"), "");
-    if (!socket || socket.readyState !== 1) { text(el("loginError"), "Нет соединения с сервером. Подождите…"); return false; }
-    request("login", { login: login, password: password }).then(function (result) {
-      token = result.token; myLogin = result.login;
+
+    if (authMode === "register") {
+      if (password.length < 8 || password.length > 128) {
+        text(el("loginError"), "Пароль должен содержать от 8 до 128 символов.");
+        return false;
+      }
+      if (password !== repeatPassword) {
+        text(el("loginError"), "Пароли не совпадают.");
+        return false;
+      }
+    }
+
+    if (!socket || socket.readyState !== 1) {
+      text(el("loginError"), "Нет соединения с сервером. Подождите…");
+      return false;
+    }
+
+    var action = authMode === "register" ? "register" : "login";
+
+    request(action, { login: login, password: password }).then(function (result) {
+      token = result.token;
+      myLogin = result.login;
       try { window.localStorage.setItem("avorerxml-token", token); } catch (e) {}
-      el("passwordInput").value = ""; afterLogin();
-    }).catch(function (e) { text(el("loginError"), e.message); });
+      el("passwordInput").value = "";
+      el("repeatPasswordInput").value = "";
+      afterLogin();
+    }).catch(function (e) {
+      text(el("loginError"), e.message);
+    });
+
     return false;
   };
   el("sendForm").onsubmit = sendMessage;

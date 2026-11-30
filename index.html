@@ -14,12 +14,18 @@
       <form id="loginForm" class="login-card">
         <div class="brand-mark">X</div>
         <h1>AVORERXML</h1>
-        <p class="muted">Войдите в свой аккаунт</p>
+        <p id="authDescription" class="muted">Войдите в свой аккаунт</p>
+        <div class="auth-switch">
+          <button id="loginModeButton" class="auth-mode active" type="button">Войти</button>
+          <button id="registerModeButton" class="auth-mode" type="button">Регистрация</button>
+        </div>
         <label for="loginInput">Логин</label>
         <input id="loginInput" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
         <label for="passwordInput">Пароль</label>
         <input id="passwordInput" name="password" type="password" autocomplete="current-password" required>
-        <button class="primary-button full" type="submit">Войти</button>
+        <label id="repeatPasswordLabel" class="hidden" for="repeatPasswordInput">Повторите пароль</label>
+        <input id="repeatPasswordInput" class="hidden" name="repeatPassword" type="password" autocomplete="new-password">
+        <button id="authSubmitButton" class="primary-button full" type="submit">Войти</button>
         <div id="loginError" class="error-text" aria-live="polite"></div>
         <div class="login-foot">Защищённое подключение</div>
       </form>
