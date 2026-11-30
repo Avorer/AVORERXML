@@ -79,14 +79,12 @@
     refreshLists();
   }
   function refreshLists() {
-    var jobs = [request("groups", {}), request("users", { query: "" })];
+    var jobs = [request("dialogs", {}), request("groups", {})];
     Promise.all(jobs).then(function (results) {
-      var groups = results[0].groups || [], users = results[1].users || [];
+      var dialogs = results[0].dialogs || [], groups = results[1].groups || [];
       var next = [], i;
-      for (i = 0; i < users.length; i++) {
-        if (users[i].login && users[i].login.toLowerCase() !== myLogin.toLowerCase()) {
-          next.push({ id: "user:" + users[i].login, type: "user", name: users[i].login, online: users[i].online });
-        }
+      for (i = 0; i < dialogs.length; i++) {
+        next.push({ id: "user:" + dialogs[i].name, type: "user", name: dialogs[i].name });
       }
       for (i = 0; i < groups.length; i++) {
         next.push({ id: groups[i].id, type: "group", name: groups[i].name, count: groups[i].count });
@@ -134,6 +132,7 @@
     el("messenger").className = "messenger chat-open";
     renderChatList();
     scrollBottom();
+    refreshLists();
   }
   function renderMessages(messages, prepend) {
     var container = el("messages"), html = "", i, m, node;
