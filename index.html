@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#2678d8">
+  <meta name="description" content="AVORERXML — современный интерфейс мессенджера AVORERXM">
+  <title>AVORERXML</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <section id="loginScreen" class="login-screen">
+      <form id="loginForm" class="login-card">
+        <div class="brand-mark">X</div>
+        <h1>AVORERXML</h1>
+        <p class="muted">Войдите в свой аккаунт</p>
+        <label for="loginInput">Логин</label>
+        <input id="loginInput" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label for="passwordInput">Пароль</label>
+        <input id="passwordInput" name="password" type="password" autocomplete="current-password" required>
+        <button class="primary-button full" type="submit">Войти</button>
+        <div id="loginError" class="error-text" aria-live="polite"></div>
+        <div class="login-foot">Защищённое подключение</div>
+      </form>
+    </section>
+
+    <section id="messenger" class="messenger hidden">
+      <aside id="sidebar" class="sidebar">
+        <header class="side-header">
+          <button id="menuButton" class="icon-button" type="button" aria-label="Меню">☰</button>
+          <div class="side-brand">AVORER<span>XML</span></div>
+          <button id="newChatButton" class="icon-button blue-icon" type="button" aria-label="Новый чат">＋</button>
+        </header>
+        <div class="search-wrap">
+          <input id="searchInput" type="search" placeholder="Поиск" autocomplete="off">
+        </div>
+        <div class="side-tabs">
+          <button class="tab active" data-tab="all" type="button">Все</button>
+          <button class="tab" data-tab="private" type="button">Личные</button>
+          <button class="tab" data-tab="groups" type="button">Группы</button>
+        </div>
+        <div id="chatList" class="chat-list"></div>
+        <footer class="side-footer">
+          <span id="connectionStatus" class="status-dot offline"></span>
+          <span id="statusText">Нет соединения</span>
+          <button id="settingsButton" class="text-button" type="button">Настройки</button>
+        </footer>
+      </aside>
+
+      <main id="chatPanel" class="chat-panel">
+        <header class="chat-header">
+          <button id="backButton" class="icon-button back-button" type="button" aria-label="Назад">‹</button>
+          <div class="avatar" id="chatAvatar">X</div>
+          <div class="chat-heading">
+            <div id="chatTitle" class="chat-title">Выберите чат</div>
+            <div id="chatSubtitle" class="chat-subtitle">AVORERXML</div>
+          </div>
+          <button id="chatMoreButton" class="icon-button" type="button" aria-label="Информация">⋮</button>
+        </header>
+        <div id="emptyState" class="empty-state">
+          <div class="empty-logo">X</div>
+          <h2>Добро пожаловать в AVORERXML</h2>
+          <p>Выберите чат слева или начните новый диалог.</p>
+        </div>
+        <div id="messageArea" class="message-area hidden">
+          <button id="loadOlderButton" class="load-older hidden" type="button">Загрузить предыдущие сообщения</button>
+          <div id="messages" class="messages"></div>
+        </div>
+        <form id="sendForm" class="composer hidden">
+          <textarea id="messageInput" rows="1" maxlength="2000" placeholder="Сообщение" autocomplete="off"></textarea>
+          <button class="send-button" type="submit" aria-label="Отправить">➤</button>
+        </form>
+      </main>
+    </section>
+  </div>
+
+  <div id="modalLayer" class="modal-layer hidden">
+    <div class="modal-card">
+      <button id="modalClose" class="modal-close" type="button">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
