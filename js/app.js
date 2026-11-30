@@ -84,11 +84,27 @@
       var dialogs = results[0].dialogs || [], groups = results[1].groups || [];
       var next = [], i;
       for (i = 0; i < dialogs.length; i++) {
-        next.push({ id: "user:" + dialogs[i].name, type: "user", name: dialogs[i].name });
+        next.push({
+          id: "user:" + dialogs[i].name, chatId: dialogs[i].id,
+          type: "user", name: dialogs[i].name,
+          unread: Number(dialogs[i].unread) || 0,
+          lastMessageAt: Number(dialogs[i].lastMessageAt) || 0,
+          lastMessage: dialogs[i].lastMessage || ""
+        });
       }
       for (i = 0; i < groups.length; i++) {
-        next.push({ id: groups[i].id, type: "group", name: groups[i].name, count: groups[i].count });
+        next.push({
+          id: groups[i].id, chatId: groups[i].id,
+          type: "group", name: groups[i].name, count: groups[i].count,
+          unread: Number(groups[i].unread) || 0,
+          lastMessageAt: Number(groups[i].lastMessageAt) || 0,
+          lastMessage: groups[i].lastMessage || ""
+        });
       }
+      next.sort(function (a, b) {
+        if (a.unread !== b.unread) return b.unread - a.unread;
+        return b.lastMessageAt - a.lastMessageAt;
+      });
       chats = next; renderChatList();
     }).catch(function (e) { setStatus(false, e.message); });
   }
@@ -100,7 +116,9 @@
       typeOk = activeTab === "all" || (activeTab === "groups" && item.type === "group") || (activeTab === "private" && item.type === "user");
       if (!typeOk || (q && item.name.toLowerCase().indexOf(q) < 0)) continue;
       html += '<div class="chat-item' + (currentChat && ((item.type === "group" && currentChat.id === item.id) || (item.type === "user" && currentChat.type === "dm" && currentChat.name === item.name)) ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '">' +
-        '<div class="avatar">' + escapeHtml(item.name.charAt(0).toUpperCase()) + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' + (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : (item.online ? "в сети" : "личный чат")) + '</div></div></div>';
+        '<div class="avatar">' + escapeHtml(item.name.charAt(0).toUpperCase()) + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
+        escapeHtml(item.lastMessage || (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : "личный чат")) +
+        '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
     }
     if (!html) html = '<div class="chat-item"><div class="chat-item-preview">Ничего не найдено</div></div>';
     list.innerHTML = html;
@@ -179,8 +197,11 @@
   }
   function handleEvent(data) {
     if (data.type === "message") {
-      if (currentChat && data.message && data.message.chatId === currentChat.id) { renderMessages([data.message], false); scrollBottom(); }
-      refreshLists();
+      if (currentChat && data.message && data.message.chatId === currentChat.id) {
+        renderMessages([data.message], false);
+        scrollBottom();
+        request("open", { chatId: currentChat.id }).then(function () { refreshLists(); }).catch(function () {});
+      } else refreshLists();
     } else if (data.type === "invited" || data.type === "group_event" || data.type === "left") {
       refreshLists();
       if (data.type === "left" && currentChat && currentChat.id === data.chatId) closeChat();
@@ -189,6 +210,9 @@
       show(el("loginScreen")); hide(el("messenger")); text(el("loginError"), "Сессия завершена. Войдите снова.");
     } else if (data.type === "renamed") {
       if (data.from === myLogin) myLogin = data.to;
+      refreshLists();
+    } else if (data.type === "chat_deleted") {
+      if (currentChat && currentChat.id === data.chatId) closeChat();
       refreshLists();
     }
   }
@@ -221,7 +245,7 @@
     var html = '<h3>' + escapeHtml(currentChat.name) + '</h3>';
     if (currentChat.type === "group") {
       html += '<button id="inviteMember" class="modal-action" type="button">Пригласить участника</button><button id="showMembers" class="modal-action" type="button">Список участников</button><button id="leaveGroup" class="modal-action" type="button">Покинуть группу</button>';
-    } else html += '<p class="muted">Личный диалог</p>';
+    } else html += '<p class="muted">Личный диалог</p><button id="deleteDialog" class="modal-action" type="button" style="color:#d64b4b">Удалить переписку у обоих</button>';
     openModal(html);
     if (currentChat.type === "group") {
       el("inviteMember").onclick = inviteModal;
@@ -229,6 +253,16 @@
       el("leaveGroup").onclick = function () {
         if (!window.confirm("Покинуть эту группу?")) return;
         request("leave", { chatId: currentChat.id }).then(function () { closeModal(); closeChat(); refreshLists(); }).catch(showError);
+      };
+    } else {
+      el("deleteDialog").onclick = function () {
+        var id = currentChat.id;
+        if (!window.confirm("Удалить переписку у вас и собеседника? Все сообщения будут удалены без возможности восстановления.")) return;
+        request("deleteDm", { chatId: id }).then(function () {
+          closeModal();
+          closeChat();
+          refreshLists();
+        }).catch(showError);
       };
     }
   }

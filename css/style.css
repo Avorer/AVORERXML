@@ -253,3 +253,23 @@ body.dark .auth-mode.active {
     padding: 22px 18px;
   }
 }
+
+/* Счётчик непрочитанных сообщений */
+.chat-item { position:relative; padding-right:48px; }
+.chat-item-text { min-width:0; }
+.unread-badge {
+  position:absolute;
+  right:13px;
+  top:25px;
+  min-width:21px;
+  height:21px;
+  line-height:21px;
+  padding:0 6px;
+  border-radius:12px;
+  background:#2678d8;
+  color:#fff;
+  text-align:center;
+  font-size:11px;
+  font-weight:bold;
+}
+body.dark .unread-badge { background:#398de8; color:#fff; }
