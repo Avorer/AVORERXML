@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#517da2">
   <meta name="description" content="AVORERXML — современный интерфейс мессенджера AVORERXM">
   <title>AVORERXML</title>
-  <link rel="stylesheet" href="css/style.css?v=10">
+  <link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
   <div id="app" class="app">
@@ -35,20 +35,15 @@
     <section id="messenger" class="messenger hidden">
       <aside id="sidebar" class="sidebar">
         <header class="side-header">
-          <button id="menuButton" class="icon-button" type="button" aria-label="Меню" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
           <div class="search-wrap">
             <input id="searchInput" type="search" placeholder="Поиск" aria-label="Поиск" autocomplete="off">
           </div>
+          <button id="menuButton" class="icon-button" type="button" aria-label="Меню" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 3.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4z"/></svg></button>
         </header>
         <div id="menuBackdrop" class="menu-backdrop hidden"></div>
         <div id="menu" class="menu hidden">
-          <div class="menu-title">Тема</div>
-              <button class="menu-item theme-option" type="button" data-theme="light" aria-pressed="false"><span class="swatch swatch-light"></span>Светлая<span class="check">✓</span></button>
-              <button class="menu-item theme-option" type="button" data-theme="dark" aria-pressed="false"><span class="swatch swatch-dark"></span>Тёмная<span class="check">✓</span></button>
-              <button class="menu-item theme-option" type="button" data-theme="green" aria-pressed="false"><span class="swatch swatch-green"></span>Green<span class="check">✓</span></button>
-              <button class="menu-item theme-option" type="button" data-theme="amber" aria-pressed="false"><span class="swatch swatch-amber"></span>Amber<span class="check">✓</span></button>
-              <button class="menu-item theme-option" type="button" data-theme="white" aria-pressed="false"><span class="swatch swatch-white"></span>White<span class="check">✓</span></button>
-              <button class="menu-item theme-option" type="button" data-theme="synth" aria-pressed="false"><span class="swatch swatch-synth"></span>Synth<span class="check">✓</span></button>
+          <button id="themesItem" class="menu-item with-icon" type="button"></button>
+          <button id="accountItem" class="menu-item with-icon" type="button"></button>
           <button id="logoutButton" class="logout-button" type="button">Выйти из аккаунта</button>
         </div>
         <div class="side-tabs">
@@ -102,6 +97,6 @@
     </div>
   </div>
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=10"></script>
+  <script src="js/app.js?v=11"></script>
 </body>
 </html>

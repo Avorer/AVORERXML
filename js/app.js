@@ -428,6 +428,9 @@
     members: "M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM22 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75",
     leave: "M10 20H5a1 1 0 01-1-1V5a1 1 0 011-1h5M16 16l4-4-4-4M20 12H9",
     trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+    user: "M20 21v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M12 12a4 4 0 100-8 4 4 0 000 8z",
+    lock: "M6 11h12v9H6zM8 11V8a4 4 0 018 0v3",
+    palette: "M12 3a9 9 0 100 18c1.2 0 1.7-.9 1.3-1.8-.4-1 .2-2.2 1.5-2.2H17a4 4 0 004-4c0-5-4-10-9-10zM7.5 11h.01M10 7.5h.01M14 7.5h.01",
     chat: "M21 12a8 8 0 01-8 8H4l2-3a8 8 0 1115-5z",
     link: "M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5M14 11a5 5 0 00-7.07 0l-3 3A5 5 0 0011 21.07l1.5-1.5"
   };
@@ -1108,6 +1111,91 @@
     if (!final) el("joinRetry").onclick = processInvite;
   }
 
+  /* ---------- темы и аккаунт ---------- */
+  var THEME_NAMES = [["light", "Светлая"], ["dark", "Тёмная"], ["green", "Green"], ["amber", "Amber"], ["white", "White"], ["synth", "Synth"]];
+  function currentTheme() {
+    var c = document.body.className;
+    return c === "" ? "light" : c === "dark" ? "dark" : c.replace(/^dark theme-/, "");
+  }
+  function themesModal() {
+    var html = '<h3>Темы</h3><div class="theme-list">', i;
+    for (i = 0; i < THEME_NAMES.length; i++) {
+      html += '<button class="menu-item theme-option" type="button" data-theme="' + THEME_NAMES[i][0] + '" aria-pressed="false"><span class="swatch swatch-' + THEME_NAMES[i][0] + '"></span>' + THEME_NAMES[i][1] + '<span class="check">✓</span></button>';
+    }
+    openModal(html + '</div>');
+    var options = el("modalContent").getElementsByClassName("theme-option");
+    for (i = 0; i < options.length; i++) options[i].onclick = chooseTheme;
+    applyTheme(currentTheme());
+  }
+  function accountModal(note) {
+    openModal('<div class="profile"><div class="avatar profile-avatar">' + escapeHtml(myLogin.charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(myLogin) + '</h3><div class="profile-type">Ваш аккаунт</div></div>' +
+      '<div class="action-list">' + actionButton("changeLoginOpen", "modal-action", "user", "Сменить логин") + actionButton("changePasswordOpen", "modal-action", "lock", "Сменить пароль") + '</div>' +
+      '<div id="accountNote" class="ok-text" aria-live="polite"></div>');
+    text(el("accountNote"), note || "");
+    el("changeLoginOpen").onclick = loginChangeModal;
+    el("changePasswordOpen").onclick = passwordChangeModal;
+  }
+  function accountError(e) {
+    if (e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
+    text(el("accountError"), e.message || "Не удалось выполнить действие.");
+  }
+  function loginChangeModal() {
+    openModal('<h3>Сменить логин</h3><div class="account-form"><label for="newLogin">Новый логин</label>' +
+      '<input id="newLogin" type="text" maxlength="24" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">' +
+      '<label for="loginPassword">Текущий пароль</label><input id="loginPassword" type="password" autocomplete="current-password">' +
+      '<div class="account-hint">3–24 символа: латинские буквы, цифры, точка, _ или -.</div>' +
+      '<button id="loginChangeSubmit" class="primary-button full" type="button">Сохранить</button></div>' +
+      '<div id="accountError" class="error-text" aria-live="polite"></div><button id="accountBack" class="plain-button" type="button">Назад</button>');
+    el("accountBack").onclick = function () { accountModal(); };
+    el("loginChangeSubmit").onclick = function () {
+      var login = el("newLogin").value.replace(/^\s+|\s+$/g, "").toLowerCase(), password = el("loginPassword").value, serial = modalSerial, button = el("loginChangeSubmit");
+      text(el("accountError"), "");
+      if (!/^[a-z0-9_.-]{3,24}$/.test(login)) { text(el("accountError"), "Логин: 3–24 символа, латиница, цифры, точка, _ или -."); return; }
+      if (login === myLogin.toLowerCase()) { text(el("accountError"), "Это ваш текущий логин."); return; }
+      if (!password) { text(el("accountError"), "Введите текущий пароль."); return; }
+      button.disabled = true;
+      request("rename", { login: login, password: password }).then(function (result) {
+        applyRename(result.login || login);
+        if (serial === modalSerial) accountModal("Логин изменён");
+      }).catch(function (e) {
+        if (serial !== modalSerial) return;
+        button.disabled = false; el("loginPassword").value = ""; accountError(e);
+      });
+    };
+  }
+  function passwordChangeModal() {
+    openModal('<h3>Сменить пароль</h3><div class="account-form"><label for="oldPassword">Текущий пароль</label><input id="oldPassword" type="password" autocomplete="current-password">' +
+      '<label for="newPassword">Новый пароль</label><input id="newPassword" type="password" autocomplete="new-password">' +
+      '<label for="repeatNewPassword">Повторите новый пароль</label><input id="repeatNewPassword" type="password" autocomplete="new-password">' +
+      '<div class="account-hint">От 8 до 128 символов. На других устройствах придётся войти заново.</div>' +
+      '<button id="passwordChangeSubmit" class="primary-button full" type="button">Сохранить</button></div>' +
+      '<div id="accountError" class="error-text" aria-live="polite"></div><button id="accountBack" class="plain-button" type="button">Назад</button>');
+    el("accountBack").onclick = function () { accountModal(); };
+    el("passwordChangeSubmit").onclick = function () {
+      var old = el("oldPassword").value, next = el("newPassword").value, serial = modalSerial, button = el("passwordChangeSubmit");
+      text(el("accountError"), "");
+      if (!old) { text(el("accountError"), "Введите текущий пароль."); return; }
+      if (next.length < 8 || next.length > 128) { text(el("accountError"), "Новый пароль: от 8 до 128 символов."); return; }
+      if (next !== el("repeatNewPassword").value) { text(el("accountError"), "Пароли не совпадают."); return; }
+      button.disabled = true;
+      request("passwd", { password: old, next: next }).then(function () {
+        if (serial === modalSerial) accountModal("Пароль изменён");
+      }).catch(function (e) {
+        if (serial !== modalSerial) return;
+        button.disabled = false; el("oldPassword").value = ""; accountError(e);
+      });
+    };
+  }
+  // тот же порядок действий, что и при событии renamed от другого моего устройства
+  function applyRename(login) {
+    var old = myLogin, i;
+    renameLinkOwner(login); myLogin = login;
+    for (i = 0; i < history.length; i++) renameInMessage(history[i], old, login);
+    for (i = 0; i < membersList.length; i++) if (membersList[i].login === old) membersList[i].login = login;
+    renamePresence(old, login);
+    refreshLists(); refreshMenu();
+  }
+
   var THEMES = ["light", "dark", "green", "amber", "white", "synth"];
   function applyTheme(name) {
     var options = document.getElementsByClassName("theme-option"), i, on;
@@ -1222,11 +1310,13 @@
   el("menuButton").onclick = toggleMenu;
   el("menuBackdrop").onclick = closeMenu;
   el("logoutButton").onclick = logout;
-  var themeOptions = document.getElementsByClassName("theme-option"), oi;
-  for (oi = 0; oi < themeOptions.length; oi++) themeOptions[oi].onclick = chooseTheme;
+  el("themesItem").innerHTML = icon("palette") + "<span>Темы</span>";
+  el("accountItem").innerHTML = icon("user") + "<span>Аккаунт</span>";
+  el("themesItem").onclick = function () { closeMenu(); themesModal(); };
+  el("accountItem").onclick = function () { closeMenu(); accountModal(); };
   el("messageInput").onkeydown = onMessageKey;
   el("messageInput").oninput = fitInput;
-  document.addEventListener("keydown", function (event) { if (event.keyCode === 27) { closeMenu(); closeMessageMenu(); } });
+  document.addEventListener("keydown", function (event) { if (event.keyCode === 27) { closeMenu(); closeMessageMenu(); if (el("modalLayer").className.indexOf("hidden") < 0) userCloseModal(); } });
   var messagesNode = el("messages");
   messagesNode.addEventListener("contextmenu", onMessageContextMenu);
   messagesNode.addEventListener("touchstart", onTouchStart);
