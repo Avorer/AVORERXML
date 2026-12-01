@@ -163,18 +163,16 @@
     }).catch(function (e) { setStatus(false, e.message); });
   }
   function renderChatList() {
-    var list = el("chatList"), html = "", i, item, q, typeOk, seen;
+    var list = el("chatList"), html = "", i, item, q, typeOk;
     q = currentFilter.toLowerCase();
     for (i = 0; i < chats.length; i++) {
       item = chats[i];
       typeOk = activeTab === "all" || (activeTab === "groups" && item.type === "group") || (activeTab === "private" && item.type === "user");
       if (!typeOk || (q && item.name.toLowerCase().indexOf(q) < 0)) continue;
-      seen = item.type === "user" ? presenceOf(item.name) : null;
-      html += '<div class="chat-item' + (seen ? ' has-seen' : '') + (currentChat && ((item.type === "group" && currentChat.id === item.id) || (item.type === "user" && currentChat.type === "dm" && currentChat.name === item.name)) ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '">' +
+      html += '<div class="chat-item' + (currentChat && ((item.type === "group" && currentChat.id === item.id) || (item.type === "user" && currentChat.type === "dm" && currentChat.name === item.name)) ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '">' +
         '<div class="avatar">' + escapeHtml(item.name.charAt(0).toUpperCase()) + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
         escapeHtml(item.lastMessage || (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : "личный чат")) +
-        '</div>' + (seen ? '<div class="chat-item-seen' + (seen.online ? ' online' : '') + '">' + presenceHtml(seen) + '</div>' : '') +
-        '</div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
+        '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
     }
     if (!html) html = '<div class="chat-item"><div class="chat-item-preview">Ничего не найдено</div></div>';
     list.innerHTML = html;
@@ -651,9 +649,6 @@
       }
     }
     if (changed && modalView === "members") renderMembers();
-    for (i = 0; i < chats.length; i++) {
-      if (chats[i].type === "user" && chats[i].name.toLowerCase() === String(data.login).toLowerCase()) { renderChatList(); break; }
-    }
     updateSubtitle();
   }
   function renamePresence(from, to) {
@@ -700,7 +695,7 @@
   // «5 минут назад» со временем устаревает
   function renderPresence() {
     if (!el("messenger") || el("messenger").className.indexOf("hidden") >= 0) return;
-    renderChatList(); updateSubtitle();
+    updateSubtitle();
     if (modalView === "members" && membersList.length) renderMembers();
   }
 
