@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var API = (window.AVORERXML_CONFIG && window.AVORERXML_CONFIG.websocket) || "wss://xm-api.mazafakers.ru/ws";
+  var API = (window.AVORERXML_CONFIG && window.AVORERXML_CONFIG.websocket) || "wss://xm-api.avorerxml.ru/ws";
   var socket = null, retryTimer = null, retryDelay = 1000, requestId = 0;
   var pending = {}, token = "", myLogin = "", chats = [], currentChat = null;
   var oldestMessageId = null, canLoadMore = false, activeTab = "all", currentFilter = "";
