@@ -132,6 +132,35 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 .member-status { color: #8d969c; font-size: 13px; }
 .member-status.online { color: #2fa844; }
 
+/* ---------- ссылки-приглашения ---------- */
+.invite-notice { margin: 0 0 14px; padding: 10px 12px; border: 1px solid rgba(51, 144, 236, .45); border-radius: 12px; background: rgba(51, 144, 236, .12); font-size: 14px; text-align: center; }
+.invite-card { margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(127, 127, 127, .35); border-radius: 12px; }
+.profile + .invite-card { margin-top: 0; }
+.invite-head, .fact { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: center; align-items: center; }
+.invite-head { margin-bottom: 4px; }
+.invite-title { font-weight: 700; }
+.invite-state { margin-left: 8px; padding: 2px 9px; border-radius: 10px; background: rgba(127, 127, 127, .22); font-size: 12px; font-weight: 700; }
+.invite-card.active .invite-state { background: #2e7d32; color: #fff; }
+.invite-card.revoked .invite-state { background: #c62828; color: #fff; }
+.fact { -webkit-align-items: flex-start; align-items: flex-start; padding: 3px 0; font-size: 14px; }
+.fact-name { margin-right: 10px; opacity: .65; }
+.fact-value { text-align: right; }
+.modal-card .link-input { height: 42px; margin-top: 10px; font-size: 16px; -webkit-user-select: text; user-select: text; }
+.modal-card .invite-card .primary-button { margin-top: 8px; }
+.copy-status { margin-top: 6px; text-align: center; font-size: 13px; }
+.copy-status:empty, .modal-card .error-text:empty { display: none; }
+.invite-note, .invite-empty { margin-top: 8px; opacity: .65; font-size: 13px; text-align: center; }
+.invite-empty { margin: 18px 0 6px; font-size: 14px; }
+.outline-button, .plain-button { display: block; width: 100%; min-height: 44px; margin-top: 10px; padding: 10px; border-radius: 12px; background: transparent; font-weight: 600; }
+.outline-button { border: 1px solid rgba(127, 127, 127, .5); color: inherit; }
+.revoke-button { border: 2px solid #e53935; color: #e53935; }
+.revoke-button:active { background: #e53935; color: #fff; }
+.plain-button { border: 0; color: inherit; opacity: .75; }
+.primary-button:disabled, .outline-button:disabled { opacity: .5; }
+.select-wrap { position: relative; }
+.select-wrap:after { content: ""; position: absolute; top: 19px; right: 16px; width: 7px; height: 7px; border-right: 2px solid #8d969c; border-bottom: 2px solid #8d969c; -webkit-transform: rotate(45deg); transform: rotate(45deg); pointer-events: none; }
+.modal-card select { display: block; width: 100%; height: 48px; padding: 10px 38px 10px 14px; border: 1px solid #dadce0; border-radius: 12px; background: #fff; color: #17212b; font-size: 16px; -webkit-appearance: none; -moz-appearance: none; appearance: none; }
+
 /* ---------- тёмная тема ---------- */
 body.dark, body.dark .login-screen { background: #17212b; color: #f5f5f5; }
 body.dark .sidebar, body.dark .side-footer, body.dark .chat-header, body.dark .composer, body.dark .modal-card { background: #17212b; color: #f5f5f5; }
@@ -140,7 +169,7 @@ body.dark .modal-card { background: #1f2c38; }
 body.dark .modal-action, body.dark .member-line { border-color: #2b3945; color: #f5f5f5; }
 body.dark .action-list { border-color: #2b3945; }
 body.dark .member-status.online { color: #4dcd5e; }
-body.dark input, body.dark .composer textarea, body.dark .login-card input, body.dark .modal-card input { color: #f5f5f5; background: #242f3d; border-color: #344454; }
+body.dark input, body.dark .composer textarea, body.dark .login-card input, body.dark .modal-card input, body.dark .modal-card select { color: #f5f5f5; background: #242f3d; border-color: #344454; }
 body.dark .login-card input:focus, body.dark .modal-card input:focus, body.dark .search-wrap input:focus, body.dark .composer textarea:focus { border-color: #5ea9f0; }
 body.dark .search-wrap input { border-color: transparent; }
 body.dark .auth-switch { background: #0e1621; }
@@ -182,7 +211,7 @@ body.dark .menu-title { color: #8b9aa8; }
 body.theme-green, body.theme-green .login-screen, body.theme-green .chat-panel { background: #0b0f0c; color: #cfe8d6; }
 body.theme-green .sidebar, body.theme-green .side-footer, body.theme-green .chat-header, body.theme-green .composer, body.theme-green .modal-card, body.theme-green .menu, body.theme-green .auth-switch { background: #151b17; color: #cfe8d6; }
 body.theme-green .sidebar, body.theme-green .side-tabs, body.theme-green .side-footer, body.theme-green .chat-header, body.theme-green .composer, body.theme-green .modal-action, body.theme-green .member-line, body.theme-green .menu { border-color: #24302a; }
-body.theme-green input, body.theme-green .composer textarea, body.theme-green .login-card input, body.theme-green .modal-card input { background: #0b0f0c; color: #cfe8d6; border-color: #24302a; }
+body.theme-green input, body.theme-green .composer textarea, body.theme-green .login-card input, body.theme-green .modal-card input, body.theme-green .modal-card select { background: #0b0f0c; color: #cfe8d6; border-color: #24302a; }
 body.theme-green .login-card input:focus, body.theme-green .modal-card input:focus, body.theme-green .search-wrap input:focus, body.theme-green .composer textarea:focus { border-color: #4cf08a; -webkit-box-shadow: none; box-shadow: none; }
 body.theme-green .modal-action, body.theme-green .icon-button, body.theme-green .chat-title, body.theme-green .modal-card h3 { color: #cfe8d6; }
 body.theme-green .muted, body.theme-green .login-foot, body.theme-green .chat-item-preview, body.theme-green .chat-subtitle, body.theme-green .side-footer, body.theme-green .tab, body.theme-green .auth-mode, body.theme-green .menu-title, body.theme-green .modal-card label, body.theme-green .login-card label, body.theme-green .message-time, body.theme-green .message.mine .message-time { color: #7d9787; }
@@ -204,7 +233,7 @@ body.theme-green .message.mine { background: #194028; }
 body.theme-amber, body.theme-amber .login-screen, body.theme-amber .chat-panel { background: #130d04; color: #ffdfa6; }
 body.theme-amber .sidebar, body.theme-amber .side-footer, body.theme-amber .chat-header, body.theme-amber .composer, body.theme-amber .modal-card, body.theme-amber .menu, body.theme-amber .auth-switch { background: #20170a; color: #ffdfa6; }
 body.theme-amber .sidebar, body.theme-amber .side-tabs, body.theme-amber .side-footer, body.theme-amber .chat-header, body.theme-amber .composer, body.theme-amber .modal-action, body.theme-amber .member-line, body.theme-amber .menu { border-color: #3a2b12; }
-body.theme-amber input, body.theme-amber .composer textarea, body.theme-amber .login-card input, body.theme-amber .modal-card input { background: #130d04; color: #ffdfa6; border-color: #3a2b12; }
+body.theme-amber input, body.theme-amber .composer textarea, body.theme-amber .login-card input, body.theme-amber .modal-card input, body.theme-amber .modal-card select { background: #130d04; color: #ffdfa6; border-color: #3a2b12; }
 body.theme-amber .login-card input:focus, body.theme-amber .modal-card input:focus, body.theme-amber .search-wrap input:focus, body.theme-amber .composer textarea:focus { border-color: #ffb000; -webkit-box-shadow: none; box-shadow: none; }
 body.theme-amber .modal-action, body.theme-amber .icon-button, body.theme-amber .chat-title, body.theme-amber .modal-card h3 { color: #ffdfa6; }
 body.theme-amber .muted, body.theme-amber .login-foot, body.theme-amber .chat-item-preview, body.theme-amber .chat-subtitle, body.theme-amber .side-footer, body.theme-amber .tab, body.theme-amber .auth-mode, body.theme-amber .menu-title, body.theme-amber .modal-card label, body.theme-amber .login-card label, body.theme-amber .message-time, body.theme-amber .message.mine .message-time { color: #b08f5c; }
@@ -226,7 +255,7 @@ body.theme-amber .message.mine { background: #473103; }
 body.theme-white, body.theme-white .login-screen, body.theme-white .chat-panel { background: #101113; color: #dfe2e6; }
 body.theme-white .sidebar, body.theme-white .side-footer, body.theme-white .chat-header, body.theme-white .composer, body.theme-white .modal-card, body.theme-white .menu, body.theme-white .auth-switch { background: #1b1d20; color: #dfe2e6; }
 body.theme-white .sidebar, body.theme-white .side-tabs, body.theme-white .side-footer, body.theme-white .chat-header, body.theme-white .composer, body.theme-white .modal-action, body.theme-white .member-line, body.theme-white .menu { border-color: #31343a; }
-body.theme-white input, body.theme-white .composer textarea, body.theme-white .login-card input, body.theme-white .modal-card input { background: #101113; color: #dfe2e6; border-color: #31343a; }
+body.theme-white input, body.theme-white .composer textarea, body.theme-white .login-card input, body.theme-white .modal-card input, body.theme-white .modal-card select { background: #101113; color: #dfe2e6; border-color: #31343a; }
 body.theme-white .login-card input:focus, body.theme-white .modal-card input:focus, body.theme-white .search-wrap input:focus, body.theme-white .composer textarea:focus { border-color: #ffffff; -webkit-box-shadow: none; box-shadow: none; }
 body.theme-white .modal-action, body.theme-white .icon-button, body.theme-white .chat-title, body.theme-white .modal-card h3 { color: #dfe2e6; }
 body.theme-white .muted, body.theme-white .login-foot, body.theme-white .chat-item-preview, body.theme-white .chat-subtitle, body.theme-white .side-footer, body.theme-white .tab, body.theme-white .auth-mode, body.theme-white .menu-title, body.theme-white .modal-card label, body.theme-white .login-card label, body.theme-white .message-time, body.theme-white .message.mine .message-time { color: #8b929c; }
@@ -248,7 +277,7 @@ body.theme-white .message.mine { background: #454547; }
 body.theme-synth, body.theme-synth .login-screen, body.theme-synth .chat-panel { background: #12041f; color: #ecd9ff; }
 body.theme-synth .sidebar, body.theme-synth .side-footer, body.theme-synth .chat-header, body.theme-synth .composer, body.theme-synth .modal-card, body.theme-synth .menu, body.theme-synth .auth-switch { background: #200a35; color: #ecd9ff; }
 body.theme-synth .sidebar, body.theme-synth .side-tabs, body.theme-synth .side-footer, body.theme-synth .chat-header, body.theme-synth .composer, body.theme-synth .modal-action, body.theme-synth .member-line, body.theme-synth .menu { border-color: #3d1a5e; }
-body.theme-synth input, body.theme-synth .composer textarea, body.theme-synth .login-card input, body.theme-synth .modal-card input { background: #12041f; color: #ecd9ff; border-color: #3d1a5e; }
+body.theme-synth input, body.theme-synth .composer textarea, body.theme-synth .login-card input, body.theme-synth .modal-card input, body.theme-synth .modal-card select { background: #12041f; color: #ecd9ff; border-color: #3d1a5e; }
 body.theme-synth .login-card input:focus, body.theme-synth .modal-card input:focus, body.theme-synth .search-wrap input:focus, body.theme-synth .composer textarea:focus { border-color: #ff5fae; -webkit-box-shadow: none; box-shadow: none; }
 body.theme-synth .modal-action, body.theme-synth .icon-button, body.theme-synth .chat-title, body.theme-synth .modal-card h3 { color: #ecd9ff; }
 body.theme-synth .muted, body.theme-synth .login-foot, body.theme-synth .chat-item-preview, body.theme-synth .chat-subtitle, body.theme-synth .side-footer, body.theme-synth .tab, body.theme-synth .auth-mode, body.theme-synth .menu-title, body.theme-synth .modal-card label, body.theme-synth .login-card label, body.theme-synth .message-time, body.theme-synth .message.mine .message-time { color: #a483c4; }

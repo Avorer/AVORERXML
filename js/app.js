@@ -8,6 +8,10 @@
   var history = [], knownIds = {};   // сообщения открытого чата без повторов, по возрастанию id
   var chatVersion = 0;               // растёт при смене чата: опоздавшие ответы отбрасываются
   var syncAfter = null, syncRun = 0, syncTimer = null; // с какого id дочитывать пропущенное
+  // приглашения: токен из ?invite= живёт в адресе, пока приглашение не обработано
+  var pendingInvite = readInviteParam(), joining = false;
+  var modalSerial = 0, modalView = "", invitesChatId = null; // что сейчас открыто в окне
+  var linkMemory = null;
   var el = function (id) { return document.getElementById(id); };
 
   function text(node, value) { node.textContent = value == null ? "" : String(value); }
@@ -101,6 +105,7 @@
     // в другой вкладке мог войти кто-то ещё: чужой токен не стираем
     try { if (window.localStorage.getItem("avorerxml-token") === token) window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
     token = "";
+    forgetLinks(); joining = false;
     closeMenu(); closeModal(); closeChat(); el("messageInput").value = ""; fitInput(); el("messages").innerHTML = "";
     chats = []; el("chatList").innerHTML = "";
     show(el("loginScreen")); hide(el("messenger")); text(el("loginError"), message || "");
@@ -112,8 +117,11 @@
   }
   function afterLogin() {
     hide(el("loginScreen")); show(el("messenger"));
-    request("whoami", {}).then(function (info) { myLogin = info.login || myLogin; });
+    request("whoami", {}).then(function (info) { myLogin = info.login || myLogin; }).catch(function () {});
     refreshLists();
+    // после входа и после переподключения
+    if (pendingInvite !== null) processInvite();
+    else if (modalView === "invites") loadInvites(invitesChatId);
   }
   function refreshLists() {
     var jobs = [request("dialogs", {}), request("groups", {})];
@@ -314,11 +322,13 @@
       } else refreshLists();
     } else if (data.type === "invited" || data.type === "group_event" || data.type === "left") {
       refreshLists();
+      if (data.type === "group_event" && modalView === "invites" && invitesChatId === data.chatId) loadInvites(data.chatId);
+      if (data.type === "left") closeInvitesFor(data.chatId);
       if (data.type === "left" && currentChat && currentChat.id === data.chatId) closeChat();
     } else if (data.type === "kicked") {
       signOut("Сессия завершена. Войдите снова.");
     } else if (data.type === "renamed") {
-      if (data.from === myLogin) myLogin = data.to;
+      if (data.from === myLogin) { renameLinkOwner(data.to); myLogin = data.to; }
       for (var i = 0; i < history.length; i++) if (history[i].from === data.from) history[i].from = data.to;
       refreshLists();
     } else if (data.type === "chat_deleted") {
@@ -336,8 +346,10 @@
     openModal('<h3>Сообщение</h3><p>' + escapeHtml(msg) + '</p><button class="primary-button full" id="modalOk" type="button">Закрыть</button>');
     el("modalOk").onclick = closeModal;
   }
-  function openModal(html) { el("modalContent").innerHTML = html; show(el("modalLayer")); }
-  function closeModal() { hide(el("modalLayer")); }
+  function openModal(html) { modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
+  function closeModal() { modalSerial += 1; modalView = ""; hide(el("modalLayer")); }
+  // крестик: на окне вступления это отказ от приглашения
+  function userCloseModal() { if (modalView === "join") forgetInvite(); closeModal(); }
   function newChatModal() {
     openModal('<h3>Новый диалог</h3><label>Логин пользователя</label><input id="newUserLogin" type="text" autocapitalize="none" spellcheck="false"><button id="startDm" class="primary-button full" type="button">Открыть личный чат</button><button id="createGroupOpen" class="modal-action" type="button">＋ Создать группу</button>');
     el("startDm").onclick = function () { var login = el("newUserLogin").value.replace(/^\s+|\s+$/g, ""); if (login) { closeModal(); openDm(login); } };
@@ -356,7 +368,8 @@
     invite: "M15 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM19 8v6M16 11h6",
     members: "M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM22 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75",
     leave: "M10 20H5a1 1 0 01-1-1V5a1 1 0 011-1h5M16 16l4-4-4-4M20 12H9",
-    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"
+    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+    link: "M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5M14 11a5 5 0 00-7.07 0l-3 3A5 5 0 0011 21.07l1.5-1.5"
   };
   function icon(name) {
     return '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></svg>';
@@ -372,7 +385,8 @@
       '<div class="profile-type">' + (group ? 'Групповой чат' : 'Личный диалог') + '</div></div>';
     if (group) {
       html += '<div class="action-list">' + actionButton("inviteMember", "modal-action", "invite", "Пригласить участника") +
-        actionButton("showMembers", "modal-action", "members", "Список участников") + '</div>' +
+        actionButton("showMembers", "modal-action", "members", "Список участников") +
+        actionButton("showInvites", "modal-action", "link", "Ссылки-приглашения") + '</div>' +
         actionButton("leaveGroup", "danger-button", "leave", "Покинуть группу");
     } else {
       html += actionButton("deleteDialog", "danger-button", "trash", "Удалить переписку у обоих") +
@@ -382,6 +396,7 @@
     if (group) {
       el("inviteMember").onclick = inviteModal;
       el("showMembers").onclick = membersModal;
+      el("showInvites").onclick = function () { invitesModal(currentChat.id); };
       el("leaveGroup").onclick = function () {
         if (!window.confirm("Покинуть эту группу?")) return;
         request("leave", { chatId: currentChat.id }).then(function () { closeModal(); closeChat(); refreshLists(); }).catch(showError);
@@ -420,6 +435,272 @@
     }).catch(showError);
   }
   function showToast(message) { openModal('<p>' + escapeHtml(message) + '</p><button id="toastOk" class="primary-button full" type="button">ОК</button>'); el("toastOk").onclick = closeModal; }
+  /* ---------- ссылки-приглашения: управление ---------- */
+  var INVITE_ERRORS = {
+    invite_invalid: "Ссылка-приглашение недействительна. Проверьте, что она скопирована целиком.",
+    invite_revoked: "Это приглашение отозвано. Попросите участника группы прислать новую ссылку.",
+    invite_expired: "Срок действия приглашения истёк. Попросите участника группы прислать новую ссылку.",
+    invite_exhausted: "Лимит вступлений по этой ссылке исчерпан. Попросите участника группы прислать новую.",
+    invite_unavailable: "Приглашение стало недоступным, пока вы вступали. Попросите новую ссылку."
+  };
+  var EXPIRY_CHOICES = [["", "Без ограничения"], ["1", "1 час"], ["24", "1 день"], ["168", "7 дней"], ["720", "30 дней"], ["8760", "365 дней"]];
+  var USES_CHOICES = [["", "Без ограничения"], ["1", "1 вступление"], ["5", "5 вступлений"], ["10", "10 вступлений"], ["25", "25 вступлений"], ["100", "100 вступлений"], ["1000", "1000 вступлений"]];
+
+  // старый сервер, ещё не знающий новых действий, отвечает именно так
+  function unsupported(e) { return !!e && e.message === "Неизвестный запрос."; }
+  function inviteErrorText(e) {
+    if (INVITE_ERRORS.hasOwnProperty(e.code)) return INVITE_ERRORS[e.code];
+    if (unsupported(e)) return "Сервер пока не поддерживает ссылки-приглашения. Попробуйте позже.";
+    if (e.code === "no_chat") return "Группа больше недоступна.";
+    return e.message || "Не удалось выполнить действие.";
+  }
+  function formatDate(ms) {
+    var d = new Date(ms);
+    return pad(d.getDate()) + "." + pad(d.getMonth() + 1) + "." + d.getFullYear() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }
+  function fact(name, value) {
+    return '<div class="fact"><span class="fact-name">' + name + '</span><span class="fact-value">' + escapeHtml(value) + '</span></div>';
+  }
+  function limitFacts(invite) {
+    return fact("Действует до", invite.expiresAt === null ? "без срока" : formatDate(invite.expiresAt)) +
+      fact("Использований", invite.usesCount + (invite.maxUses === null ? " (без лимита)" : " из " + invite.maxUses));
+  }
+
+  // Сервер не отдаёт ссылку повторно, поэтому созданные здесь помним в этом браузере.
+  // Ключ — группа и время создания; при выходе из аккаунта всё стирается.
+  function readLinks() {
+    var saved = linkMemory;
+    try { saved = JSON.parse(window.localStorage.getItem("avorerxml-invite-links")) || saved; } catch (e) {}
+    if (!saved || !saved.links || saved.owner !== myLogin.toLowerCase()) saved = { owner: myLogin.toLowerCase(), links: {} };
+    return saved;
+  }
+  function writeLinks(saved) {
+    linkMemory = saved;
+    try { window.localStorage.setItem("avorerxml-invite-links", JSON.stringify(saved)); } catch (e) {}
+  }
+  function setLink(chatId, createdAt, url) {
+    var saved = readLinks();
+    if (url) saved.links[chatId + ":" + createdAt] = url; else delete saved.links[chatId + ":" + createdAt];
+    writeLinks(saved);
+  }
+  function renameLinkOwner(login) { var saved = readLinks(); saved.owner = login.toLowerCase(); writeLinks(saved); }
+  function forgetLinks() {
+    linkMemory = null;
+    try { window.localStorage.removeItem("avorerxml-invite-links"); } catch (e) {}
+  }
+
+  function linkBlock(suffix) {
+    // поле не readonly: на старых iOS в readonly нельзя выделить текст для копирования
+    return '<input id="link' + suffix + '" class="link-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-label="Ссылка-приглашение">' +
+      '<button id="copy' + suffix + '" class="primary-button full" type="button">Копировать ссылку</button>' +
+      '<div id="copied' + suffix + '" class="copy-status" aria-live="polite"></div>';
+  }
+  function bindLink(suffix, url) {
+    var input = el("link" + suffix), status = el("copied" + suffix);
+    input.value = url;
+    input.oninput = function () { input.value = url; };
+    el("copy" + suffix).onclick = function () { copyText(input, url, status); };
+  }
+  function copyText(input, value, status) {
+    function done() { text(status, "Ссылка скопирована"); }
+    function manual() {
+      var copied = false;
+      input.focus();
+      try { input.setSelectionRange(0, value.length); copied = document.execCommand("copy"); } catch (e) {}
+      if (copied) done();
+      else text(status, "Не получилось скопировать автоматически. Выделите ссылку и скопируйте вручную.");
+    }
+    if (window.navigator.clipboard && window.navigator.clipboard.writeText) window.navigator.clipboard.writeText(value).then(done, manual);
+    else manual();
+  }
+
+  function backToGroup(chatId) {
+    if (currentChat && currentChat.id === chatId) chatInfoModal(); else closeModal();
+  }
+  function closeInvitesFor(chatId) {
+    if (modalView.indexOf("invite") === 0 && invitesChatId === chatId) closeModal();
+  }
+  function invitesModal(chatId) {
+    openModal('<h3>Ссылки-приглашения</h3><button id="createInviteOpen" class="primary-button full" type="button">Создать ссылку</button>' +
+      '<div id="inviteListError" class="error-text" aria-live="polite"></div><div id="inviteList"><div class="invite-empty">Загрузка…</div></div>' +
+      '<button id="invitesBack" class="plain-button" type="button">Назад</button>');
+    modalView = "invites"; invitesChatId = chatId;
+    el("createInviteOpen").onclick = function () { createInviteModal(chatId); };
+    el("invitesBack").onclick = function () { backToGroup(chatId); };
+    loadInvites(chatId);
+  }
+  function loadInvites(chatId) {
+    var serial = modalSerial;
+    request("listInvites", { chatId: chatId }).then(function (result) {
+      if (serial !== modalSerial) return;
+      text(el("inviteListError"), "");
+      renderInvites(chatId, result.invites || []);
+    }).catch(function (e) {
+      if (serial !== modalSerial) return;
+      text(el("inviteListError"), inviteErrorText(e));
+      el("inviteList").innerHTML = '<button id="invitesRetry" class="outline-button" type="button">Повторить</button>';
+      el("invitesRetry").onclick = function () { invitesModal(chatId); };
+    });
+  }
+  function renderInvites(chatId, invites) {
+    var html = "", links = [], saved = readLinks(), i, v, state, url, active;
+    for (i = 0; i < invites.length; i++) {
+      v = invites[i];
+      state = v.revoked ? ["revoked", "Отозвана"] : v.expired ? ["expired", "Срок истёк"] : v.exhausted ? ["exhausted", "Лимит исчерпан"] : ["active", "Активна"];
+      active = state[0] === "active";
+      url = saved.links[chatId + ":" + v.createdAt];
+      html += '<div class="invite-card ' + state[0] + '"><div class="invite-head"><span class="invite-title">Ссылка № ' + Number(v.id) + '</span>' +
+        '<span class="invite-state">' + state[1] + '</span></div>' + fact("Создана", formatDate(v.createdAt)) + limitFacts(v) +
+        (v.revoked ? fact("Отозвана", formatDate(v.revokedAt)) : "");
+      if (active) {
+        if (url) { html += linkBlock(Number(v.id)); links.push([Number(v.id), url]); }
+        else html += '<div class="invite-note">Саму ссылку можно увидеть только в браузере, где она создана.</div>';
+        html += '<button class="outline-button revoke-button" type="button" data-id="' + Number(v.id) + '" data-created="' + Number(v.createdAt) + '">Отозвать</button>';
+      }
+      html += '</div>';
+    }
+    el("inviteList").innerHTML = html || '<div class="invite-empty">Для этой группы ещё нет ссылок.</div>';
+    for (i = 0; i < links.length; i++) bindLink(links[i][0], links[i][1]);
+    var buttons = el("inviteList").getElementsByClassName("revoke-button");
+    for (i = 0; i < buttons.length; i++) buttons[i].onclick = function () {
+      revokeInvite(chatId, Number(this.getAttribute("data-id")), this.getAttribute("data-created"), this);
+    };
+  }
+  function revokeInvite(chatId, inviteId, createdAt, button) {
+    if (!window.confirm("Отозвать ссылку? По ней больше нельзя будет вступить в группу.")) return;
+    var serial = modalSerial;
+    button.disabled = true;
+    request("revokeInvite", { chatId: chatId, inviteId: inviteId }).then(function () {
+      setLink(chatId, createdAt, null);
+      if (serial === modalSerial) loadInvites(chatId);
+    }).catch(function (e) {
+      if (serial !== modalSerial) return;
+      button.disabled = false;
+      // возможно, ссылку уже отозвал другой участник — перечитываем список и оставляем причину на экране
+      request("listInvites", { chatId: chatId }).then(function (result) {
+        if (serial === modalSerial) renderInvites(chatId, result.invites || []);
+      }).catch(function () {});
+      text(el("inviteListError"), inviteErrorText(e));
+    });
+  }
+  function selectHtml(id, choices) {
+    var html = '<div class="select-wrap"><select id="' + id + '">', i;
+    for (i = 0; i < choices.length; i++) html += '<option value="' + choices[i][0] + '">' + choices[i][1] + '</option>';
+    return html + '</select></div>';
+  }
+  function createInviteModal(chatId) {
+    openModal('<h3>Новая ссылка</h3><label for="inviteExpiry">Срок действия</label>' + selectHtml("inviteExpiry", EXPIRY_CHOICES) +
+      '<label for="inviteUses">Сколько раз можно вступить</label>' + selectHtml("inviteUses", USES_CHOICES) +
+      '<button id="createInviteSubmit" class="primary-button full" type="button">Создать ссылку</button>' +
+      '<div id="createInviteError" class="error-text" aria-live="polite"></div>' +
+      '<button id="createInviteBack" class="plain-button" type="button">Назад</button>');
+    modalView = "invite-create"; invitesChatId = chatId;
+    el("createInviteBack").onclick = function () { invitesModal(chatId); };
+    el("createInviteSubmit").onclick = function () {
+      var button = el("createInviteSubmit"), serial = modalSerial;
+      var hours = el("inviteExpiry").value, uses = el("inviteUses").value;
+      button.disabled = true; text(el("createInviteError"), "");
+      request("createInvite", { chatId: chatId, expiresInHours: hours ? Number(hours) : null, maxUses: uses ? Number(uses) : null }).then(function (result) {
+        setLink(chatId, result.createdAt, result.url); // даже если окно уже закрыли: повторно сервер ссылку не отдаст
+        if (serial === modalSerial) createdInviteModal(chatId, result);
+      }).catch(function (e) {
+        if (serial !== modalSerial) return;
+        button.disabled = false; text(el("createInviteError"), inviteErrorText(e));
+      });
+    };
+  }
+  function createdInviteModal(chatId, invite) {
+    openModal('<h3>Ссылка готова</h3>' + linkBlock("New") + '<div class="invite-card">' + fact("Создана", formatDate(invite.createdAt)) + limitFacts(invite) + '</div>' +
+      '<button id="createdDone" class="plain-button" type="button">К списку ссылок</button>');
+    modalView = "invite-created"; invitesChatId = chatId;
+    bindLink("New", invite.url);
+    el("createdDone").onclick = function () { invitesModal(chatId); };
+  }
+
+  /* ---------- ссылки-приглашения: вступление ---------- */
+  function readInviteParam() {
+    var parts = window.location.search.replace(/^\?/, "").split("&"), i, pair;
+    for (i = 0; i < parts.length; i++) {
+      pair = parts[i].split("=");
+      if (pair[0] === "invite") {
+        try { return decodeURIComponent(pair.slice(1).join("=")); } catch (e) { return pair.slice(1).join("="); }
+      }
+    }
+    return null;
+  }
+  // убирает из адреса только invite; window.history, потому что history здесь — сообщения чата
+  function forgetInvite() {
+    pendingInvite = null;
+    hide(el("inviteNotice"));
+    var parts = window.location.search.replace(/^\?/, "").split("&"), keep = [], i;
+    for (i = 0; i < parts.length; i++) if (parts[i] && parts[i].split("=")[0] !== "invite") keep.push(parts[i]);
+    try { window.history.replaceState(window.history.state, "", window.location.pathname + (keep.length ? "?" + keep.join("&") : "") + window.location.hash); } catch (e) {}
+  }
+  function joinWindow(html) { openModal(html); modalView = "join"; }
+  function processInvite() {
+    if (pendingInvite === null || !token || joining) return;
+    var invite = pendingInvite, used = token;
+    joinWindow('<h3>Приглашение в группу</h3><p>Проверяем приглашение…</p>');
+    var serial = modalSerial;
+    request("checkInvite", { token: invite }).then(function (info) {
+      if (serial !== modalSerial || token !== used) return;
+      if (info.alreadyMember) showMemberState(info.chat);
+      else showInviteInfo(invite, info);
+    }).catch(function (e) {
+      if (serial !== modalSerial || token !== used) return;
+      inviteFailed(e);
+    });
+  }
+  function groupProfile(chat, subtitle) {
+    return '<div class="profile"><div class="avatar profile-avatar group">' + escapeHtml(String(chat.name || "X").charAt(0).toUpperCase()) + '</div><h3>' +
+      escapeHtml(chat.name) + '</h3><div class="profile-type">' + escapeHtml(subtitle) + '</div></div>';
+  }
+  function showInviteInfo(invite, info) {
+    joinWindow(groupProfile(info.chat, "Приглашение в группу") + '<div class="invite-card">' + fact("Участников", info.membersCount) +
+      fact("Действует до", info.expiresAt === null ? "без срока" : formatDate(info.expiresAt)) +
+      fact("Лимит вступлений", info.maxUses === null ? "без лимита" : info.maxUses) +
+      fact("Уже использовано", info.usesCount) +
+      (info.remainingUses === null ? "" : fact("Осталось", info.remainingUses)) + '</div>' +
+      '<button id="joinSubmit" class="primary-button full" type="button">Вступить в группу</button>' +
+      '<button id="joinCancel" class="plain-button" type="button">Не сейчас</button>');
+    el("joinSubmit").onclick = function () { joinInvite(invite, info.chat); };
+    el("joinCancel").onclick = userCloseModal;
+  }
+  function joinInvite(invite, chat) {
+    if (joining) return;
+    var serial = modalSerial, used = token;
+    joining = true; el("joinSubmit").disabled = true;
+    request("joinByInvite", { token: invite }).then(function (result) {
+      if (token !== used) return;
+      joining = false; forgetInvite(); refreshLists();
+      if (serial !== modalSerial) return; // окно закрыли, пока шёл запрос: чат уже в списке
+      closeModal(); openGroup(result.chat.id, result.chat.name);
+    }).catch(function (e) {
+      if (token !== used) return;
+      joining = false; refreshLists();
+      if (serial !== modalSerial) return;
+      if (e.code === "already_member") showMemberState(chat);
+      else inviteFailed(e);
+    });
+  }
+  function showMemberState(chat) {
+    forgetInvite();
+    joinWindow(groupProfile(chat, "Вы уже состоите в этой группе") +
+      '<button id="openInvitedGroup" class="primary-button full" type="button">Открыть группу</button>');
+    el("openInvitedGroup").onclick = function () { closeModal(); openGroup(chat.id, chat.name); };
+  }
+  function inviteFailed(e) {
+    if (e.code === "auth") { signOut("Войдите, чтобы воспользоваться приглашением."); return; }
+    // окончательный отказ: ссылку из адреса убираем; временный сбой: токен сохраняем и даём повторить
+    var final = INVITE_ERRORS.hasOwnProperty(e.code);
+    if (final) forgetInvite();
+    joinWindow('<h3>' + (final ? 'Приглашение не работает' : 'Не удалось обработать приглашение') + '</h3><p>' + escapeHtml(inviteErrorText(e)) + '</p>' +
+      (final ? '<button id="joinClose" class="primary-button full" type="button">Закрыть</button>'
+             : '<button id="joinRetry" class="primary-button full" type="button">Повторить</button><button id="joinClose" class="plain-button" type="button">Отмена</button>'));
+    el("joinClose").onclick = userCloseModal;
+    if (!final) el("joinRetry").onclick = processInvite;
+  }
+
   var THEMES = ["light", "dark", "green", "amber", "white", "synth"];
   function applyTheme(name) {
     var options = document.getElementsByClassName("theme-option"), i, on;
@@ -528,7 +809,7 @@
   el("loadOlderButton").onclick = loadOlder;
   el("newChatButton").onclick = newChatModal;
   el("chatMoreButton").onclick = chatInfoModal;
-  el("modalClose").onclick = closeModal;
+  el("modalClose").onclick = userCloseModal;
   el("backButton").onclick = closeChat;
   el("menuButton").onclick = toggleMenu;
   el("menuBackdrop").onclick = closeMenu;
@@ -560,5 +841,6 @@
     token = window.localStorage.getItem("avorerxml-token") || "";
     applyTheme(window.localStorage.getItem("avorerxml-theme") || "light");
   } catch (e) {}
+  if (pendingInvite !== null) show(el("inviteNotice"));
   connect();
 }());
