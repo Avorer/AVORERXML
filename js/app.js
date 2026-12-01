@@ -12,6 +12,11 @@
   var pendingInvite = readInviteParam(), joining = false;
   var modalSerial = 0, modalView = "", invitesChatId = null; // что сейчас открыто в окне
   var linkMemory = null;
+  // прочтение: myRead — докуда прочитано мной, readSent — докуда уже отправлено серверу
+  var myRead = 0, readSent = 0, readTimer = null, receiptRun = 0;
+  var presence = {}, presenceAsked = {}, presenceBusy = false; // только свежие данные сервера
+  var pinging = 0, membersList = [], membersChatId = null;
+  var menuMessageId = null, press = null, lastLongPress = 0, lastTouch = 0;
   var el = function (id) { return document.getElementById(id); };
 
   function text(node, value) { node.textContent = value == null ? "" : String(value); }
@@ -79,6 +84,7 @@
     old.onopen = old.onmessage = old.onclose = old.onerror = null;
     try { old.close(); } catch (e) {}
     rememberSyncPoint();
+    resetPresence(); showPing(null);
     failPending("Соединение потеряно");
     setStatus(false, "Переподключение…");
     scheduleReconnect();
@@ -106,6 +112,7 @@
     try { if (window.localStorage.getItem("avorerxml-token") === token) window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
     token = "";
     forgetLinks(); joining = false;
+    resetPresence(); showPing(null); membersList = [];
     closeMenu(); closeModal(); closeChat(); el("messageInput").value = ""; fitInput(); el("messages").innerHTML = "";
     chats = []; el("chatList").innerHTML = "";
     show(el("loginScreen")); hide(el("messenger")); text(el("loginError"), message || "");
@@ -117,11 +124,13 @@
   }
   function afterLogin() {
     hide(el("loginScreen")); show(el("messenger"));
-    request("whoami", {}).then(function (info) { myLogin = info.login || myLogin; }).catch(function () {});
+    pinging = 0; measurePing();
+    loadPresence();
     refreshLists();
     // после входа и после переподключения
     if (pendingInvite !== null) processInvite();
     else if (modalView === "invites") loadInvites(invitesChatId);
+    else if (modalView === "members") loadMembers();
   }
   function refreshLists() {
     var jobs = [request("dialogs", {}), request("groups", {})];
@@ -150,20 +159,22 @@
         if (a.unread !== b.unread) return b.unread - a.unread;
         return b.lastMessageAt - a.lastMessageAt;
       });
-      chats = next; renderChatList();
+      chats = next; renderChatList(); syncTitle(); askPresence();
     }).catch(function (e) { setStatus(false, e.message); });
   }
   function renderChatList() {
-    var list = el("chatList"), html = "", i, item, q, typeOk;
+    var list = el("chatList"), html = "", i, item, q, typeOk, seen;
     q = currentFilter.toLowerCase();
     for (i = 0; i < chats.length; i++) {
       item = chats[i];
       typeOk = activeTab === "all" || (activeTab === "groups" && item.type === "group") || (activeTab === "private" && item.type === "user");
       if (!typeOk || (q && item.name.toLowerCase().indexOf(q) < 0)) continue;
-      html += '<div class="chat-item' + (currentChat && ((item.type === "group" && currentChat.id === item.id) || (item.type === "user" && currentChat.type === "dm" && currentChat.name === item.name)) ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '">' +
+      seen = item.type === "user" ? presenceOf(item.name) : null;
+      html += '<div class="chat-item' + (seen ? ' has-seen' : '') + (currentChat && ((item.type === "group" && currentChat.id === item.id) || (item.type === "user" && currentChat.type === "dm" && currentChat.name === item.name)) ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '">' +
         '<div class="avatar">' + escapeHtml(item.name.charAt(0).toUpperCase()) + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
         escapeHtml(item.lastMessage || (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : "личный чат")) +
-        '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
+        '</div>' + (seen ? '<div class="chat-item-seen' + (seen.online ? ' online' : '') + '">' + presenceHtml(seen) + '</div>' : '') +
+        '</div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
     }
     if (!html) html = '<div class="chat-item"><div class="chat-item-preview">Ничего не найдено</div></div>';
     list.innerHTML = html;
@@ -188,10 +199,12 @@
     resetHistory();
     currentChat = result.chat; canLoadMore = !!result.more;
     text(el("chatTitle"), currentChat.name || "Чат");
-    text(el("chatSubtitle"), currentChat.type === "group" ? "Групповой чат" : "личные сообщения");
+    updateSubtitle();
     text(el("chatAvatar"), (currentChat.name || "X").charAt(0).toUpperCase());
     hide(el("emptyState")); show(el("messageArea")); show(el("sendForm"));
     addMessages(result.messages || []);
+    // открывая чат, сервер уже отметил всё прочитанным
+    myRead = readSent = history.length ? history[history.length - 1].id : 0;
     if (canLoadMore) show(el("loadOlderButton")); else hide(el("loadOlderButton"));
     el("messenger").className = "messenger chat-open";
     renderChatList();
@@ -199,7 +212,9 @@
     refreshLists();
   }
   function resetHistory() {
-    chatVersion += 1;
+    chatVersion += 1; receiptRun += 1;
+    closeMessageMenu(); cancelPress();
+    myRead = readSent = 0;
     history = []; knownIds = {}; oldestMessageId = null;
     syncAfter = null; syncRun += 1; window.clearTimeout(syncTimer);
     el("messages").innerHTML = "";
@@ -211,7 +226,10 @@
     for (i = 0; i < list.length; i++) {
       m = list[i];
       if (!knownIds.hasOwnProperty(m.id)) { knownIds[m.id] = m; fresh.push(m); }
-      else knownIds[m.id].from = m.from;
+      else {
+        knownIds[m.id].from = m.from;
+        if (m.readBy) { knownIds[m.id].readBy = m.readBy; updateReceipt(m.id); }
+      }
     }
     if (!fresh.length) return 0;
     fresh.sort(byId);
@@ -223,6 +241,7 @@
     if (last === null || fresh[0].id > last) el("messages").insertAdjacentHTML("beforeend", htmlFor(fresh));
     else if (fresh[fresh.length - 1].id < first) el("messages").insertAdjacentHTML("afterbegin", htmlFor(fresh));
     else el("messages").innerHTML = htmlFor(history);
+    scheduleRead();
     return fresh.length;
   }
   function byId(a, b) { return a.id - b.id; }
@@ -240,49 +259,81 @@
     syncRun += 1; window.clearTimeout(syncTimer);
     if (currentChat && syncAfter === null) syncAfter = history.length ? history[history.length - 1].id : 0;
   }
-  // дочитывает всё пропущенное: идём от свежей страницы назад, пока не дойдём до уже известного
+  // дочитывает пропущенное и обновляет отметки: идём от свежей страницы назад.
+  // Берём history, а не open: open отметил бы прочитанным то, чего пользователь ещё не видел.
   function syncOpenChat() {
     if (!currentChat || syncAfter === null) return;
-    var run = ++syncRun, version = chatVersion, chatId = currentChat.id, after = syncAfter, collected = [];
+    var run = ++syncRun, version = chatVersion, chatId = currentChat.id, collected = [];
+    var oldest = history.length ? history[0].id : 0, target = syncTarget(syncAfter);
     window.clearTimeout(syncTimer);
     function outdated() { return run !== syncRun || version !== chatVersion; }
     function take(result) {
       if (outdated()) return null;
       var page = result.messages || [];
       collected = page.concat(collected);
-      if (result.more && page.length && page[0].id > after) {
+      if (result.more && page.length && page[0].id > target) {
         return request("history", { chatId: chatId, before: page[0].id }).then(take);
       }
       // добавляем всё разом, чтобы при новой ошибке не осталось дыры в середине
-      var stick = nearBottom(), area = el("messageArea"), fromBottom = area.scrollHeight - area.scrollTop;
+      var stick = nearBottom(), area = el("messageArea"), fromBottom = area.scrollHeight - area.scrollTop, top = area.scrollTop;
       // в пустом чате пагинация ещё не начиналась
       if (!history.length) {
         canLoadMore = !!result.more;
         if (canLoadMore) show(el("loadOlderButton")); else hide(el("loadOlderButton"));
       }
       syncAfter = null;
-      if (addMessages(collected)) { if (stick) scrollBottom(); else area.scrollTop = area.scrollHeight - fromBottom; }
+      if (addMessages(notOlder(collected, oldest))) { if (stick) scrollBottom(); else area.scrollTop = top; }
+      else area.scrollTop = area.scrollHeight - fromBottom;
+      refreshMenu(); scheduleRead();
       refreshLists();
       return null;
     }
-    request("open", { chatId: chatId }).then(function (result) {
-      if (outdated()) return null;
-      currentChat = result.chat;
-      text(el("chatTitle"), currentChat.name || "Чат");
-      return take(result);
-    }).catch(function (e) {
+    request("history", { chatId: chatId }).then(take).catch(function (e) {
       if (outdated()) return;
       if (e.code === "no_chat") { closeChat(); refreshLists(); return; } // чат удалён, пока не было связи
       syncTimer = window.setTimeout(syncOpenChat, 3000);
     });
   }
+  // докуда листать назад: в группе мог измениться состав — обновляем всё загруженное,
+  // в личном чате достаточно дойти до первого своего непрочитанного
+  function syncTarget(after) {
+    var i, m;
+    if (!history.length) return after;
+    if (currentChat.type === "group") return history[0].id;
+    for (i = 0; i < history.length; i++) {
+      m = history[i];
+      if (isMine(m) && m.readBy && m.readBy.count < m.readBy.total) return Math.min(after, m.id);
+    }
+    return after;
+  }
+  function notOlder(list, oldest) {
+    var out = [], i;
+    for (i = 0; i < list.length; i++) if (list[i].id >= oldest) out.push(list[i]);
+    return out;
+  }
+  // после изменения состава группы сервер считает «X из Y» заново — перечитываем
+  function refreshReceipts() {
+    if (!currentChat || !history.length || syncAfter !== null) return;
+    var run = ++receiptRun, version = chatVersion, chatId = currentChat.id, oldest = history[0].id;
+    function take(result) {
+      if (run !== receiptRun || version !== chatVersion) return null;
+      var page = result.messages || [], stick = nearBottom();
+      if (addMessages(notOlder(page, oldest)) && stick) scrollBottom();
+      refreshMenu();
+      if (result.more && page.length && page[0].id > oldest) return request("history", { chatId: chatId, before: page[0].id }).then(take);
+      return null;
+    }
+    request("history", { chatId: chatId }).then(take).catch(function () {});
+  }
+
   function messageHtml(m) {
-    var mine = m.from && m.from.toLowerCase() === myLogin.toLowerCase();
+    var mine = isMine(m);
     var d = new Date(m.time), time = "";
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
-    return '<div class="message' + (mine ? ' mine' : '') + '">' +
+    return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" ? '<div class="message-author">' + escapeHtml(m.from) + '</div>' : '') +
-      '<div>' + escapeHtml(m.text).replace(/\n/g, "<br>") + '</div><div class="message-time">' + time + '</div></div>';
+      '<div>' + escapeHtml(m.text).replace(/\n/g, "<br>") + '</div><div class="message-time">' + time +
+      (mine ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
   }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
   function scrollBottom() { el("messageArea").scrollTop = el("messageArea").scrollHeight; }
@@ -293,7 +344,7 @@
     var chatId = currentChat.id;
     input.value = ""; fitInput();
     request("send", { chatId: chatId, text: value }).then(function (result) {
-      if (currentChat && currentChat.id === chatId && result.message) { addMessages([result.message]); scrollBottom(); }
+      if (currentChat && currentChat.id === chatId && result.message) { addMessages([result.message]); scrollBottom(); scheduleRead(); }
     }).catch(function (e) { showError(e); input.value = value; fitInput(); });
     return false;
   }
@@ -308,7 +359,7 @@
       if (!canLoadMore) hide(el("loadOlderButton"));
       addMessages(result.messages || []);
       area.scrollTop = area.scrollHeight - fromBottom;
-      el("loadOlderButton").disabled = false;
+      el("loadOlderButton").disabled = false; scheduleRead();
     }).catch(function (e) {
       if (version !== chatVersion) return;
       el("loadOlderButton").disabled = false; showError(e);
@@ -317,11 +368,19 @@
   function handleEvent(data) {
     if (data.type === "message") {
       if (currentChat && data.message && data.message.chatId === currentChat.id) {
-        if (addMessages([data.message])) scrollBottom();
-        request("open", { chatId: currentChat.id }).then(function () { refreshLists(); }).catch(function () {});
-      } else refreshLists();
+        // читающего старую переписку не перебрасываем вниз; прочтение отметит checkRead
+        var stick = nearBottom();
+        if (addMessages([data.message]) && stick) scrollBottom();
+      }
+      refreshLists();
+    } else if (data.type === "read") {
+      onRead(data);
+    } else if (data.type === "presence") {
+      onPresence(data);
     } else if (data.type === "invited" || data.type === "group_event" || data.type === "left") {
       refreshLists();
+      if (data.type === "group_event" && currentChat && currentChat.id === data.chatId) refreshReceipts();
+      if (data.type === "group_event" && modalView === "members" && membersChatId === data.chatId) loadMembers();
       if (data.type === "group_event" && modalView === "invites" && invitesChatId === data.chatId) loadInvites(data.chatId);
       if (data.type === "left") closeInvitesFor(data.chatId);
       if (data.type === "left" && currentChat && currentChat.id === data.chatId) closeChat();
@@ -329,7 +388,9 @@
       signOut("Сессия завершена. Войдите снова.");
     } else if (data.type === "renamed") {
       if (data.from === myLogin) { renameLinkOwner(data.to); myLogin = data.to; }
-      for (var i = 0; i < history.length; i++) if (history[i].from === data.from) history[i].from = data.to;
+      for (var i = 0; i < history.length; i++) renameInMessage(history[i], data.from, data.to);
+      renamePresence(data.from, data.to);
+      refreshMenu();
       refreshLists();
     } else if (data.type === "chat_deleted") {
       if (currentChat && currentChat.id === data.chatId) closeChat();
@@ -346,8 +407,8 @@
     openModal('<h3>Сообщение</h3><p>' + escapeHtml(msg) + '</p><button class="primary-button full" id="modalOk" type="button">Закрыть</button>');
     el("modalOk").onclick = closeModal;
   }
-  function openModal(html) { modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
-  function closeModal() { modalSerial += 1; modalView = ""; hide(el("modalLayer")); }
+  function openModal(html) { closeMessageMenu(); modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
+  function closeModal() { modalSerial += 1; modalView = ""; hide(el("modalLayer")); scheduleRead(); }
   // крестик: на окне вступления это отказ от приглашения
   function userCloseModal() { if (modalView === "join") forgetInvite(); closeModal(); }
   function newChatModal() {
@@ -369,6 +430,7 @@
     members: "M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM22 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75",
     leave: "M10 20H5a1 1 0 01-1-1V5a1 1 0 011-1h5M16 16l4-4-4-4M20 12H9",
     trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+    chat: "M21 12a8 8 0 01-8 8H4l2-3a8 8 0 1115-5z",
     link: "M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5M14 11a5 5 0 00-7.07 0l-3 3A5 5 0 0011 21.07l1.5-1.5"
   };
   function icon(name) {
@@ -395,7 +457,7 @@
     openModal(html);
     if (group) {
       el("inviteMember").onclick = inviteModal;
-      el("showMembers").onclick = membersModal;
+      el("showMembers").onclick = function () { membersModal(currentChat.id); };
       el("showInvites").onclick = function () { invitesModal(currentChat.id); };
       el("leaveGroup").onclick = function () {
         if (!window.confirm("Покинуть эту группу?")) return;
@@ -419,21 +481,371 @@
     el("inviteSubmit").onclick = function () {
       var login = el("inviteLogin").value.replace(/^\s+|\s+$/g, "");
       if (!login) return;
-      request("invite", { chatId: id, login: login }).then(function () { closeModal(); showToast("Участник приглашён"); }).catch(showError);
+      request("invite", { chatId: id, login: login }).then(function () { closeModal(); showToast("Участник приглашён"); refreshReceipts(); refreshLists(); }).catch(showError);
     };
   }
-  function membersModal() {
-    request("members", { chatId: currentChat.id }).then(function (result) {
-      var members = result.members || [], html = '<h3>Участники · ' + members.length + '</h3><div class="member-list">', i, m;
-      for (i = 0; i < members.length; i++) {
-        m = members[i];
-        html += '<div class="member-line"><div class="avatar">' + escapeHtml(m.login.charAt(0).toUpperCase()) + '</div>' +
-          '<div class="member-text"><div class="member-name">' + escapeHtml(m.login) + '</div>' +
-          '<div class="member-status' + (m.online ? ' online">в сети' : '">не в сети') + '</div></div></div>';
-      }
-      openModal(html + '</div>');
-    }).catch(showError);
+  function membersModal(chatId) {
+    openModal('<h3 id="membersTitle">Участники</h3><div id="memberList" class="member-list"><div class="invite-empty">Загрузка…</div></div>');
+    modalView = "members"; membersChatId = chatId; membersList = [];
+    loadMembers();
   }
+  function loadMembers() {
+    var serial = modalSerial;
+    request("members", { chatId: membersChatId }).then(function (result) {
+      if (serial !== modalSerial) return;
+      membersList = result.members || [];
+      renderMembers();
+    }).catch(function (e) { if (serial === modalSerial && !membersList.length) showError(e); });
+  }
+  function renderMembers() {
+    var html = "", i, m, status;
+    for (i = 0; i < membersList.length; i++) {
+      m = membersList[i];
+      status = m.lastSeen === undefined && !m.online ? "не в сети" : presenceText(m);
+      html += '<div class="member-line"><div class="avatar">' + escapeHtml(m.login.charAt(0).toUpperCase()) + '</div>' +
+        '<div class="member-text"><div class="member-name">' + escapeHtml(m.login) + '</div>' +
+        '<div class="member-status' + (m.online ? ' online' : '') + '"><span class="status-dot' + (m.online ? ' online' : '') + '"></span>' + status + '</div></div>' +
+        (m.login.toLowerCase() === myLogin.toLowerCase() ? '<span class="member-you">вы</span>' :
+          '<button class="member-chat" type="button" data-login="' + escapeHtml(m.login) + '" title="Открыть личный чат" aria-label="Открыть личный чат с ' + escapeHtml(m.login) + '">' + icon("chat") + '</button>') +
+        '</div>';
+    }
+    text(el("membersTitle"), "Участники · " + membersList.length);
+    el("memberList").innerHTML = html;
+    var buttons = el("memberList").getElementsByClassName("member-chat");
+    for (i = 0; i < buttons.length; i++) buttons[i].onclick = function () {
+      var login = this.getAttribute("data-login");
+      closeModal(); openDm(login);
+    };
+  }
+
+  /* ---------- прочтение сообщений ---------- */
+  function isMine(m) { return !!m.from && m.from.toLowerCase() === myLogin.toLowerCase(); }
+  var TICK = '<svg width="18" height="11" viewBox="0 0 18 11" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="';
+  function receiptHtml(m) {
+    var read = m.readBy ? m.readBy.count : 0;
+    if (currentChat && currentChat.type === "group") {
+      return m.readBy ? '<span class="receipt receipt-count"> · Прочитано ' + Number(read) + ' из ' + Number(m.readBy.total) + '</span>' : '';
+    }
+    var label = read ? "Прочитано" : "Отправлено";
+    return '<span class="receipt' + (read ? ' read' : '') + '" title="' + label + '" aria-label="' + label + '">' +
+      TICK + (read ? 'M1 6l3 3 7-7.5M8 8.5l.5.5 7-7.5' : 'M4 6l3 3 7-7.5') + '"/></svg></span>';
+  }
+  function updateReceipt(id) {
+    var node = el("receipt-" + id), stick;
+    if (!node || !knownIds[id]) return;
+    var html = receiptHtml(knownIds[id]);
+    if (node.getAttribute("data-html") === html) return;
+    stick = nearBottom();
+    node.innerHTML = html; node.setAttribute("data-html", html);
+    if (stick) scrollBottom();
+  }
+  function onRead(data) {
+    var me = String(data.login).toLowerCase() === myLogin.toLowerCase(), i, m, readers;
+    if (me) refreshLists(); // прочитано на другом моём устройстве
+    if (!currentChat || currentChat.id !== data.chatId) return;
+    if (me && data.lastReadMessageId > myRead) myRead = data.lastReadMessageId;
+    for (i = 0; i < history.length; i++) {
+      m = history[i];
+      if (m.id > data.lastReadMessageId) break;
+      if (!m.readBy || String(m.from).toLowerCase() === String(data.login).toLowerCase()) continue;
+      readers = m.readBy.readers;
+      if (readers.indexOf(data.login) >= 0) continue;
+      readers = readers.concat([data.login]).sort();
+      m.readBy = { count: readers.length, total: Math.max(m.readBy.total, readers.length), readers: readers };
+      updateReceipt(m.id);
+    }
+    refreshMenu();
+  }
+  function renameInMessage(m, from, to) {
+    if (m.from === from) m.from = to;
+    var at = m.readBy ? m.readBy.readers.indexOf(from) : -1;
+    if (at >= 0) m.readBy.readers[at] = to;
+  }
+  // id последнего сообщения, которое сейчас действительно видно на экране
+  function lastSeenMessageId() {
+    var area = el("messageArea").getBoundingClientRect(), i, node, box, visible;
+    for (i = history.length - 1; i >= 0; i--) {
+      node = el("msg-" + history[i].id);
+      if (!node) continue;
+      box = node.getBoundingClientRect();
+      if (box.bottom <= area.top) break;
+      if (box.top >= area.bottom) continue;
+      visible = Math.min(box.bottom, area.bottom) - Math.max(box.top, area.top);
+      // виден нижний край, а очень длинное сообщение занимает большую часть экрана
+      if (box.bottom <= area.bottom + 8 || visible >= (area.bottom - area.top) * 0.6) return history[i].id;
+    }
+    return 0;
+  }
+  function scheduleRead() {
+    if (readTimer) return;
+    readTimer = window.setTimeout(function () { readTimer = null; checkRead(); }, 300);
+  }
+  function checkRead() {
+    if (!currentChat || !token || !socket || socket.readyState !== 1 || document.hidden || syncAfter !== null) return;
+    if (el("modalLayer").className.indexOf("hidden") < 0 || el("messenger").className.indexOf("chat-open") < 0) return;
+    var seen = lastSeenMessageId(), from = Math.max(myRead, readSent), i, unread = false;
+    if (seen <= from) return;
+    for (i = history.length - 1; i >= 0 && history[i].id > from; i--) {
+      if (history[i].id <= seen && !isMine(history[i])) { unread = true; break; }
+    }
+    if (!unread) return;
+    var version = chatVersion, chatId = currentChat.id;
+    readSent = seen;
+    function done(last) {
+      if (version !== chatVersion) return;
+      if (last > myRead) myRead = last;
+      refreshLists();
+    }
+    request("read", { chatId: chatId, messageId: seen }).then(function (result) { done(result.lastReadMessageId); }).catch(function (e) {
+      // старый сервер без действия read: отмечаем по-прежнему через open
+      if (unsupported(e)) { request("open", { chatId: chatId }).then(function () { done(seen); }).catch(function () {}); return; }
+      // ответ сервера не повторяем; после обрыва связи следующая проверка отправит снова
+      if (!e.code && version === chatVersion) readSent = myRead;
+    });
+  }
+
+  /* ---------- присутствие ---------- */
+  function presenceOf(login) {
+    var key = "~" + String(login).toLowerCase();
+    return presence.hasOwnProperty(key) ? presence[key] : null;
+  }
+  function setPresence(login, online, lastSeen) {
+    presence["~" + String(login).toLowerCase()] = { online: !!online, lastSeen: lastSeen };
+  }
+  function takeUsers(users) {
+    var i;
+    // сервер без lastSeen не присылает и событий presence: такие статусы быстро устарели бы
+    for (i = 0; i < users.length; i++) if (users[i].lastSeen !== undefined) setPresence(users[i].login, users[i].online, users[i].lastSeen);
+    renderPresence();
+  }
+  function resetPresence() { presence = {}; presenceAsked = {}; presenceBusy = false; renderPresence(); }
+  function loadPresence() {
+    presenceAsked = {}; presenceBusy = true;
+    var asked = presenceAsked;
+    request("users", { query: "" }).then(function (result) {
+      if (asked !== presenceAsked) return;
+      presenceBusy = false; takeUsers(result.users || []); askPresence();
+    }).catch(function () { if (asked === presenceAsked) presenceBusy = false; });
+  }
+  // users отдаёт не больше 200 человек: остальных собеседников спрашиваем по одному, без очереди запросов
+  function askPresence() {
+    if (presenceBusy) return;
+    var i, name, key, asked = presenceAsked;
+    for (i = 0; i < chats.length; i++) {
+      name = chats[i].name; key = "~" + name.toLowerCase();
+      if (chats[i].type !== "user" || presenceOf(name) || asked[key]) continue;
+      asked[key] = true; presenceBusy = true;
+      request("users", { query: name }).then(function (result) {
+        if (asked !== presenceAsked) return;
+        presenceBusy = false; takeUsers(result.users || []); askPresence();
+      }).catch(function () { if (asked === presenceAsked) presenceBusy = false; });
+      return;
+    }
+  }
+  function onPresence(data) {
+    var i, changed = false;
+    setPresence(data.login, data.online, data.lastSeen);
+    for (i = 0; i < membersList.length; i++) {
+      if (membersList[i].login.toLowerCase() === String(data.login).toLowerCase()) {
+        membersList[i].online = !!data.online; membersList[i].lastSeen = data.lastSeen; changed = true;
+      }
+    }
+    if (changed && modalView === "members") renderMembers();
+    for (i = 0; i < chats.length; i++) {
+      if (chats[i].type === "user" && chats[i].name.toLowerCase() === String(data.login).toLowerCase()) { renderChatList(); break; }
+    }
+    updateSubtitle();
+  }
+  function renamePresence(from, to) {
+    var old = presenceOf(from);
+    delete presence["~" + String(from).toLowerCase()];
+    if (old) setPresence(to, old.online, old.lastSeen);
+  }
+  function plural(n, one, few, many) {
+    var a = n % 10, b = n % 100;
+    return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+  }
+  function presenceText(p) {
+    if (p.online) return "В сети";
+    var time = typeof p.lastSeen === "number" ? p.lastSeen : 0;
+    if (!(time > 0) || isNaN(new Date(time).getTime())) return "Не в сети";
+    var now = new Date(), then = new Date(time), passed = now.getTime() - time, minutes = Math.floor(passed / 60000);
+    if (passed < 60000) return "Был(а) только что";
+    if (minutes < 60) return "Был(а) " + minutes + " " + plural(minutes, "минуту", "минуты", "минут") + " назад";
+    var clock = pad(then.getHours()) + ":" + pad(then.getMinutes());
+    if (then.toDateString() === now.toDateString()) return "Был(а) сегодня в " + clock;
+    if (then.toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString()) return "Был(а) вчера в " + clock;
+    return "Был(а) " + pad(then.getDate()) + "." + pad(then.getMonth() + 1) + "." + then.getFullYear() + " в " + clock;
+  }
+  function presenceHtml(p) { return '<span class="status-dot' + (p.online ? ' online' : '') + '"></span>' + presenceText(p); }
+  function updateSubtitle() {
+    if (!currentChat) return;
+    var node = el("chatSubtitle"), seen = currentChat.type === "group" ? null : presenceOf(currentChat.name);
+    if (seen) node.innerHTML = presenceHtml(seen);
+    else text(node, currentChat.type === "group" ? "Групповой чат" : "личные сообщения");
+  }
+  // собеседник мог сменить логин, пока не было связи
+  function syncTitle() {
+    var i;
+    for (i = 0; i < chats.length; i++) {
+      if (currentChat && chats[i].chatId === currentChat.id && chats[i].name !== currentChat.name) {
+        currentChat.name = chats[i].name;
+        text(el("chatTitle"), currentChat.name);
+        text(el("chatAvatar"), currentChat.name.charAt(0).toUpperCase());
+        renderChatList();
+      }
+    }
+    updateSubtitle();
+  }
+  // «5 минут назад» со временем устаревает
+  function renderPresence() {
+    if (!el("messenger") || el("messenger").className.indexOf("hidden") >= 0) return;
+    renderChatList(); updateSubtitle();
+    if (modalView === "members" && membersList.length) renderMembers();
+  }
+
+  /* ---------- пинг: время ответа сервера на whoami ---------- */
+  function showPing(ms) {
+    var node = el("ping");
+    if (ms === null) { node.className = "ping hidden"; return; }
+    node.className = "ping " + (ms < 150 ? "good" : ms < 400 ? "fair" : "poor");
+    text(el("pingText"), ms + " мс");
+  }
+  function measurePing() {
+    if (pinging || !token || !socket || socket.readyState !== 1 || document.hidden) return;
+    var started = new Date().getTime(), ws = socket, used = token, mark = pinging = started;
+    request("whoami", {}).then(function (info) {
+      if (pinging === mark) pinging = 0;
+      if (socket !== ws || token !== used) return;
+      myLogin = info.login || myLogin;
+      showPing(new Date().getTime() - started);
+    }).catch(function () { if (pinging === mark) pinging = 0; if (socket === ws) showPing(null); });
+  }
+
+  /* ---------- меню сообщения ---------- */
+  // будущие действия («Закрепить», «Переслать», «Удалить») добавляются сюда:
+  // { label: "…", danger: false, available: function (message) {…}, run: function (message) {…} }
+  var MESSAGE_ACTIONS = [];
+  function readInfoHtml(m) {
+    var group = currentChat.type === "group", html = "", i, readers;
+    if (!group && !isMine(m)) {
+      var sent = new Date(m.time);
+      return '<div class="mm-title">Сообщение от ' + escapeHtml(m.from) + '</div>' +
+        (isNaN(sent.getTime()) ? '' : '<div class="mm-empty">Отправлено ' + formatDate(sent.getTime()) + '</div>');
+    }
+    if (!m.readBy) return '<div class="mm-empty">Сведения о прочтении пока недоступны.</div>';
+    readers = m.readBy.readers || [];
+    if (group) html = '<div class="mm-title">Прочитали<span class="mm-count">' + Number(m.readBy.count) + ' из ' + Number(m.readBy.total) + '</span></div>';
+    else if (readers.length) html = '<div class="mm-title">Прочитано</div>';
+    if (!readers.length) return html + '<div class="mm-empty">Пока никто не прочитал</div>';
+    html += '<div class="mm-readers">';
+    for (i = 0; i < readers.length; i++) {
+      html += '<div class="mm-reader"><div class="avatar">' + escapeHtml(String(readers[i]).charAt(0).toUpperCase()) + '</div><div class="mm-name">' + escapeHtml(readers[i]) + '</div></div>';
+    }
+    return html + '</div>';
+  }
+  function renderMessageMenu(m) {
+    var menu = el("messageMenu"), html = '<div class="mm-section">' + readInfoHtml(m) + '</div>', actions = [], i;
+    for (i = 0; i < MESSAGE_ACTIONS.length; i++) if (!MESSAGE_ACTIONS[i].available || MESSAGE_ACTIONS[i].available(m)) actions.push(MESSAGE_ACTIONS[i]);
+    for (i = 0; i < actions.length; i++) html += '<button class="mm-action' + (actions[i].danger ? ' danger' : '') + '" type="button" role="menuitem">' + escapeHtml(actions[i].label) + '</button>';
+    menu.innerHTML = html;
+    var buttons = menu.getElementsByClassName("mm-action");
+    for (i = 0; i < buttons.length; i++) buttons[i].onclick = (function (action) {
+      return function () { closeMessageMenu(); action.run(m); };
+    }(actions[i]));
+  }
+  // рядом с сообщением: под ним, если не помещается — над ним, и всегда в пределах экрана
+  function placeMessageMenu(bubble, mine) {
+    var menu = el("messageMenu"), box = bubble.getBoundingClientRect(), edge = 8;
+    var screenW = document.documentElement.clientWidth, screenH = window.innerHeight;
+    menu.style.left = "0px"; menu.style.top = "0px";
+    menu.style.maxHeight = (screenH - edge * 2) + "px";
+    var width = menu.offsetWidth, height = menu.offsetHeight;
+    var left = mine ? box.right - width : box.left, top = box.bottom + 6;
+    if (top + height > screenH - edge) top = box.top - height - 6;
+    if (top < edge) top = screenH - height - edge;
+    menu.style.left = Math.max(edge, Math.min(left, screenW - width - edge)) + "px";
+    menu.style.top = Math.max(edge, Math.min(top, screenH - height - edge)) + "px";
+  }
+  function openMessageMenu(id) {
+    var m = knownIds[id], bubble = el("msg-" + id);
+    if (!m || !bubble || !currentChat) return;
+    closeMessageMenu();
+    menuMessageId = id;
+    show(el("messageMenuBackdrop")); show(el("messageMenu"));
+    renderMessageMenu(m);
+    bubble.className += " menu-target";
+    placeMessageMenu(bubble, isMine(m));
+  }
+  function refreshMenu() {
+    if (menuMessageId === null) return;
+    var m = knownIds[menuMessageId], bubble = el("msg-" + menuMessageId);
+    if (!m || !bubble) { closeMessageMenu(); return; }
+    var list = el("messageMenu").getElementsByClassName("mm-readers")[0], top = list ? list.scrollTop : 0;
+    renderMessageMenu(m);
+    list = el("messageMenu").getElementsByClassName("mm-readers")[0];
+    if (list) list.scrollTop = top;
+    if (bubble.className.indexOf("menu-target") < 0) bubble.className += " menu-target";
+    placeMessageMenu(bubble, isMine(m));
+  }
+  function closeMessageMenu() {
+    if (menuMessageId === null) return;
+    var bubble = el("msg-" + menuMessageId);
+    if (bubble) bubble.className = bubble.className.replace(" menu-target", "");
+    menuMessageId = null;
+    hide(el("messageMenu")); hide(el("messageMenuBackdrop"));
+  }
+  function messageIdAt(node) {
+    while (node && node !== document.body) {
+      if (node.nodeType === 1 && /^msg-\d+$/.test(node.id)) return Number(node.getAttribute("data-id"));
+      node = node.parentNode;
+    }
+    return null;
+  }
+  function cancelPress() { if (press) window.clearTimeout(press.timer); press = null; }
+  // долгое нажатие: iOS не присылает contextmenu, поэтому считаем время касания сами
+  function onTouchStart(event) {
+    lastTouch = new Date().getTime();
+    cancelPress();
+    var id = messageIdAt(event.target);
+    if (id === null || event.touches.length !== 1) return;
+    var current = press = { id: id, x: event.touches[0].clientX, y: event.touches[0].clientY, fired: false };
+    current.timer = window.setTimeout(function () { current.fired = true; openMessageMenu(current.id); }, 500);
+  }
+  function onTouchMove(event) {
+    if (!press || press.fired) return;
+    var touch = event.touches[0];
+    if (event.touches.length !== 1 || Math.abs(touch.clientX - press.x) > 10 || Math.abs(touch.clientY - press.y) > 10) cancelPress();
+  }
+  function onTouchEnd(event) {
+    lastTouch = new Date().getTime();
+    if (press && press.fired) {
+      // иначе браузер пошлёт «клик» и меню тут же закроется
+      if (event.cancelable !== false) event.preventDefault();
+      lastLongPress = lastTouch;
+    }
+    cancelPress();
+  }
+  function onMessageContextMenu(event) {
+    var id = messageIdAt(event.target);
+    if (id === null) return;
+    event.preventDefault();
+    if (press || new Date().getTime() - lastTouch < 1000) { // Android сам шлёт contextmenu при долгом нажатии
+      if (press) { window.clearTimeout(press.timer); press.fired = true; }
+      if (menuMessageId !== id) openMessageMenu(id);
+    } else openMessageMenu(id);
+  }
+  // правый клик при открытом меню попадает в подложку: повторный по тому же сообщению закрывает
+  function onBackdropContextMenu(event) {
+    event.preventDefault();
+    if (new Date().getTime() - lastTouch < 1000) return;
+    var current = menuMessageId;
+    hide(el("messageMenuBackdrop")); hide(el("messageMenu"));
+    var id = messageIdAt(document.elementFromPoint(event.clientX, event.clientY));
+    show(el("messageMenuBackdrop")); show(el("messageMenu"));
+    if (id !== null && id !== current) openMessageMenu(id); else closeMessageMenu();
+  }
+
   function showToast(message) { openModal('<p>' + escapeHtml(message) + '</p><button id="toastOk" class="primary-button full" type="button">ОК</button>'); el("toastOk").onclick = closeModal; }
   /* ---------- ссылки-приглашения: управление ---------- */
   var INVITE_ERRORS = {
@@ -739,6 +1151,7 @@
     el("sendForm").style.height = (62 + extra) + "px";
     el("messageArea").style.bottom = (62 + extra) + "px";
     if (stick) scrollBottom();
+    scheduleRead();
   }
   function onMessageKey(event) {
     // Enter отправляет, Shift+Enter переносит строку; во время набора через IME не вмешиваемся
@@ -818,7 +1231,21 @@
   for (oi = 0; oi < themeOptions.length; oi++) themeOptions[oi].onclick = chooseTheme;
   el("messageInput").onkeydown = onMessageKey;
   el("messageInput").oninput = fitInput;
-  document.addEventListener("keydown", function (event) { if (event.keyCode === 27) closeMenu(); });
+  document.addEventListener("keydown", function (event) { if (event.keyCode === 27) { closeMenu(); closeMessageMenu(); } });
+  var messagesNode = el("messages");
+  messagesNode.addEventListener("contextmenu", onMessageContextMenu);
+  messagesNode.addEventListener("touchstart", onTouchStart);
+  messagesNode.addEventListener("touchmove", onTouchMove);
+  messagesNode.addEventListener("touchend", onTouchEnd);
+  messagesNode.addEventListener("touchcancel", cancelPress);
+  // на сенсорных экранах долгое нажатие не должно выделять текст и вызывать системное меню
+  if ((window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || /iPad|iPhone|iPod/.test(window.navigator.userAgent)) messagesNode.className += " touch";
+  el("messageMenuBackdrop").onclick = function () { if (new Date().getTime() - lastLongPress > 400) closeMessageMenu(); };
+  el("messageMenuBackdrop").addEventListener("contextmenu", onBackdropContextMenu);
+  el("messageArea").addEventListener("scroll", function () { cancelPress(); scheduleRead(); });
+  window.addEventListener("resize", function () { closeMessageMenu(); scheduleRead(); });
+  window.setInterval(measurePing, 10000);
+  window.setInterval(renderPresence, 30000);
   el("searchInput").onkeyup = function () { currentFilter = this.value; renderChatList(); };
   var tabs = document.getElementsByClassName("tab"), ti;
   for (ti = 0; ti < tabs.length; ti++) tabs[ti].onclick = function () {
@@ -826,7 +1253,8 @@
     this.className = "tab active"; activeTab = this.getAttribute("data-tab"); renderChatList();
   };
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) return;
+    if (document.hidden) { cancelPress(); return; }
+    scheduleRead(); renderPresence();
     if (!socket) {
       window.clearTimeout(retryTimer); retryTimer = null; retryDelay = 1000; connect();
       return;
@@ -835,7 +1263,7 @@
     var checked = socket;
     var timer = window.setTimeout(function () { if (socket === checked) dropSocket(); }, 5000);
     function alive() { window.clearTimeout(timer); }
-    request("whoami", {}).then(alive, function (e) { if (e.code) alive(); });
+    request("whoami", {}).then(function () { alive(); pinging = 0; measurePing(); }, function (e) { if (e.code) alive(); });
   });
   try {
     token = window.localStorage.getItem("avorerxml-token") || "";

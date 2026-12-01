@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#517da2">
   <meta name="description" content="AVORERXML — современный интерфейс мессенджера AVORERXM">
   <title>AVORERXML</title>
-  <link rel="stylesheet" href="css/style.css?v=6">
+  <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
   <div id="app" class="app">
@@ -61,6 +61,7 @@
         <footer class="side-footer">
           <span id="connectionStatus" class="status-dot offline"></span>
           <span id="statusText">Нет соединения</span>
+          <span id="ping" class="ping hidden" title="Задержка ответа сервера"><span class="ping-bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="pingText"></span></span>
         </footer>
       </aside>
 
@@ -91,6 +92,9 @@
     </section>
   </div>
 
+  <div id="messageMenuBackdrop" class="message-menu-backdrop hidden"></div>
+  <div id="messageMenu" class="message-menu hidden" role="menu"></div>
+
   <div id="modalLayer" class="modal-layer hidden">
     <div class="modal-card">
       <button id="modalClose" class="modal-close" type="button">×</button>
@@ -98,6 +102,6 @@
     </div>
   </div>
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 </html>
