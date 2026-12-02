@@ -525,3 +525,7 @@ body.theme-synth .presence-dot { border-color: #200a35; background: #ff5fae; }
 body.theme-synth .presence-dot.offline { background: #6e4d8f; }
 body.theme-synth .chat-item:hover .presence-dot, body.theme-synth .chat-item:active .presence-dot { border-color: #3d1a5e; }
 body.theme-synth .chat-item.selected .presence-dot { border-color: #46183e; }
+/* email: код подтверждения */
+.code-input { text-align: center; letter-spacing: 6px; font-size: 22px; }
+.login-card .plain-button { margin-top: 6px; }
+.login-card .ok-text { margin-top: 6px; }

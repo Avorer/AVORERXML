@@ -112,6 +112,7 @@
     // в другой вкладке мог войти кто-то ещё: чужой токен не стираем
     try { if (window.localStorage.getItem("avorerxml-token") === token) window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
     token = "";
+    authChallenge = null; stopResend(); showAuthForm("loginForm"); accountInfo = null;
     forgetLinks(); joining = false;
     resetPresence(); showPing(null); membersList = [];
     closeMenu(); closeModal(); closeChat(); el("messageInput").value = ""; fitInput(); el("messages").innerHTML = "";
@@ -429,8 +430,8 @@
     openModal('<h3>Сообщение</h3><p>' + escapeHtml(msg) + '</p><button class="primary-button full" id="modalOk" type="button">Закрыть</button>');
     el("modalOk").onclick = closeModal;
   }
-  function openModal(html) { closeMessageMenu(); modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
-  function closeModal() { modalSerial += 1; modalView = ""; hide(el("modalLayer")); scheduleRead(); }
+  function openModal(html) { stopResend(); closeMessageMenu(); modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
+  function closeModal() { stopResend(); modalSerial += 1; modalView = ""; hide(el("modalLayer")); scheduleRead(); }
   // крестик: на окне вступления это отказ от приглашения
   function userCloseModal() { if (modalView === "join") forgetInvite(); closeModal(); }
   function newChatModal() {
@@ -548,9 +549,7 @@
   var TICK = '<svg width="18" height="11" viewBox="0 0 18 11" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="';
   function receiptHtml(m) {
     var read = m.readBy ? m.readBy.count : 0;
-    if (currentChat && currentChat.type === "group") {
-      return m.readBy ? '<span class="receipt receipt-count"> · Прочитано ' + Number(read) + ' из ' + Number(m.readBy.total) + '</span>' : '';
-    }
+    // в группах так же: одна галочка — никто не прочитал, две синие — прочитал хотя бы один участник
     var label = read ? "Прочитано" : "Отправлено";
     return '<span class="receipt' + (read ? ' read' : '') + '" title="' + label + '" aria-label="' + label + '">' +
       TICK + (read ? 'M1 6l3 3 7-7.5M8 8.5l.5.5 7-7.5' : 'M4 6l3 3 7-7.5') + '"/></svg></span>';
@@ -1447,15 +1446,105 @@
     for (i = 0; i < options.length; i++) options[i].onclick = chooseTheme;
     applyTheme(currentTheme());
   }
-  function accountModal(note) {
-    openModal('<div class="profile"><div class="avatar profile-avatar">' + escapeHtml(myLogin.charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(myLogin) + '</h3><div class="profile-type">Ваш аккаунт</div></div>' +
-      '<div class="action-list">' + actionButton("profileLinkOpen", "modal-action", "link", "Получить ссылку профиля") + actionButton("changeLoginOpen", "modal-action", "user", "Сменить логин") + actionButton("changePasswordOpen", "modal-action", "lock", "Сменить пароль") + '</div>' +
-      '<div id="profileLinkArea"></div><div id="accountNote" class="ok-text" aria-live="polite"></div>');
+  var accountInfo = null; // email и его статус из whoami
+  function emailFact(info) {
+    if (!info) return fact("Почта", "загрузка…");
+    if (!info.email) return fact("Почта", "не привязана");
+    return fact("Почта", info.email) + fact("Статус", info.emailVerified ? "подтверждена" : "не подтверждена");
+  }
+  function accountBody(note, info) {
+    return '<div class="profile"><div class="avatar profile-avatar">' + escapeHtml(myLogin.charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(myLogin) + '</h3><div class="profile-type">Ваш аккаунт</div></div>' +
+      '<div class="invite-card">' + emailFact(info) + '</div>' +
+      '<div class="action-list">' + actionButton("profileLinkOpen", "modal-action", "link", "Получить ссылку профиля") + actionButton("changeLoginOpen", "modal-action", "user", "Сменить логин") +
+      (info ? actionButton("changeEmailOpen", "modal-action", "user", info.email ? "Сменить почту" : "Привязать почту") : '') +
+      actionButton("changePasswordOpen", "modal-action", "lock", "Сменить пароль") + '</div>' +
+      '<div id="profileLinkArea"></div><div id="accountNote" class="ok-text" aria-live="polite"></div>';
+  }
+  function bindAccount(note) {
     text(el("accountNote"), note || "");
     el("profileLinkOpen").onclick = loadProfileLink;
     el("changeLoginOpen").onclick = loginChangeModal;
     el("changePasswordOpen").onclick = passwordChangeModal;
     if (profileUrl) renderProfileLink(profileUrl);
+    if (el("changeEmailOpen")) el("changeEmailOpen").onclick = emailChangeModal;
+  }
+  function accountModal(note) {
+    openModal(accountBody(note, accountInfo));
+    bindAccount(note);
+    var serial = modalSerial;
+    request("whoami", {}).then(function (info) {
+      if (serial !== modalSerial) return;
+      accountInfo = { email: info.email || "", emailVerified: !!info.emailVerified };
+      var shown = el("accountNote") ? el("accountNote").textContent : "";
+      el("modalContent").innerHTML = accountBody(shown, accountInfo);
+      bindAccount(shown);
+    }).catch(function () {
+      if (serial !== modalSerial || accountInfo) return;
+      var rows = el("modalContent").getElementsByClassName("invite-card");
+      if (rows.length) rows[0].innerHTML = fact("Почта", "не удалось загрузить");
+    });
+  }
+  // окно ввода кода из письма для действий внутри аккаунта
+  function codeModal(opts) {
+    var challenge = opts.challenge, minutes = Math.max(1, Math.round((Number(challenge.expiresIn) || 600) / 60));
+    openModal('<h3>' + escapeHtml(opts.title) + '</h3><div class="account-form"><div class="account-hint">' + escapeHtml(opts.hint) + ' Код действует ' + minutes + ' мин.</div>' +
+      '<label for="accCode">Шестизначный код</label><input id="accCode" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false">' +
+      (opts.newPassword ? '<label for="accNew">Новый пароль</label><input id="accNew" type="password" autocomplete="new-password"><label for="accNewRepeat">Повторите новый пароль</label><input id="accNewRepeat" type="password" autocomplete="new-password"><div class="account-hint">От 8 до 128 символов.</div>' : '') +
+      '<button id="accCodeSubmit" class="primary-button full" type="button">' + escapeHtml(opts.submit) + '</button></div>' +
+      '<div id="accountError" class="error-text" aria-live="polite"></div><div id="accountNote" class="ok-text" aria-live="polite"></div>' +
+      '<button id="accCodeResend" class="plain-button" type="button"></button><button id="accountBack" class="plain-button" type="button">Назад</button>');
+    var serial = modalSerial, button = el("accCodeSubmit");
+    startResend(el("accCodeResend"), challenge.resendAfter);
+    el("accCodeResend").onclick = function () { resendCode(challenge, el("accCodeResend"), el("accountNote"), el("accountError")); };
+    el("accountBack").onclick = opts.back;
+    button.onclick = function () {
+      var code = el("accCode").value.replace(/\s+/g, ""), password = opts.newPassword ? el("accNew").value : "";
+      text(el("accountError"), ""); text(el("accountNote"), "");
+      if (!/^\d{6}$/.test(code)) { text(el("accountError"), "Введите шестизначный код из письма."); return; }
+      if (opts.newPassword) {
+        if (password.length < 8 || password.length > 128) { text(el("accountError"), "Новый пароль: от 8 до 128 символов."); return; }
+        if (password !== el("accNewRepeat").value) { text(el("accountError"), "Пароли не совпадают."); return; }
+      }
+      if (!challenge.id) { text(el("accountError"), "Код неверный или истёк. Запросите новый."); return; }
+      button.disabled = true;
+      opts.verify(challenge.id, code, password).then(function (result) {
+        if (serial === modalSerial) opts.done(result);
+      }).catch(function (e) {
+        if (serial !== modalSerial) return;
+        button.disabled = false; el("accCode").value = ""; accountError(e);
+      });
+    };
+  }
+  function emailChangeModal() {
+    var had = accountInfo && accountInfo.email;
+    openModal('<h3>' + (had ? 'Сменить почту' : 'Привязать почту') + '</h3><div class="account-form"><label for="newEmail">' + (had ? 'Новая почта' : 'Почта') + '</label>' +
+      '<input id="newEmail" type="email" maxlength="254" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false">' +
+      '<label for="emailPassword">Текущий пароль</label><input id="emailPassword" type="password" autocomplete="current-password">' +
+      '<div class="account-hint">' + (had ? 'Пока вы не подтвердите новый адрес, действует прежний.' : 'Мы отправим на неё код подтверждения.') + '</div>' +
+      '<button id="emailChangeSubmit" class="primary-button full" type="button">Получить код</button></div>' +
+      '<div id="accountError" class="error-text" aria-live="polite"></div><button id="accountBack" class="plain-button" type="button">Назад</button>');
+    el("accountBack").onclick = function () { accountModal(); };
+    el("emailChangeSubmit").onclick = function () {
+      var email = el("newEmail").value.replace(/^\s+|\s+$/g, ""), password = el("emailPassword").value, serial = modalSerial, button = el("emailChangeSubmit");
+      text(el("accountError"), "");
+      if (!validEmail(email)) { text(el("accountError"), "Введите корректный email."); return; }
+      if (had && email.toLowerCase() === accountInfo.email.toLowerCase()) { text(el("accountError"), "Эта почта уже привязана."); return; }
+      if (!password) { text(el("accountError"), "Введите текущий пароль."); return; }
+      button.disabled = true;
+      request("emailChangeStart", { email: email, currentPassword: password }).then(function (result) {
+        if (serial !== modalSerial) return;
+        codeModal({
+          title: "Подтвердите почту", hint: "Мы отправили код на " + email + ".", submit: "Подтвердить",
+          challenge: { id: result.challengeId, resendAfter: result.resendAfter, expiresIn: result.expiresIn },
+          verify: function (id, code) { return request("emailChangeVerify", { challengeId: id, code: code }); },
+          done: function () { accountInfo = null; accountModal(had ? "Почта изменена" : "Почта привязана"); },
+          back: emailChangeModal
+        });
+      }).catch(function (e) {
+        if (serial !== modalSerial) return;
+        button.disabled = false; el("emailPassword").value = ""; accountError(e);
+      });
+    };
   }
   function accountError(e) {
     if (e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
@@ -1485,11 +1574,45 @@
       });
     };
   }
+  // с подтверждённой почтой пароль меняется по коду из письма; без неё остаётся прежний способ
   function passwordChangeModal() {
+    if (accountInfo && accountInfo.email && accountInfo.emailVerified) { passwordByEmailModal(); return; }
+    passwordPlainModal();
+  }
+  function passwordByEmailModal() {
+    openModal('<h3>Сменить пароль</h3><div class="account-form"><label for="mailPassword">Текущий пароль</label><input id="mailPassword" type="password" autocomplete="current-password">' +
+      '<div class="account-hint">Код подтверждения придёт на ' + escapeHtml(accountInfo.email) + '.</div>' +
+      '<button id="passwordStartSubmit" class="primary-button full" type="button">Получить код</button></div>' +
+      '<div id="accountError" class="error-text" aria-live="polite"></div><button id="accountBack" class="plain-button" type="button">Назад</button>');
+    el("accountBack").onclick = function () { accountModal(); };
+    el("passwordStartSubmit").onclick = function () {
+      var password = el("mailPassword").value, serial = modalSerial, button = el("passwordStartSubmit");
+      text(el("accountError"), "");
+      if (!password) { text(el("accountError"), "Введите текущий пароль."); return; }
+      button.disabled = true;
+      request("passwordChangeStart", { currentPassword: password }).then(function (result) {
+        if (serial !== modalSerial) return;
+        codeModal({
+          title: "Новый пароль", hint: "Мы отправили код на " + accountInfo.email + ".", submit: "Сменить пароль", newPassword: true,
+          challenge: { id: result.challengeId, resendAfter: result.resendAfter, expiresIn: result.expiresIn },
+          verify: function (id, code, next) { return request("passwordChangeVerify", { challengeId: id, code: code, newPassword: next }); },
+          done: function (reply) {
+            if (reply && reply.token) { token = reply.token; try { window.localStorage.setItem("avorerxml-token", token); } catch (e) {} }
+            accountModal("Пароль изменён");
+          },
+          back: passwordByEmailModal
+        });
+      }).catch(function (e) {
+        if (serial !== modalSerial) return;
+        button.disabled = false; el("mailPassword").value = ""; accountError(e);
+      });
+    };
+  }
+  function passwordPlainModal() {
     openModal('<h3>Сменить пароль</h3><div class="account-form"><label for="oldPassword">Текущий пароль</label><input id="oldPassword" type="password" autocomplete="current-password">' +
       '<label for="newPassword">Новый пароль</label><input id="newPassword" type="password" autocomplete="new-password">' +
       '<label for="repeatNewPassword">Повторите новый пароль</label><input id="repeatNewPassword" type="password" autocomplete="new-password">' +
-      '<div class="account-hint">От 8 до 128 символов. На других устройствах придётся войти заново.</div>' +
+      '<div class="account-hint">От 8 до 128 символов. На других устройствах придётся войти заново.' + (accountInfo && accountInfo.email ? ' Подтвердите почту, чтобы менять пароль по коду из письма.' : ' Привяжите почту, чтобы менять пароль по коду из письма.') + '</div>' +
       '<button id="passwordChangeSubmit" class="primary-button full" type="button">Сохранить</button></div>' +
       '<div id="accountError" class="error-text" aria-live="polite"></div><button id="accountBack" class="plain-button" type="button">Назад</button>');
     el("accountBack").onclick = function () { accountModal(); };
@@ -1577,6 +1700,9 @@
     el("repeatPasswordInput").className = mode === "register" ? "" : "hidden";
     el("repeatPasswordInput").required = mode === "register";
     el("repeatPasswordInput").value = "";
+    el("emailLabel").className = mode === "register" ? "" : "hidden";
+    el("emailInput").className = mode === "register" ? "" : "hidden";
+    el("forgotOpen").className = mode === "login" ? "plain-button" : "plain-button hidden";
     text(el("loginError"), "");
   }
 
@@ -1592,7 +1718,13 @@
 
     text(el("loginError"), "");
 
+    var email = el("emailInput").value.replace(/^\s+|\s+$/g, "");
+
     if (authMode === "register") {
+      if (!validEmail(email)) {
+        text(el("loginError"), "Введите корректный email.");
+        return false;
+      }
       if (password.length < 8 || password.length > 128) {
         text(el("loginError"), "Пароль должен содержать от 8 до 128 символов.");
         return false;
@@ -1608,19 +1740,137 @@
       return false;
     }
 
-    var action = authMode === "register" ? "register" : "login";
+    var button = el("authSubmitButton");
+    button.disabled = true;
+    if (authMode === "register") {
+      // аккаунт создаётся только после кода из письма; пароль сервер держит у себя, во frontend он не сохраняется
+      request("registerStart", { login: login, password: password, email: email }).then(function (result) {
+        button.disabled = false;
+        openCodeScreen({ kind: "register", id: result.challengeId, resendAfter: result.resendAfter, expiresIn: result.expiresIn, email: email });
+      }).catch(function (e) {
+        button.disabled = false; text(el("loginError"), e.message);
+      });
+      return false;
+    }
 
-    request(action, { login: login, password: password }).then(function (result) {
-      token = result.token;
-      myLogin = result.login;
-      try { window.localStorage.setItem("avorerxml-token", token); } catch (e) {}
-      el("passwordInput").value = "";
-      el("repeatPasswordInput").value = "";
-      afterLogin();
+    request("login", { login: login, password: password }).then(function (result) {
+      button.disabled = false; finishLogin(result);
     }).catch(function (e) {
-      text(el("loginError"), e.message);
+      button.disabled = false; text(el("loginError"), e.message);
     });
 
+    return false;
+  };
+  function finishLogin(result) {
+    token = result.token;
+    myLogin = result.login;
+    try { window.localStorage.setItem("avorerxml-token", token); } catch (e) {}
+    el("passwordInput").value = ""; el("repeatPasswordInput").value = ""; el("emailInput").value = "";
+    el("codeInput").value = ""; el("codeNewPassword").value = ""; el("codeRepeatPassword").value = "";
+    stopResend(); showAuthForm("loginForm");
+    afterLogin();
+  }
+
+  /* ---------- email: код подтверждения, восстановление пароля ---------- */
+  function validEmail(value) { return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
+  var resendTimer = null;
+  function stopResend() { window.clearTimeout(resendTimer); resendTimer = null; }
+  // одна секундная «цепочка» таймеров только пока открыт экран с кодом; повторная отправка доступна по истечении ожидания
+  function startResend(button, seconds) {
+    stopResend();
+    var until = new Date().getTime() + (Number(seconds) > 0 ? Number(seconds) : 60) * 1000;
+    function tick() {
+      if (!document.body.contains(button)) { resendTimer = null; return; }
+      var left = Math.ceil((until - new Date().getTime()) / 1000);
+      if (left > 0) { button.disabled = true; text(button, "Отправить код повторно через " + left + " с"); resendTimer = window.setTimeout(tick, 1000); }
+      else { resendTimer = null; button.disabled = false; text(button, "Отправить код повторно"); }
+    }
+    tick();
+  }
+  function resendCode(challenge, button, note, errorNode) {
+    if (!challenge.id) { text(errorNode, "Код неверный или истёк. Запросите новый."); return; }
+    text(errorNode, ""); text(note, ""); button.disabled = true;
+    request("emailCodeResend", { challengeId: challenge.id }).then(function (result) {
+      if (!document.body.contains(button)) return;
+      if (result.challengeId) challenge.id = result.challengeId;
+      startResend(button, result.resendAfter);
+      text(note, "Код отправлен снова.");
+    }).catch(function (e) {
+      if (!document.body.contains(button)) return;
+      button.disabled = false; text(errorNode, e.message || "Не удалось отправить код.");
+    });
+  }
+  function showAuthForm(id) {
+    var ids = ["loginForm", "forgotForm", "codeForm"], i;
+    for (i = 0; i < ids.length; i++) { if (ids[i] === id) show(el(ids[i])); else hide(el(ids[i])); }
+  }
+  var authChallenge = null;
+  function openCodeScreen(challenge) {
+    authChallenge = challenge;
+    var reset = challenge.kind === "reset", minutes = Math.max(1, Math.round((Number(challenge.expiresIn) || 600) / 60));
+    text(el("codeTitle"), reset ? "Новый пароль" : "Подтверждение почты");
+    text(el("codeDescription"), reset ? "Если этот адрес зарегистрирован, мы отправили на него код. Введите код и новый пароль."
+      : "Мы отправили шестизначный код на " + challenge.email + ". Он действует " + minutes + " мин.");
+    text(el("codeSubmit"), reset ? "Сменить пароль" : "Подтвердить");
+    var ids = ["codeNewLabel", "codeNewPassword", "codeRepeatLabel", "codeRepeatPassword"], i;
+    for (i = 0; i < ids.length; i++) el(ids[i]).className = reset ? "" : "hidden";
+    el("codeInput").value = ""; el("codeNewPassword").value = ""; el("codeRepeatPassword").value = "";
+    text(el("codeError"), ""); text(el("codeNote"), "");
+    showAuthForm("codeForm");
+    startResend(el("codeResend"), challenge.resendAfter);
+  }
+  el("codeForm").onsubmit = function (event) {
+    if (event && event.preventDefault) event.preventDefault();
+    var challenge = authChallenge, code = el("codeInput").value.replace(/\s+/g, ""), password = el("codeNewPassword").value, button = el("codeSubmit");
+    if (!challenge) return false;
+    text(el("codeError"), ""); text(el("codeNote"), "");
+    if (!/^\d{6}$/.test(code)) { text(el("codeError"), "Введите шестизначный код из письма."); return false; }
+    if (challenge.kind === "reset") {
+      if (password.length < 8 || password.length > 128) { text(el("codeError"), "Новый пароль: от 8 до 128 символов."); return false; }
+      if (password !== el("codeRepeatPassword").value) { text(el("codeError"), "Пароли не совпадают."); return false; }
+    }
+    if (!challenge.id) { text(el("codeError"), "Код неверный или истёк. Запросите новый."); return false; }
+    button.disabled = true;
+    request(challenge.kind === "reset" ? "forgotPasswordReset" : "registerVerify",
+      challenge.kind === "reset" ? { challengeId: challenge.id, code: code, newPassword: password } : { challengeId: challenge.id, code: code }).then(function (result) {
+      button.disabled = false;
+      if (authChallenge !== challenge) return;
+      authChallenge = null;
+      if (challenge.kind === "reset") {
+        stopResend(); showAuthForm("loginForm"); setAuthMode("login");
+        el("codeInput").value = ""; el("codeNewPassword").value = ""; el("codeRepeatPassword").value = "";
+        text(el("loginError"), "");
+        text(el("authDescription"), "Пароль изменён. Войдите с новым паролем");
+      } else finishLogin(result);
+    }).catch(function (e) {
+      button.disabled = false;
+      el("codeInput").value = "";
+      text(el("codeError"), e.message || "Не удалось подтвердить код.");
+    });
+    return false;
+  };
+  el("codeResend").onclick = function () { if (authChallenge) resendCode(authChallenge, el("codeResend"), el("codeNote"), el("codeError")); };
+  el("codeBack").onclick = function () {
+    var reset = authChallenge && authChallenge.kind === "reset";
+    authChallenge = null; stopResend();
+    el("codeInput").value = ""; el("codeNewPassword").value = ""; el("codeRepeatPassword").value = "";
+    showAuthForm(reset ? "forgotForm" : "loginForm");
+  };
+  el("forgotOpen").onclick = function () { text(el("forgotError"), ""); showAuthForm("forgotForm"); };
+  el("forgotBack").onclick = function () { showAuthForm("loginForm"); };
+  el("forgotForm").onsubmit = function (event) {
+    if (event && event.preventDefault) event.preventDefault();
+    var email = el("forgotEmail").value.replace(/^\s+|\s+$/g, ""), button = el("forgotSubmit");
+    text(el("forgotError"), "");
+    if (!validEmail(email)) { text(el("forgotError"), "Введите корректный email."); return false; }
+    if (!socket || socket.readyState !== 1) { text(el("forgotError"), "Нет соединения с сервером. Подождите…"); return false; }
+    button.disabled = true;
+    request("forgotPasswordStart", { email: email }).then(function (result) {
+      button.disabled = false;
+      openCodeScreen({ kind: "reset", id: result.challengeId, resendAfter: result.resendAfter, expiresIn: result.expiresIn, email: email });
+    }).catch(function (e) {
+      button.disabled = false; text(el("forgotError"), e.message || "Не удалось отправить код.");
+    });
     return false;
   };
   el("sendForm").onsubmit = sendMessage;

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#517da2">
   <meta name="description" content="AVORERXML — современный интерфейс мессенджера AVORERXM">
   <title>AVORERXML</title>
-  <link rel="stylesheet" href="css/style.css?v=17">
+  <link rel="stylesheet" href="css/style.css?v=19">
 </head>
 <body>
   <div id="app" class="app">
@@ -22,13 +22,42 @@
         </div>
         <label for="loginInput">Логин</label>
         <input id="loginInput" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label id="emailLabel" class="hidden" for="emailInput">Email</label>
+        <input id="emailInput" class="hidden" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254">
         <label for="passwordInput">Пароль</label>
         <input id="passwordInput" name="password" type="password" autocomplete="current-password" required>
         <label id="repeatPasswordLabel" class="hidden" for="repeatPasswordInput">Повторите пароль</label>
         <input id="repeatPasswordInput" class="hidden" name="repeatPassword" type="password" autocomplete="new-password">
         <button id="authSubmitButton" class="primary-button full" type="submit">Войти</button>
         <div id="loginError" class="error-text" aria-live="polite"></div>
+        <button id="forgotOpen" class="plain-button" type="button">Забыли пароль?</button>
         <div class="login-foot">Защищённое подключение</div>
+      </form>
+      <form id="forgotForm" class="login-card hidden" novalidate>
+        <div class="brand-mark">X</div>
+        <h1>Восстановление</h1>
+        <p class="muted">Укажите почту аккаунта, мы пришлём код подтверждения</p>
+        <label for="forgotEmail">Email</label>
+        <input id="forgotEmail" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254">
+        <button id="forgotSubmit" class="primary-button full" type="submit">Получить код</button>
+        <div id="forgotError" class="error-text" aria-live="polite"></div>
+        <button id="forgotBack" class="plain-button" type="button">Назад ко входу</button>
+      </form>
+      <form id="codeForm" class="login-card hidden" novalidate>
+        <div class="brand-mark">X</div>
+        <h1 id="codeTitle">Код из письма</h1>
+        <p id="codeDescription" class="muted"></p>
+        <label for="codeInput">Шестизначный код</label>
+        <input id="codeInput" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <label id="codeNewLabel" class="hidden" for="codeNewPassword">Новый пароль</label>
+        <input id="codeNewPassword" class="hidden" type="password" autocomplete="new-password">
+        <label id="codeRepeatLabel" class="hidden" for="codeRepeatPassword">Повторите новый пароль</label>
+        <input id="codeRepeatPassword" class="hidden" type="password" autocomplete="new-password">
+        <button id="codeSubmit" class="primary-button full" type="submit">Подтвердить</button>
+        <div id="codeError" class="error-text" aria-live="polite"></div>
+        <div id="codeNote" class="ok-text" aria-live="polite"></div>
+        <button id="codeResend" class="plain-button" type="button"></button>
+        <button id="codeBack" class="plain-button" type="button">Назад</button>
       </form>
     </section>
 
@@ -97,6 +126,6 @@
     </div>
   </div>
   <script src="js/config.js"></script>
-  <script src="js/app.js?v=18"></script>
+  <script src="js/app.js?v=19"></script>
 </body>
 </html>
