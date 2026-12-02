@@ -1531,7 +1531,7 @@
       if (had && email.toLowerCase() === accountInfo.email.toLowerCase()) { text(el("accountError"), "Эта почта уже привязана."); return; }
       if (!password) { text(el("accountError"), "Введите текущий пароль."); return; }
       button.disabled = true;
-      request("emailChangeStart", { email: email, currentPassword: password }).then(function (result) {
+      request("emailChangeStart", { email: email, password: password }).then(function (result) {
         if (serial !== modalSerial) return;
         codeModal({
           title: "Подтвердите почту", hint: "Мы отправили код на " + email + ".", submit: "Подтвердить",
@@ -1590,7 +1590,7 @@
       text(el("accountError"), "");
       if (!password) { text(el("accountError"), "Введите текущий пароль."); return; }
       button.disabled = true;
-      request("passwordChangeStart", { currentPassword: password }).then(function (result) {
+      request("passwordChangeStart", { password: password }).then(function (result) {
         if (serial !== modalSerial) return;
         codeModal({
           title: "Новый пароль", hint: "Мы отправили код на " + accountInfo.email + ".", submit: "Сменить пароль", newPassword: true,
