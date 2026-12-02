@@ -869,7 +869,9 @@
   // при нескольких выбранных меню уходит наверх экрана, чтобы не закрывать сообщения, которые ещё надо отметить
   function placeMenuOnTop() {
     var menu = el("messageMenu"), area = el("messages").getBoundingClientRect(), screenW = document.documentElement.clientWidth, width, left;
-    menu.style.maxHeight = ""; menu.style.top = "8px"; menu.style.left = "0px";
+    // При выборе нескольких сообщений держим кнопку вверху области переписки,
+    // а не посередине экрана и не поверх заголовка чата.
+    menu.style.maxHeight = ""; menu.style.top = Math.max(8, area.top + 8) + "px"; menu.style.left = "0px";
     width = menu.offsetWidth; left = area.left + (area.width - width) / 2;
     menu.style.left = Math.max(8, Math.min(left, screenW - width - 8)) + "px";
   }
