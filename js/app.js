@@ -16,7 +16,7 @@
   var myRead = 0, readSent = 0, readTimer = null, receiptRun = 0;
   var presence = {}, presenceAsked = {}, presenceBusy = false; // только свежие данные сервера
   var pinging = 0, membersList = [], membersChatId = null;
-  var menuMessageId = null, press = null, lastLongPress = 0, lastTouch = 0;
+  var readersOpen = false, menuMessageId = null, press = null, lastLongPress = 0, lastTouch = 0;
   var el = function (id) { return document.getElementById(id); };
 
   function text(node, value) { node.textContent = value == null ? "" : String(value); }
@@ -324,13 +324,33 @@
     request("history", { chatId: chatId }).then(take).catch(function () {});
   }
 
+  // Ссылки: сначала весь текст экранируется по кускам, а <a> собирается только для адресов http(s) и www.
+  function linkify(value) {
+    var source = String(value == null ? "" : value), pattern = /(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+)/gi;
+    var out = "", last = 0, found, url, href;
+    function count(text, ch) { return text.split(ch).length - 1; }
+    while ((found = pattern.exec(source))) {
+      url = found[0];
+      // знаки препинания после адреса к нему не относятся; закрывающая скобка — только если нет парной открывающей
+      while (/[.,;:!?)\]}]$/.test(url)) {
+        if (url.slice(-1) === ")" && count(url, "(") >= count(url, ")")) break;
+        url = url.slice(0, -1);
+      }
+      if (!/^(https?:\/\/|www\.)[^\s\/.]/i.test(url)) continue;
+      href = /^www\./i.test(url) ? "https://" + url : url;
+      out += escapeHtml(source.slice(last, found.index)) + '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(url) + '</a>';
+      last = found.index + url.length;
+      pattern.lastIndex = last;
+    }
+    return (out + escapeHtml(source.slice(last))).replace(/\n/g, "<br>");
+  }
   function messageHtml(m) {
     var mine = isMine(m);
     var d = new Date(m.time), time = "";
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
     return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" ? '<div class="message-author">' + escapeHtml(m.from) + '</div>' : '') +
-      '<div>' + escapeHtml(m.text).replace(/\n/g, "<br>") + '</div><div class="message-time">' + time +
+      '<div>' + linkify(m.text) + '</div><div class="message-time">' + time +
       (mine ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
   }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
@@ -723,22 +743,49 @@
   /* ---------- меню сообщения ---------- */
   // будущие действия («Закрепить», «Переслать», «Удалить») добавляются сюда:
   // { label: "…", danger: false, available: function (message) {…}, run: function (message) {…} }
-  var MESSAGE_ACTIONS = [];
-  function readInfoHtml(m) {
-    var group = currentChat.type === "group", html = "", i, readers;
-    if (!group && !isMine(m)) {
-      var sent = new Date(m.time);
-      return '<div class="mm-title">Сообщение от ' + escapeHtml(m.from) + '</div>' +
-        (isNaN(sent.getTime()) ? '' : '<div class="mm-empty">Отправлено ' + formatDate(sent.getTime()) + '</div>');
+  var MESSAGE_ACTIONS = [
+    { label: "Скопировать", run: function (message) { copyMessage(message.text); } }
+  ];
+  // iOS 9 не умеет копировать из скрипта: тогда показываем текст в окне, где его можно выделить и скопировать вручную
+  function copyMessage(value) {
+    function done() { flash("Скопировано"); }
+    function legacy() {
+      var area = document.createElement("textarea"), copied = false;
+      area.value = value; area.setAttribute("readonly", "");
+      area.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px";
+      document.body.appendChild(area);
+      try { area.focus(); area.setSelectionRange(0, value.length); copied = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(area);
+      if (copied) done(); else manual();
     }
-    if (!m.readBy) return '<div class="mm-empty">Сведения о прочтении пока недоступны.</div>';
-    readers = m.readBy.readers || [];
-    if (group) html = '<div class="mm-title">Прочитали<span class="mm-count">' + Number(m.readBy.count) + ' из ' + Number(m.readBy.total) + '</span></div>';
-    else if (readers.length) html = '<div class="mm-title">Прочитано</div>';
-    if (!readers.length) return html + '<div class="mm-empty">Пока никто не прочитал</div>';
+    function manual() {
+      openModal('<h3>Скопируйте текст</h3><textarea id="copyArea" class="copy-area" readonly rows="5"></textarea><div class="account-hint">Нажмите на текст и выберите «Копировать» в меню браузера.</div><button id="copyClose" class="plain-button" type="button">Закрыть</button>');
+      el("copyArea").value = value;
+      el("copyClose").onclick = closeModal;
+      try { el("copyArea").focus(); el("copyArea").setSelectionRange(0, value.length); } catch (e) {}
+    }
+    if (window.navigator.clipboard && window.navigator.clipboard.writeText) window.navigator.clipboard.writeText(value).then(done, legacy);
+    else legacy();
+  }
+  // Время просмотра сервер не хранит (в chat_reads только id последнего прочитанного), поэтому его нигде не показываем.
+  function sentLine(m) {
+    var sent = new Date(m.time);
+    return isNaN(sent.getTime()) ? '' : '<div class="mm-empty">Отправлено ' + formatDate(sent.getTime()) + '</div>';
+  }
+  function readInfoHtml(m) {
+    var group = currentChat.type === "group", html = "", i, readers, count;
+    if (!isMine(m)) return '<div class="mm-title">Сообщение от ' + escapeHtml(m.from) + '</div>' + sentLine(m);
+    if (!m.readBy) return '<div class="mm-empty">Сведения о просмотрах пока недоступны.</div>';
+    readers = m.readBy.readers || []; count = Number(m.readBy.count) || 0;
+    if (!group) return '<div class="mm-title">' + (count ? 'Просмотрено' : 'Не просмотрено') + '</div>' + sentLine(m);
+    html = '<button class="mm-views' + (readersOpen ? ' open' : '') + '" type="button" aria-expanded="' + (readersOpen ? 'true' : 'false') + '"><span>' +
+      count + ' ' + plural(count, "просмотр", "просмотра", "просмотров") + '</span><i class="mm-arrow"></i></button>';
+    if (!readersOpen) return html;
+    if (!readers.length) return html + '<div class="mm-empty">Пока никто не просмотрел</div>';
     html += '<div class="mm-readers">';
     for (i = 0; i < readers.length; i++) {
-      html += '<div class="mm-reader"><div class="avatar">' + escapeHtml(String(readers[i]).charAt(0).toUpperCase()) + '</div><div class="mm-name">' + escapeHtml(readers[i]) + '</div></div>';
+      html += '<div class="mm-reader"><div class="avatar">' + escapeHtml(String(readers[i]).charAt(0).toUpperCase()) + '</div><div class="mm-name">' + escapeHtml(readers[i]) + '</div>' +
+        '<button class="mm-chat" type="button" data-login="' + escapeHtml(readers[i]) + '" title="Открыть личный чат" aria-label="Открыть личный чат с ' + escapeHtml(readers[i]) + '">' + icon("chat") + '</button></div>';
     }
     return html + '</div>';
   }
@@ -751,6 +798,12 @@
     for (i = 0; i < buttons.length; i++) buttons[i].onclick = (function (action) {
       return function () { closeMessageMenu(); action.run(m); };
     }(actions[i]));
+    var views = menu.getElementsByClassName("mm-views")[0], chats = menu.getElementsByClassName("mm-chat");
+    if (views) views.onclick = function () { readersOpen = !readersOpen; refreshMenu(); };
+    for (i = 0; i < chats.length; i++) chats[i].onclick = function () {
+      var login = this.getAttribute("data-login");
+      closeMessageMenu(); openDm(login);
+    };
   }
   // рядом с сообщением: под ним, если не помещается — над ним, и всегда в пределах экрана
   function placeMessageMenu(bubble, mine) {
@@ -769,7 +822,7 @@
     var m = knownIds[id], bubble = el("msg-" + id);
     if (!m || !bubble || !currentChat) return;
     closeMessageMenu();
-    menuMessageId = id;
+    menuMessageId = id; readersOpen = false;
     show(el("messageMenuBackdrop")); show(el("messageMenu"));
     renderMessageMenu(m);
     bubble.className += " menu-target";
@@ -825,8 +878,12 @@
     cancelPress();
   }
   function onMessageContextMenu(event) {
-    var id = messageIdAt(event.target);
+    var id = messageIdAt(event.target), node = event.target;
     if (id === null) return;
+    while (node && node !== event.currentTarget) { // у ссылки остаётся системное меню («Открыть в новой вкладке»)
+      if (node.tagName === "A" && !press && new Date().getTime() - lastTouch >= 1000) return;
+      node = node.parentNode;
+    }
     event.preventDefault();
     if (press || new Date().getTime() - lastTouch < 1000) { // Android сам шлёт contextmenu при долгом нажатии
       if (press) { window.clearTimeout(press.timer); press.fired = true; }
@@ -844,6 +901,15 @@
     if (id !== null && id !== current) openMessageMenu(id); else closeMessageMenu();
   }
 
+  // короткая плашка внизу экрана: исчезает сама и ничего не закрывает
+  var flashTimer = null;
+  function flash(message) {
+    var node = el("flash");
+    if (!node) { node = document.createElement("div"); node.id = "flash"; node.className = "flash hidden"; node.setAttribute("role", "status"); document.body.appendChild(node); }
+    text(node, message); node.className = "flash";
+    window.clearTimeout(flashTimer);
+    flashTimer = window.setTimeout(function () { node.className = "flash hidden"; }, 1700);
+  }
   function showToast(message) { openModal('<p>' + escapeHtml(message) + '</p><button id="toastOk" class="primary-button full" type="button">ОК</button>'); el("toastOk").onclick = closeModal; }
   /* ---------- ссылки-приглашения: управление ---------- */
   var INVITE_ERRORS = {
