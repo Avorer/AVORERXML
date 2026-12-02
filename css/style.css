@@ -200,8 +200,8 @@ body.theme-synth .message a { color: #ff5fae; }
 body.theme-green .message.mine a, body.theme-amber .message.mine a, body.theme-white .message.mine a, body.theme-synth .message.mine a { color: inherit; }
 
 /* ---------- меню сообщения ---------- */
-.message-menu-backdrop { position: fixed; z-index: 14; top: 0; right: 0; bottom: 0; left: 0; cursor: pointer; }
-.message-menu { position: fixed; z-index: 15; width: 230px; overflow-y: auto; -webkit-overflow-scrolling: touch; border: 1px solid #e0e3e6; border-radius: 14px; background: #fff; color: #17212b; -webkit-box-shadow: 0 8px 28px rgba(0, 0, 0, .28); box-shadow: 0 8px 28px rgba(0, 0, 0, .28); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.message-menu-backdrop { pointer-events: none; position: fixed; z-index: 14; top: 0; right: 0; bottom: 0; left: 0; cursor: pointer; }
+.message-menu { cursor: default; position: fixed; z-index: 15; width: 230px; overflow-y: auto; -webkit-overflow-scrolling: touch; border: 1px solid #e0e3e6; border-radius: 14px; background: #fff; color: #17212b; -webkit-box-shadow: 0 8px 28px rgba(0, 0, 0, .28); box-shadow: 0 8px 28px rgba(0, 0, 0, .28); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .mm-section { padding: 6px 0; }
 .mm-title { padding: 5px 14px; font-size: 14px; font-weight: 700; word-wrap: break-word; }
 .mm-count { float: right; margin-left: 8px; font-weight: 400; opacity: .65; }
@@ -456,3 +456,7 @@ body.theme-synth .message.menu-target { -webkit-box-shadow: 0 0 0 2px #ff5fae; b
   .login-card label { margin-top: 8px; }
   .primary-button { margin-top: 12px; }
 }
+
+/* пока выбраны сообщения, нажатие в любом месте должно доходить до скрипта (iOS без cursor:pointer клики не шлёт) */
+body.selecting { cursor: pointer; }
+.mm-action.first { border-top: 0; }

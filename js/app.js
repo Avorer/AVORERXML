@@ -16,7 +16,7 @@
   var myRead = 0, readSent = 0, readTimer = null, receiptRun = 0;
   var presence = {}, presenceAsked = {}, presenceBusy = false; // только свежие данные сервера
   var pinging = 0, membersList = [], membersChatId = null;
-  var readersOpen = false, menuMessageId = null, press = null, lastLongPress = 0, lastTouch = 0;
+  var readersOpen = false, menuMessageId = null, selected = {}, drag = null, dragEnd = 0, press = null, lastLongPress = 0, lastTouch = 0;
   var el = function (id) { return document.getElementById(id); };
 
   function text(node, value) { node.textContent = value == null ? "" : String(value); }
@@ -744,7 +744,8 @@
   // будущие действия («Закрепить», «Переслать», «Удалить») добавляются сюда:
   // { label: "…", danger: false, available: function (message) {…}, run: function (message) {…} }
   var MESSAGE_ACTIONS = [
-    { label: "Скопировать", run: function (message) { copyMessage(message.text); } }
+    { label: "Скопировать", run: function (message) { copyMessage(message.text); },
+      runMany: function (messages) { var texts = [], i; for (i = 0; i < messages.length; i++) texts.push(messages[i].text); copyMessage(texts.join("\n")); } }
   ];
   // iOS 9 не умеет копировать из скрипта: тогда показываем текст в окне, где его можно выделить и скопировать вручную
   function copyMessage(value) {
@@ -789,15 +790,33 @@
     }
     return html + '</div>';
   }
-  function renderMessageMenu(m) {
-    var menu = el("messageMenu"), html = '<div class="mm-section">' + readInfoHtml(m) + '</div>', actions = [], i;
-    for (i = 0; i < MESSAGE_ACTIONS.length; i++) if (!MESSAGE_ACTIONS[i].available || MESSAGE_ACTIONS[i].available(m)) actions.push(MESSAGE_ACTIONS[i]);
-    for (i = 0; i < actions.length; i++) html += '<button class="mm-action' + (actions[i].danger ? ' danger' : '') + '" type="button" role="menuitem">' + escapeHtml(actions[i].label) + '</button>';
+  // выбранные сообщения: один — обычное меню, два и больше — только «Скопировать» для всех выбранных
+  function selectedIds() {
+    var ids = [], key;
+    for (key in selected) if (selected.hasOwnProperty(key) && knownIds[key] && el("msg-" + key)) ids.push(Number(key));
+    ids.sort(function (a, b) { return a - b; });
+    return ids;
+  }
+  function selectedMessages() {
+    var ids = selectedIds(), list = [], i;
+    for (i = 0; i < ids.length; i++) list.push(knownIds[ids[i]]);
+    return list;
+  }
+  function renderMessageMenu() {
+    var menu = el("messageMenu"), list = selectedMessages(), many = list.length > 1, m = list[0], html, actions = [], i;
+    if (!m) return;
+    html = many ? '' : '<div class="mm-section">' + readInfoHtml(m) + '</div>';
+    for (i = 0; i < MESSAGE_ACTIONS.length; i++) {
+      if (many ? !MESSAGE_ACTIONS[i].runMany : (MESSAGE_ACTIONS[i].available && !MESSAGE_ACTIONS[i].available(m))) continue;
+      actions.push(MESSAGE_ACTIONS[i]);
+    }
+    for (i = 0; i < actions.length; i++) html += '<button class="mm-action' + (many ? ' first' : '') + (actions[i].danger ? ' danger' : '') + '" type="button" role="menuitem">' +
+      escapeHtml(actions[i].label) + (many ? ' (' + list.length + ')' : '') + '</button>';
     menu.innerHTML = html;
     var buttons = menu.getElementsByClassName("mm-action");
-    for (i = 0; i < buttons.length; i++) buttons[i].onclick = (function (action) {
-      return function () { closeMessageMenu(); action.run(m); };
-    }(actions[i]));
+    for (i = 0; i < buttons.length; i++) buttons[i].onclick = (function (action, items) {
+      return function () { closeMessageMenu(); if (items.length > 1) action.runMany(items); else action.run(items[0]); };
+    }(actions[i], list));
     var views = menu.getElementsByClassName("mm-views")[0], chats = menu.getElementsByClassName("mm-chat");
     if (views) views.onclick = function () { readersOpen = !readersOpen; refreshMenu(); };
     for (i = 0; i < chats.length; i++) chats[i].onclick = function () {
@@ -818,33 +837,55 @@
     menu.style.left = Math.max(edge, Math.min(left, screenW - width - edge)) + "px";
     menu.style.top = Math.max(edge, Math.min(top, screenH - height - edge)) + "px";
   }
-  function openMessageMenu(id) {
-    var m = knownIds[id], bubble = el("msg-" + id);
-    if (!m || !bubble || !currentChat) return;
-    closeMessageMenu();
-    menuMessageId = id; readersOpen = false;
-    show(el("messageMenuBackdrop")); show(el("messageMenu"));
-    renderMessageMenu(m);
-    bubble.className += " menu-target";
-    placeMessageMenu(bubble, isMine(m));
+  function markSelected() {
+    var marked = el("messages").getElementsByClassName("menu-target"), ids = selectedIds(), i, bubble;
+    while (marked.length) marked[0].className = marked[0].className.replace(" menu-target", "");
+    for (i = 0; i < ids.length; i++) { bubble = el("msg-" + ids[i]); if (bubble) bubble.className += " menu-target"; }
   }
+  function openMessageMenu(id) {
+    if (!knownIds[id] || !el("msg-" + id) || !currentChat) return;
+    closeMessageMenu();
+    selected[id] = true; menuMessageId = id; readersOpen = false;
+    document.body.className += " selecting";
+    show(el("messageMenuBackdrop")); show(el("messageMenu"));
+    if (drag) el("messageMenu").style.pointerEvents = "none";
+    refreshMenu();
+  }
+  // обновляет подсветку и меню под текущий выбор; пустой выбор закрывает меню
   function refreshMenu() {
     if (menuMessageId === null) return;
-    var m = knownIds[menuMessageId], bubble = el("msg-" + menuMessageId);
-    if (!m || !bubble) { closeMessageMenu(); return; }
-    var list = el("messageMenu").getElementsByClassName("mm-readers")[0], top = list ? list.scrollTop : 0;
-    renderMessageMenu(m);
+    var ids = selectedIds(), m, bubble, list, top;
+    if (!ids.length) { closeMessageMenu(); return; }
+    if (!selected[menuMessageId] || !el("msg-" + menuMessageId)) menuMessageId = ids[ids.length - 1];
+    if (ids.length > 1) readersOpen = false;
+    m = knownIds[menuMessageId]; bubble = el("msg-" + menuMessageId);
+    list = el("messageMenu").getElementsByClassName("mm-readers")[0]; top = list ? list.scrollTop : 0;
+    markSelected();
+    renderMessageMenu();
     list = el("messageMenu").getElementsByClassName("mm-readers")[0];
     if (list) list.scrollTop = top;
-    if (bubble.className.indexOf("menu-target") < 0) bubble.className += " menu-target";
-    placeMessageMenu(bubble, isMine(m));
+    if (ids.length > 1) placeMenuOnTop(); else placeMessageMenu(bubble, isMine(m));
+  }
+  // при нескольких выбранных меню уходит наверх экрана, чтобы не закрывать сообщения, которые ещё надо отметить
+  function placeMenuOnTop() {
+    var menu = el("messageMenu"), area = el("messages").getBoundingClientRect(), screenW = document.documentElement.clientWidth, width, left;
+    menu.style.maxHeight = ""; menu.style.top = "8px"; menu.style.left = "0px";
+    width = menu.offsetWidth; left = area.left + (area.width - width) / 2;
+    menu.style.left = Math.max(8, Math.min(left, screenW - width - 8)) + "px";
   }
   function closeMessageMenu() {
     if (menuMessageId === null) return;
-    var bubble = el("msg-" + menuMessageId);
-    if (bubble) bubble.className = bubble.className.replace(" menu-target", "");
+    selected = {}; markSelected();
     menuMessageId = null;
+    document.body.className = document.body.className.replace(" selecting", "");
     hide(el("messageMenu")); hide(el("messageMenuBackdrop"));
+    el("messageMenu").style.pointerEvents = "";
+  }
+  function toggleSelect(id) {
+    if (!knownIds[id] || !el("msg-" + id)) return;
+    if (menuMessageId === null) { openMessageMenu(id); return; }
+    if (selected[id]) delete selected[id]; else { selected[id] = true; menuMessageId = id; }
+    refreshMenu();
   }
   function messageIdAt(node) {
     while (node && node !== document.body) {
@@ -853,7 +894,12 @@
     }
     return null;
   }
+  function inside(node, id) {
+    while (node && node !== document.body) { if (node.id === id) return true; node = node.parentNode; }
+    return false;
+  }
   function cancelPress() { if (press) window.clearTimeout(press.timer); press = null; }
+  function pressSelect(id) { if (menuMessageId === null) openMessageMenu(id); else toggleSelect(id); }
   // долгое нажатие: iOS не присылает contextmenu, поэтому считаем время касания сами
   function onTouchStart(event) {
     lastTouch = new Date().getTime();
@@ -861,7 +907,7 @@
     var id = messageIdAt(event.target);
     if (id === null || event.touches.length !== 1) return;
     var current = press = { id: id, x: event.touches[0].clientX, y: event.touches[0].clientY, fired: false };
-    current.timer = window.setTimeout(function () { current.fired = true; openMessageMenu(current.id); }, 500);
+    current.timer = window.setTimeout(function () { current.fired = true; pressSelect(current.id); }, 500);
   }
   function onTouchMove(event) {
     if (!press || press.fired) return;
@@ -871,7 +917,7 @@
   function onTouchEnd(event) {
     lastTouch = new Date().getTime();
     if (press && press.fired) {
-      // иначе браузер пошлёт «клик» и меню тут же закроется
+      // иначе браузер пошлёт «клик» и выбор тут же сбросится
       if (event.cancelable !== false) event.preventDefault();
       lastLongPress = lastTouch;
     }
@@ -887,18 +933,71 @@
     event.preventDefault();
     if (press || new Date().getTime() - lastTouch < 1000) { // Android сам шлёт contextmenu при долгом нажатии
       if (press) { window.clearTimeout(press.timer); press.fired = true; }
-      if (menuMessageId !== id) openMessageMenu(id);
-    } else openMessageMenu(id);
+      if (menuMessageId !== id) pressSelect(id);
+    } else pressSelect(id);
   }
-  // правый клик при открытом меню попадает в подложку: повторный по тому же сообщению закрывает
-  function onBackdropContextMenu(event) {
-    event.preventDefault();
-    if (new Date().getTime() - lastTouch < 1000) return;
-    var current = menuMessageId;
-    hide(el("messageMenuBackdrop")); hide(el("messageMenu"));
-    var id = messageIdAt(document.elementFromPoint(event.clientX, event.clientY));
-    show(el("messageMenuBackdrop")); show(el("messageMenu"));
-    if (id !== null && id !== current) openMessageMenu(id); else closeMessageMenu();
+  // пока выбор открыт, любое нажатие вне меню: по сообщению — отметить/снять, по пустому месту — отменить выбор
+  function onDocumentClick(event) {
+    if (menuMessageId === null || inside(event.target, "messageMenu")) return;
+    event.preventDefault(); event.stopPropagation();
+    var now = new Date().getTime();
+    if (now - lastLongPress < 400 || now - dragEnd < 300) return;
+    var id = inside(event.target, "messages") ? messageIdAt(event.target) : null;
+    if (id !== null) toggleSelect(id); else closeMessageMenu();
+  }
+  function onDocumentContextMenu(event) {
+    var now = new Date().getTime();
+    if (now - dragEnd < 300) { event.preventDefault(); event.stopPropagation(); return; }
+    if (menuMessageId === null || inside(event.target, "messageMenu")) { if (menuMessageId !== null) event.preventDefault(); return; }
+    event.preventDefault(); event.stopPropagation();
+    var id = inside(event.target, "messages") ? messageIdAt(event.target) : null;
+    if (press || now - lastTouch < 1000) { // долгое нажатие обрабатывает таймер
+      if (press && !press.fired && id !== null) { window.clearTimeout(press.timer); press.fired = true; toggleSelect(id); }
+      return;
+    }
+    if (id !== null) toggleSelect(id); else closeMessageMenu();
+  }
+  // мышь: зажать (левую при открытом выборе или правую) и вести по сообщениям — выбрать все от первого до текущего
+  function messageRange(from, to) {
+    var nodes = el("messages").getElementsByClassName("message"), ids = [], i, id, inRange = false;
+    for (i = 0; i < nodes.length; i++) {
+      id = Number(nodes[i].getAttribute("data-id"));
+      if (id === from || id === to) { ids.push(id); if (from === to) break; inRange = !inRange; continue; }
+      if (inRange) ids.push(id);
+    }
+    return ids;
+  }
+  function onMouseDown(event) {
+    drag = null;
+    if (new Date().getTime() - lastTouch < 1000 || !inside(event.target, "messages")) return;
+    if (!(event.button === 2 || (event.button === 0 && menuMessageId !== null))) return;
+    var id = messageIdAt(event.target);
+    if (id === null) return;
+    drag = { id: id, button: event.button, moved: false, base: {}, last: id };
+    var key; for (key in selected) if (selected.hasOwnProperty(key)) drag.base[key] = true;
+    el("messageMenu").style.pointerEvents = "none"; // меню не должно перехватывать мышь под курсором
+  }
+  function onMouseMove(event) {
+    if (!drag) return;
+    if (event.buttons !== undefined && !(event.buttons & (drag.button === 2 ? 2 : 1))) { drag = null; return; }
+    var id = messageIdAt(event.target);
+    if (id === null || id === drag.last || (!drag.moved && id === drag.id)) return;
+    var range = messageRange(drag.id, id), key, i;
+    drag.moved = true; drag.last = id;
+    selected = {};
+    for (key in drag.base) if (drag.base.hasOwnProperty(key)) selected[key] = true;
+    for (i = 0; i < range.length; i++) selected[range[i]] = true;
+    if (menuMessageId === null) {
+      menuMessageId = id; readersOpen = false;
+      document.body.className += " selecting";
+      show(el("messageMenuBackdrop")); show(el("messageMenu"));
+    } else menuMessageId = id;
+    refreshMenu();
+  }
+  function onMouseUp() {
+    if (drag && drag.moved) dragEnd = new Date().getTime();
+    drag = null;
+    el("messageMenu").style.pointerEvents = "";
   }
 
   // короткая плашка внизу экрана: исчезает сама и ничего не закрывает
@@ -1391,8 +1490,11 @@
   messagesNode.addEventListener("touchcancel", cancelPress);
   // на сенсорных экранах долгое нажатие не должно выделять текст и вызывать системное меню
   if ((window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || /iPad|iPhone|iPod/.test(window.navigator.userAgent)) messagesNode.className += " touch";
-  el("messageMenuBackdrop").onclick = function () { if (new Date().getTime() - lastLongPress > 400) closeMessageMenu(); };
-  el("messageMenuBackdrop").addEventListener("contextmenu", onBackdropContextMenu);
+  document.addEventListener("click", onDocumentClick, true);
+  document.addEventListener("contextmenu", onDocumentContextMenu, true);
+  document.addEventListener("mousedown", onMouseDown, true);
+  document.addEventListener("mousemove", onMouseMove, true);
+  document.addEventListener("mouseup", onMouseUp, true);
   el("messageArea").addEventListener("scroll", function () { cancelPress(); scheduleRead(); });
   window.addEventListener("resize", function () { closeMessageMenu(); scheduleRead(); });
   window.setInterval(measurePing, 10000);
