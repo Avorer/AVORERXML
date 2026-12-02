@@ -1463,12 +1463,13 @@
       actionButton("changePasswordOpen", "modal-action", "lock", "Сменить пароль") + '</div>' +
       '<div id="accountNote" class="ok-text" aria-live="polite"></div>';
   }
-  function bindAccount(note) {
+  function bindAccount(note, keepLink) {
     text(el("accountNote"), note || "");
     el("profileLinkOpen").onclick = loadProfileLink;
     el("changeLoginOpen").onclick = loginChangeModal;
     el("changePasswordOpen").onclick = passwordChangeModal;
-    if (profileUrl) renderProfileLink(profileUrl);
+    // панель со ссылкой не переживает закрытие окна: при новом открытии её нужно запросить заново
+    if (keepLink && profileUrl) renderProfileLink(profileUrl);
     if (el("changeEmailOpen")) el("changeEmailOpen").onclick = emailChangeModal;
   }
   function accountModal(note) {
@@ -1478,9 +1479,9 @@
     request("whoami", {}).then(function (info) {
       if (serial !== modalSerial) return;
       accountInfo = { email: info.email || "", emailVerified: !!info.emailVerified };
-      var shown = el("accountNote") ? el("accountNote").textContent : "";
+      var shown = el("accountNote") ? el("accountNote").textContent : "", linkShown = !!el("profileLinkValue");
       el("modalContent").innerHTML = accountBody(shown, accountInfo);
-      bindAccount(shown);
+      bindAccount(shown, linkShown);
     }).catch(function () {
       if (serial !== modalSerial || accountInfo) return;
       var rows = el("modalContent").getElementsByClassName("invite-card");
