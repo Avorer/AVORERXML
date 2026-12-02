@@ -454,6 +454,7 @@
     leave: "M10 20H5a1 1 0 01-1-1V5a1 1 0 011-1h5M16 16l4-4-4-4M20 12H9",
     trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
     user: "M20 21v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M12 12a4 4 0 100-8 4 4 0 000 8z",
+    mail: "M3 6h18v12H3zM3 7l9 6.5L21 7",
     lock: "M6 11h12v9H6zM8 11V8a4 4 0 018 0v3",
     palette: "M12 3a9 9 0 100 18c1.2 0 1.7-.9 1.3-1.8-.4-1 .2-2.2 1.5-2.2H17a4 4 0 004-4c0-5-4-10-9-10zM7.5 11h.01M10 7.5h.01M14 7.5h.01",
     chat: "M21 12a8 8 0 01-8 8H4l2-3a8 8 0 1115-5z",
@@ -1458,7 +1459,7 @@
       '<div class="action-list">' + actionButton("profileLinkOpen", "modal-action", "link", "Получить ссылку профиля") + '</div>' +
       '<div id="profileLinkArea"></div>' +
       '<div class="action-list">' + actionButton("changeLoginOpen", "modal-action", "user", "Сменить логин") +
-      (info ? actionButton("changeEmailOpen", "modal-action", "user", info.email ? "Сменить почту" : "Привязать почту") : '') +
+      (info ? actionButton("changeEmailOpen", "modal-action", "mail", info.email ? "Сменить почту" : "Привязать почту") : '') +
       actionButton("changePasswordOpen", "modal-action", "lock", "Сменить пароль") + '</div>' +
       '<div id="accountNote" class="ok-text" aria-live="polite"></div>';
   }
