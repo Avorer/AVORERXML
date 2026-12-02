@@ -1454,11 +1454,13 @@
   }
   function accountBody(note, info) {
     return '<div class="profile"><div class="avatar profile-avatar">' + escapeHtml(myLogin.charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(myLogin) + '</h3><div class="profile-type">Ваш аккаунт</div></div>' +
-      '<div class="invite-card">' + emailFact(info) + '</div>' +
-      '<div class="action-list">' + actionButton("profileLinkOpen", "modal-action", "link", "Получить ссылку профиля") + actionButton("changeLoginOpen", "modal-action", "user", "Сменить логин") +
+      '<div class="invite-card account-card">' + emailFact(info) + '</div>' +
+      '<div class="action-list">' + actionButton("profileLinkOpen", "modal-action", "link", "Получить ссылку профиля") + '</div>' +
+      '<div id="profileLinkArea"></div>' +
+      '<div class="action-list">' + actionButton("changeLoginOpen", "modal-action", "user", "Сменить логин") +
       (info ? actionButton("changeEmailOpen", "modal-action", "user", info.email ? "Сменить почту" : "Привязать почту") : '') +
       actionButton("changePasswordOpen", "modal-action", "lock", "Сменить пароль") + '</div>' +
-      '<div id="profileLinkArea"></div><div id="accountNote" class="ok-text" aria-live="polite"></div>';
+      '<div id="accountNote" class="ok-text" aria-live="polite"></div>';
   }
   function bindAccount(note) {
     text(el("accountNote"), note || "");
