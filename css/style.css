@@ -70,13 +70,14 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 
 /* ---------- переписка ---------- */
 .chat-panel { position: absolute; top: 0; right: 0; bottom: 0; left: 360px; background: #a9cd9c; background: -webkit-linear-gradient(top left, #cfdfa5, #8dbf95); background: linear-gradient(135deg, #cfdfa5, #8dbf95); }
-.chat-header { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 56px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 0 8px 0 14px; background: #fff; border-bottom: 1px solid #dadce0; }
+.chat-header { position: absolute; z-index: 2; top: 0; left: 0; right: 0; height: 56px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 0 6px 0 14px; background: #fff; border-bottom: 1px solid #dadce0; }
 .chat-header .avatar { -webkit-flex-shrink: 0; flex-shrink: 0; }
 .chat-heading { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; }
 .chat-title, .chat-subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-title { font-size: 16px; font-weight: 600; }
 .chat-subtitle { margin-top: 1px; color: #707579; font-size: 13px; }
-.chat-header .icon-button { -webkit-flex-shrink: 0; flex-shrink: 0; }
+/* «⋮» в шапке чата стоит там же, где на главном экране: 6px от правого и верхнего края */
+.chat-header .icon-button { -webkit-flex-shrink: 0; flex-shrink: 0; -webkit-align-self: flex-start; align-self: flex-start; margin: 6px 0 0 auto; }
 .back-button { display: none; }
 /* пока чат не открыт, шапка не нужна */
 .messenger:not(.chat-open) .chat-header { display: none; }
@@ -440,7 +441,7 @@ body.theme-synth .message.menu-target { -webkit-box-shadow: 0 0 0 2px #ff5fae; b
   .messenger.chat-open .chat-panel { display: block; }
   .messenger.chat-open .sidebar { visibility: hidden; }
   .back-button { display: block; }
-  .chat-header { padding: 0 4px; }
+  .chat-header { padding: 0 6px 0 4px; }
   .message-area { padding: 8px; }
   .message { max-width: 86%; }
   .composer { padding-left: 8px; }
