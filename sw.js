@@ -70,8 +70,8 @@ self.addEventListener("push", function (event) {
           if (list[i].visibilityState === "visible" && list[i].focused) return;
         }
       }
-      return self.registration.showNotification("AVORERXML", {
-        body: "Новое сообщение от " + sender,
+      // всё в заголовке: название сайта браузер и так показывает отдельной строкой, второй раз его не повторяем
+      return self.registration.showNotification("Новое сообщение от " + sender, {
         icon: icon,
         tag: "avorerxml-chat-" + data.chatId,   // новые сообщения одного чата заменяют предыдущее уведомление
         renotify: true,
