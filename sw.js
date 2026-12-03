@@ -70,10 +70,10 @@ self.addEventListener("push", function (event) {
           if (list[i].visibilityState === "visible" && list[i].focused) return;
         }
       }
-      return self.registration.showNotification("AVORERXM", {
+      return self.registration.showNotification("AVORERXML", {
         body: "Новое сообщение от " + sender,
         icon: icon,
-        tag: "avorerxm-chat-" + data.chatId,   // новые сообщения одного чата заменяют предыдущее уведомление
+        tag: "avorerxml-chat-" + data.chatId,   // новые сообщения одного чата заменяют предыдущее уведомление
         renotify: true,
         data: { chatId: data.chatId }
       });
