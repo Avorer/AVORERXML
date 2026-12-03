@@ -575,5 +575,22 @@ body.theme-amber .theme-toggle { border-color: #3a2b12; }
 body.theme-white .theme-toggle { border-color: #31343a; }
 body.theme-synth .theme-toggle { border-color: #3d1a5e; }
 
-/* «Включить уведомления»: содержимое по центру, как у красной кнопки */
-#notifyOn { -webkit-justify-content: center; justify-content: center; font-weight: 700; }
+
+/* «Включить» и «Отключить» уведомления: одна геометрия, различается только цвет */
+.notify-btn { -webkit-box-sizing: border-box; box-sizing: border-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 100%; height: 52px; margin: 0; padding: 0 14px; border: 1px solid; border-radius: 12px; font-family: inherit; font-size: 16px; font-weight: 700; line-height: 20px; text-align: center; cursor: pointer; }
+.notify-btn svg { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 22px; height: 22px; margin: 0 12px 0 0; }
+.notify-btn span { display: block; }
+.notify-on { background: transparent; color: inherit; border-color: #e6e8ea; }
+.notify-on svg { color: #3390ec; }
+.notify-on:active { background: rgba(127, 127, 127, .16); }
+.notify-off { background: #e53935; color: #fff; border-color: #b71c1c; }
+.notify-off:active { background: #c62828; }
+body.dark .notify-on { border-color: #2b3945; color: #f5f5f5; }
+body.theme-green .notify-on { border-color: #24302a; color: #cfe8d6; }
+body.theme-green .notify-on svg { color: #4cf08a; }
+body.theme-amber .notify-on { border-color: #3a2b12; color: #ffdfa6; }
+body.theme-amber .notify-on svg { color: #ffb000; }
+body.theme-white .notify-on { border-color: #31343a; color: #dfe2e6; }
+body.theme-white .notify-on svg { color: #ffffff; }
+body.theme-synth .notify-on { border-color: #3d1a5e; color: #ecd9ff; }
+body.theme-synth .notify-on svg { color: #ff5fae; }

@@ -1555,8 +1555,8 @@
       else if (st === "denied") hint = "Вы запретили уведомления для этого сайта. Разрешите их в настройках браузера (значок замка рядом с адресом), затем вернитесь сюда.";
       else if (st === "server-off") hint = "Сервер пока не настроен на отправку уведомлений.";
       else if (st === "conflict") hint = "Это устройство уже получает уведомления для другого аккаунта. Войдите в него и отключите уведомления, затем включите здесь.";
-      if (st === "on" || st === "conflict") html = actionButton("notifyOff", "danger-button", "bellOff", "Отключить уведомления");
-      else if (st === "off") html = '<div class="action-list">' + actionButton("notifyOn", "modal-action", "bell", "Включить уведомления") + '</div>';
+      if (st === "on" || st === "conflict") html = actionButton("notifyOff", "notify-btn notify-off", "bellOff", "Отключить уведомления");
+      else if (st === "off") html = actionButton("notifyOn", "notify-btn notify-on", "bell", "Включить уведомления");
       el("notifyAction").innerHTML = html + (hint ? '<div class="account-hint">' + escapeHtml(hint) + '</div>' : '');
       if (el("notifyOn")) el("notifyOn").onclick = function () { run(window.AvorerPush.enable, "Уведомления включены", this); };
       if (el("notifyOff")) el("notifyOff").onclick = function () { run(window.AvorerPush.disable, "Уведомления отключены", this); };
