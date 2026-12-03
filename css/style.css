@@ -542,3 +542,25 @@ body.theme-synth .chat-item.selected .presence-dot { border-color: #46183e; }
 .install-go { -webkit-flex-shrink: 0; flex-shrink: 0; height: 36px; margin-left: 10px; padding: 0 14px; border: 0; border-radius: 10px; background: #3390ec; color: #fff; font-size: 14px; font-weight: 600; }
 .install-go:active { background: #2b7fd1; }
 .install-close { -webkit-flex-shrink: 0; flex-shrink: 0; width: 36px; height: 36px; margin-left: 4px; padding: 0; border: 0; background: transparent; color: #aab4be; font-size: 26px; line-height: 36px; }
+
+/* окно «Приложение»: темы и уведомления */
+.section-title { margin: 20px 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; opacity: .6; }
+.section-title.first { margin-top: 0; }
+.theme-list { margin: 0; }
+.theme-list .menu-item { height: 46px; margin-bottom: 8px; border: 1px solid #e6e8ea; }
+.theme-list .menu-item:last-child { margin-bottom: 0; }
+.theme-list .check { right: 14px; }
+.invite-card.account-card + .notify-hint { margin: 12px 2px 14px; }
+#notifyAction .account-hint { margin: 14px 2px 4px; }
+#notifyAction .action-list { margin-bottom: 0; }
+.danger-button { border: 1px solid #b71c1c; }
+.fact-value.st-ok { color: #2e9e4f; font-weight: 600; }
+.fact-value.st-bad { color: #e53935; font-weight: 600; }
+body.dark .theme-list .menu-item { border-color: #2b3945; }
+body.dark .fact-value.st-ok { color: #4dcd5e; }
+body.dark .fact-value.st-bad { color: #ff6b6b; }
+body.theme-green .theme-list .menu-item { border-color: #24302a; }
+body.theme-amber .theme-list .menu-item { border-color: #3a2b12; }
+body.theme-white .theme-list .menu-item { border-color: #31343a; }
+body.theme-synth .theme-list .menu-item { border-color: #3d1a5e; }
+.theme-list .menu-item.active, body.dark .theme-list .menu-item.active, body.theme-green .theme-list .menu-item.active, body.theme-amber .theme-list .menu-item.active, body.theme-white .theme-list .menu-item.active, body.theme-synth .theme-list .menu-item.active { border-color: transparent; }

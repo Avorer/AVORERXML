@@ -1060,8 +1060,8 @@
     var d = new Date(ms);
     return pad(d.getDate()) + "." + pad(d.getMonth() + 1) + "." + d.getFullYear() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
   }
-  function fact(name, value) {
-    return '<div class="fact"><span class="fact-name">' + name + '</span><span class="fact-value">' + escapeHtml(value) + '</span></div>';
+  function fact(name, value, valueClass) {
+    return '<div class="fact"><span class="fact-name">' + name + '</span><span class="fact-value' + (valueClass ? ' ' + valueClass : '') + '">' + escapeHtml(value) + '</span></div>';
   }
   function limitFacts(invite) {
     return fact("Действует до", invite.expiresAt === null ? "без срока" : formatDate(invite.expiresAt)) +
@@ -1496,13 +1496,15 @@
     var c = document.body.className;
     return c === "" ? "light" : c === "dark" ? "dark" : c.replace(/^dark theme-/, "");
   }
-  function themesModal() {
-    var html = '<h3>Темы</h3><div class="theme-list">', i;
+  function themesHtml() {
+    var html = '<div class="theme-list">', i;
     for (i = 0; i < THEME_NAMES.length; i++) {
       html += '<button class="menu-item theme-option" type="button" data-theme="' + THEME_NAMES[i][0] + '" aria-pressed="false"><span class="swatch swatch-' + THEME_NAMES[i][0] + '"></span>' + THEME_NAMES[i][1] + '<span class="check">✓</span></button>';
     }
-    openModal(html + '</div>');
-    var options = el("modalContent").getElementsByClassName("theme-option");
+    return html + '</div>';
+  }
+  function bindThemes() {
+    var options = el("modalContent").getElementsByClassName("theme-option"), i;
     for (i = 0; i < options.length; i++) options[i].onclick = chooseTheme;
     applyTheme(currentTheme());
   }
@@ -1514,26 +1516,28 @@
     "no-sw": "Этот браузер не поддерживает уведомления. Мессенджер работает как обычно.",
     "no-push": "Этот браузер не поддерживает уведомления. Мессенджер работает как обычно."
   };
+  var PUSH_STATUS_CLASS = { on: "st-ok", off: "st-bad", denied: "st-bad", conflict: "st-bad", "server-off": "st-bad", unsupported: "st-bad" };
   var PUSH_STATUS = { on: "включены", off: "выключены", denied: "заблокированы в браузере", conflict: "привязаны к другому аккаунту", "server-off": "недоступны на сервере", unsupported: "не поддерживаются" };
-  function notificationsModal(message, isError) {
+  // «Приложение»: темы и уведомления в одном окне
+  function appModal(message, isError) {
     var serial;
-    openModal('<h3>Уведомления</h3><div class="invite-card account-card">' + fact("Статус", "загрузка…") + '</div>' +
-      '<div class="account-hint">Когда придёт новое сообщение, на устройство поступит уведомление, даже если сайт закрыт. В уведомлении только имя отправителя — текст сообщения не передаётся.</div>' +
-      '<div id="notifyAction"></div><div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>' +
-      '<button id="notifyClose" class="plain-button" type="button">Закрыть</button>');
+    openModal('<h3>Приложение</h3><div class="section-title first">Темы</div>' + themesHtml() +
+      '<div class="section-title">Уведомления</div><div class="invite-card account-card">' + fact("Статус", "загрузка…") + '</div>' +
+      '<div class="account-hint notify-hint">Когда придёт новое сообщение, на устройство поступит уведомление, даже если сайт закрыт. В уведомлении только имя отправителя — текст сообщения не передаётся.</div>' +
+      '<div id="notifyAction"></div><div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>');
+    bindThemes();
     serial = modalSerial;
     text(el("notifyMsg"), message || "");
-    el("notifyClose").onclick = closeModal;
     function paint(info) {
       if (serial !== modalSerial) return;
       var st = info.status, html = "", hint = "";
-      el("modalContent").getElementsByClassName("invite-card")[0].innerHTML = fact("Статус", PUSH_STATUS[st] || "неизвестно");
+      el("modalContent").getElementsByClassName("invite-card")[0].innerHTML = fact("Статус", PUSH_STATUS[st] || "неизвестно", PUSH_STATUS_CLASS[st] || "st-bad");
       if (st === "unsupported") hint = PUSH_UNSUPPORTED[info.reason] || PUSH_UNSUPPORTED["no-push"];
       else if (st === "denied") hint = "Вы запретили уведомления для этого сайта. Разрешите их в настройках браузера (значок замка рядом с адресом), затем вернитесь сюда.";
       else if (st === "server-off") hint = "Сервер пока не настроен на отправку уведомлений.";
       else if (st === "conflict") hint = "Это устройство уже получает уведомления для другого аккаунта. Войдите в него и отключите уведомления, затем включите здесь.";
       if (st === "on" || st === "conflict") html = actionButton("notifyOff", "danger-button", "bell", "Отключить уведомления");
-      else if (st === "off") html = actionButton("notifyOn", "modal-action", "bell", "Включить уведомления");
+      else if (st === "off") html = '<div class="action-list">' + actionButton("notifyOn", "modal-action", "bell", "Включить уведомления") + '</div>';
       el("notifyAction").innerHTML = html + (hint ? '<div class="account-hint">' + escapeHtml(hint) + '</div>' : '');
       if (el("notifyOn")) el("notifyOn").onclick = function () { run(window.AvorerPush.enable, "Уведомления включены", this); };
       if (el("notifyOff")) el("notifyOff").onclick = function () { run(window.AvorerPush.disable, "Уведомления отключены", this); };
@@ -1542,10 +1546,10 @@
       button.disabled = true; text(el("notifyMsg"), ""); el("notifyMsg").className = "ok-text";
       var promise;
       try { promise = action(); } catch (e) { promise = Promise.reject(e); }   // вызов прямо в клике: так браузер разрешает показать запрос
-      promise.then(function () { if (serial === modalSerial) notificationsModal(done, false); }, function (e) {
+      promise.then(function () { if (serial === modalSerial) appModal(done, false); }, function (e) {
         if (serial !== modalSerial) return;
         if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
-        notificationsModal((e && e.message) || "Не удалось выполнить действие.", true);
+        appModal((e && e.message) || "Не удалось выполнить действие.", true);
       });
     }
     if (!window.AvorerPush) { paint({ status: "unsupported", reason: "no-push" }); return; }
@@ -1995,11 +1999,9 @@
   el("menuButton").onclick = toggleMenu;
   el("menuBackdrop").onclick = closeMenu;
   el("logoutButton").onclick = logout;
-  el("themesItem").innerHTML = icon("palette") + "<span>Темы</span>";
+  el("appItem").innerHTML = icon("palette") + "<span>Приложение</span>";
   el("accountItem").innerHTML = icon("user") + "<span>Аккаунт</span>";
-  el("notifyItem").innerHTML = icon("bell") + "<span>Уведомления</span>";
-  el("notifyItem").onclick = function () { closeMenu(); notificationsModal(); };
-  el("themesItem").onclick = function () { closeMenu(); themesModal(); };
+  el("appItem").onclick = function () { closeMenu(); appModal(); };
   el("accountItem").onclick = function () { closeMenu(); accountModal(); };
   el("messageInput").onkeydown = onMessageKey;
   el("messageInput").oninput = fitInput;
