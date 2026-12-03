@@ -462,6 +462,7 @@
     user: "M20 21v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M12 12a4 4 0 100-8 4 4 0 000 8z",
     mail: "M3 6h18v12H3zM3 7l9 6.5L21 7",
     lock: "M6 11h12v9H6zM8 11V8a4 4 0 018 0v3",
+    gear: "M12 9a3 3 0 100 6 3 3 0 000-6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z",
     palette: "M12 3a9 9 0 100 18c1.2 0 1.7-.9 1.3-1.8-.4-1 .2-2.2 1.5-2.2H17a4 4 0 004-4c0-5-4-10-9-10zM7.5 11h.01M10 7.5h.01M14 7.5h.01",
     chat: "M21 12a8 8 0 01-8 8H4l2-3a8 8 0 1115-5z",
     link: "M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5M14 11a5 5 0 00-7.07 0l-3 3A5 5 0 0011 21.07l1.5-1.5",
@@ -1496,16 +1497,33 @@
     var c = document.body.className;
     return c === "" ? "light" : c === "dark" ? "dark" : c.replace(/^dark theme-/, "");
   }
+  function themeLabel(name) {
+    var i;
+    for (i = 0; i < THEME_NAMES.length; i++) if (THEME_NAMES[i][0] === name) return THEME_NAMES[i][1];
+    return name;
+  }
+  function themeToggleHtml(open) {
+    var name = currentTheme();
+    return '<span class="swatch swatch-' + name + '"></span>Тема: ' + escapeHtml(themeLabel(name)) + '<span class="dd-arrow">' + (open ? "▴" : "▾") + '</span>';
+  }
+  // тема выбирается из выпадающего списка: по умолчанию свёрнут, чтобы окно не состояло из одних тем
   function themesHtml() {
-    var html = '<div class="theme-list">', i;
+    var html = '<button id="themeToggle" class="menu-item theme-toggle" type="button" aria-expanded="false">' + themeToggleHtml(false) + '</button><div id="themeList" class="theme-list hidden">', i;
     for (i = 0; i < THEME_NAMES.length; i++) {
       html += '<button class="menu-item theme-option" type="button" data-theme="' + THEME_NAMES[i][0] + '" aria-pressed="false"><span class="swatch swatch-' + THEME_NAMES[i][0] + '"></span>' + THEME_NAMES[i][1] + '<span class="check">✓</span></button>';
     }
     return html + '</div>';
   }
+  function setThemesOpen(open) {
+    var toggle = el("themeToggle");
+    if (open) show(el("themeList")); else hide(el("themeList"));
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    toggle.innerHTML = themeToggleHtml(open);
+  }
   function bindThemes() {
     var options = el("modalContent").getElementsByClassName("theme-option"), i;
-    for (i = 0; i < options.length; i++) options[i].onclick = chooseTheme;
+    for (i = 0; i < options.length; i++) options[i].onclick = function () { chooseTheme.call(this); setThemesOpen(false); };
+    el("themeToggle").onclick = function () { setThemesOpen(el("themeList").className.indexOf("hidden") >= 0); };
     applyTheme(currentTheme());
   }
   /* ---------- уведомления (Web Push) ---------- */
@@ -1999,7 +2017,7 @@
   el("menuButton").onclick = toggleMenu;
   el("menuBackdrop").onclick = closeMenu;
   el("logoutButton").onclick = logout;
-  el("appItem").innerHTML = icon("palette") + "<span>Приложение</span>";
+  el("appItem").innerHTML = icon("gear") + "<span>Приложение</span>";
   el("accountItem").innerHTML = icon("user") + "<span>Аккаунт</span>";
   el("appItem").onclick = function () { closeMenu(); appModal(); };
   el("accountItem").onclick = function () { closeMenu(); accountModal(); };

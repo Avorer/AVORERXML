@@ -564,3 +564,13 @@ body.theme-amber .theme-list .menu-item { border-color: #3a2b12; }
 body.theme-white .theme-list .menu-item { border-color: #31343a; }
 body.theme-synth .theme-list .menu-item { border-color: #3d1a5e; }
 .theme-list .menu-item.active, body.dark .theme-list .menu-item.active, body.theme-green .theme-list .menu-item.active, body.theme-amber .theme-list .menu-item.active, body.theme-white .theme-list .menu-item.active, body.theme-synth .theme-list .menu-item.active { border-color: transparent; }
+
+/* выпадающий список тем */
+.theme-toggle { height: 46px; padding: 0 40px 0 14px; border: 1px solid #e6e8ea; }
+.theme-toggle .dd-arrow { position: absolute; top: 0; bottom: 0; right: 14px; line-height: 44px; opacity: .6; }
+.theme-toggle + .theme-list { margin-top: 8px; }
+body.dark .theme-toggle { border-color: #2b3945; }
+body.theme-green .theme-toggle { border-color: #24302a; }
+body.theme-amber .theme-toggle { border-color: #3a2b12; }
+body.theme-white .theme-toggle { border-color: #31343a; }
+body.theme-synth .theme-toggle { border-color: #3d1a5e; }
