@@ -574,3 +574,6 @@ body.theme-green .theme-toggle { border-color: #24302a; }
 body.theme-amber .theme-toggle { border-color: #3a2b12; }
 body.theme-white .theme-toggle { border-color: #31343a; }
 body.theme-synth .theme-toggle { border-color: #3d1a5e; }
+
+/* «Включить уведомления»: содержимое по центру, как у красной кнопки */
+#notifyOn { -webkit-justify-content: center; justify-content: center; font-weight: 700; }

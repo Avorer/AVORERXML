@@ -466,6 +466,7 @@
     palette: "M12 3a9 9 0 100 18c1.2 0 1.7-.9 1.3-1.8-.4-1 .2-2.2 1.5-2.2H17a4 4 0 004-4c0-5-4-10-9-10zM7.5 11h.01M10 7.5h.01M14 7.5h.01",
     chat: "M21 12a8 8 0 01-8 8H4l2-3a8 8 0 1115-5z",
     link: "M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5M14 11a5 5 0 00-7.07 0l-3 3A5 5 0 0011 21.07l1.5-1.5",
+    bellOff: "M13.73 21a2 2 0 01-3.46 0M18.63 13A17.89 17.89 0 0118 8M6.26 6.26A5.86 5.86 0 006 8c0 7-3 9-3 9h14M18 8a6 6 0 00-9.33-5M1 1l22 22",
     bell: "M18 16v-5a6 6 0 10-12 0v5l-2 2h16zM10 21h4"
   };
   function icon(name) {
@@ -1554,7 +1555,7 @@
       else if (st === "denied") hint = "Вы запретили уведомления для этого сайта. Разрешите их в настройках браузера (значок замка рядом с адресом), затем вернитесь сюда.";
       else if (st === "server-off") hint = "Сервер пока не настроен на отправку уведомлений.";
       else if (st === "conflict") hint = "Это устройство уже получает уведомления для другого аккаунта. Войдите в него и отключите уведомления, затем включите здесь.";
-      if (st === "on" || st === "conflict") html = actionButton("notifyOff", "danger-button", "bell", "Отключить уведомления");
+      if (st === "on" || st === "conflict") html = actionButton("notifyOff", "danger-button", "bellOff", "Отключить уведомления");
       else if (st === "off") html = '<div class="action-list">' + actionButton("notifyOn", "modal-action", "bell", "Включить уведомления") + '</div>';
       el("notifyAction").innerHTML = html + (hint ? '<div class="account-hint">' + escapeHtml(hint) + '</div>' : '');
       if (el("notifyOn")) el("notifyOn").onclick = function () { run(window.AvorerPush.enable, "Уведомления включены", this); };
