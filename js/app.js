@@ -439,12 +439,23 @@
     }
     return (out + escapeHtml(source.slice(last))).replace(/\n/g, "<br>");
   }
+  // Стабильный цвет автора только для ников в сообщениях группового чата.
+  // senderId приходит с backend; список участников и остальные элементы не затрагиваются.
+  function groupAuthorColor(message) {
+    var light = ["#2463A6", "#A45B00", "#187653", "#8750A5", "#B13C58", "#657A13", "#A04420", "#3D59A8", "#8B3F78", "#126D78", "#79552A", "#53677D"];
+    var dark = ["#78B9F2", "#F0B35F", "#63C99E", "#C39AE8", "#F08BA2", "#B7CA65", "#E99A78", "#91A9F2", "#D99BC7", "#68C8D0", "#D4B17D", "#A9BED2"];
+    var key = message && message.senderId != null ? String(message.senderId) : String(message && message.from || "");
+    var hash = 0, i, palette;
+    for (i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    palette = document.body.className.indexOf("dark") >= 0 ? dark : light;
+    return palette[hash % palette.length];
+  }
   function messageHtml(m) {
     var mine = isMine(m);
     var d = new Date(m.time), time = "";
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
     return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + '" data-id="' + Number(m.id) + '">' +
-      (!mine && currentChat && currentChat.type === "group" ? '<div class="message-author">' + escapeHtml(m.from) + '</div>' : '') +
+      (!mine && currentChat && currentChat.type === "group" ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + '</div>' : '') +
       '<div>' + linkify(m.text) + '</div><div class="message-time">' + time +
       (mine ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
   }
