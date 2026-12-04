@@ -445,10 +445,15 @@
     var light = ["#2463A6", "#A45B00", "#187653", "#8750A5", "#B13C58", "#657A13", "#A04420", "#3D59A8", "#8B3F78", "#126D78", "#79552A", "#53677D"];
     var dark = ["#78B9F2", "#F0B35F", "#63C99E", "#C39AE8", "#F08BA2", "#B7CA65", "#E99A78", "#91A9F2", "#D99BC7", "#68C8D0", "#D4B17D", "#A9BED2"];
     var key = message && message.senderId != null ? String(message.senderId) : String(message && message.from || "");
-    var hash = 0, i, palette;
-    for (i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    var hash = 0, i, index, palette;
+    if (message && message.senderId != null && isFinite(Number(message.senderId))) {
+      index = Math.abs(Number(message.senderId)) % light.length;
+    } else {
+      for (i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+      index = hash % light.length;
+    }
     palette = document.body.className.indexOf("dark") >= 0 ? dark : light;
-    return palette[hash % palette.length];
+    return palette[index];
   }
   function messageHtml(m) {
     var mine = isMine(m);
