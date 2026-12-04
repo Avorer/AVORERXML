@@ -5,7 +5,7 @@
   var socket = null, retryTimer = null, retryDelay = 1000, requestId = 0;
   var pending = {}, token = "", myLogin = "", chats = [], currentChat = null;
   var oldestMessageId = null, canLoadMore = false, activeTab = "all", currentFilter = "";
-  var history = [], knownIds = {};   // сообщения открытого чата без повторов, по возрастанию id
+  var history = [], knownIds = {}, deletedIds = {};   // сообщения открытого чата; deletedIds защищает от возврата удалённых сообщений
   var chatVersion = 0;               // растёт при смене чата: опоздавшие ответы отбрасываются
   var syncAfter = null, syncRun = 0, syncTimer = null; // с какого id дочитывать пропущенное
   // приглашения: токен из ?invite= живёт в адресе, пока приглашение не обработано
@@ -245,7 +245,7 @@
     chatVersion += 1; receiptRun += 1;
     closeMessageMenu(); cancelPress();
     myRead = readSent = 0;
-    history = []; knownIds = {}; oldestMessageId = null;
+    history = []; knownIds = {}; deletedIds = {}; oldestMessageId = null;
     syncAfter = null; syncRun += 1; window.clearTimeout(syncTimer);
     el("messages").innerHTML = "";
     el("loadOlderButton").disabled = false;
@@ -255,6 +255,9 @@
     var fresh = [], i, m, first, last;
     for (i = 0; i < list.length; i++) {
       m = list[i];
+      // Событие удаления могло прийти, пока запрос истории ещё выполнялся.
+      // Не позволяем запоздавшему ответу сервера вернуть удалённое сообщение.
+      if (deletedIds.hasOwnProperty(String(m.id))) continue;
       if (!knownIds.hasOwnProperty(m.id)) { knownIds[m.id] = m; fresh.push(m); }
       else {
         knownIds[m.id].from = m.from;
@@ -273,6 +276,63 @@
     else el("messages").innerHTML = htmlFor(history);
     scheduleRead();
     return fresh.length;
+  }
+  // Единственное место, где сообщения исчезают с экрана: убирает их из history, knownIds и разметки без заглушек.
+  // Повторный вызов с тем же id безопасен (ответ на запрос и событие message_deleted приходят оба).
+  function removeMessages(ids) {
+    var gone = {}, count = 0, i, id, node, area = el("messageArea"), stick, anchor = null, before = 0, next = [];
+    for (i = 0; i < ids.length; i++) {
+      id = String(ids[i]);
+      // Запоминаем удаление даже если сообщение ещё не попало в history/DOM:
+      // его может содержать незавершённый запрос history или syncOpenChat.
+      deletedIds[id] = true;
+      if (knownIds.hasOwnProperty(id) && !gone.hasOwnProperty(id)) { gone[id] = true; count += 1; }
+    }
+    if (!count) return 0;
+    stick = nearBottom();
+    // читающего старую переписку не сдвигаем: запоминаем первое оставшееся сообщение в окне и потом возвращаем его на то же место
+    if (!stick) {
+      var nodes = el("messages").getElementsByClassName("message"), top = area.getBoundingClientRect().top;
+      for (i = 0; i < nodes.length; i++) {
+        if (gone.hasOwnProperty(nodes[i].getAttribute("data-id"))) continue;
+        if (nodes[i].getBoundingClientRect().bottom > top) { anchor = nodes[i]; break; }
+      }
+      if (anchor) before = anchor.getBoundingClientRect().top;
+    }
+    for (id in gone) {
+      if (!gone.hasOwnProperty(id)) continue;
+      delete knownIds[id]; delete selected[id];
+      node = el("msg-" + id);
+      if (node && node.parentNode) node.parentNode.removeChild(node);
+    }
+    for (i = 0; i < history.length; i++) if (knownIds.hasOwnProperty(history[i].id)) next.push(history[i]);
+    history = next;
+    oldestMessageId = history.length ? history[0].id : null;
+    if (stick) scrollBottom();
+    else if (anchor) area.scrollTop += anchor.getBoundingClientRect().top - before;
+    refreshMenu();
+    if (!history.length && canLoadMore) refillHistory();
+    return count;
+  }
+  // удалили всё, что было загружено, а более старые сообщения ещё есть — подгружаем свежую страницу
+  function refillHistory() {
+    if (!currentChat) return;
+    var version = chatVersion;
+    request("history", { chatId: currentChat.id }).then(function (result) {
+      if (version !== chatVersion) return;
+      canLoadMore = !!result.more;
+      if (canLoadMore) show(el("loadOlderButton")); else hide(el("loadOlderButton"));
+      if (addMessages(result.messages || [])) scrollBottom();
+    }).catch(function () {});
+  }
+  // удаление, пропущенное во время обрыва связи: известное нам сообщение, которого нет в свежей истории, удалено
+  function dropMissing(fetched, lowest, eligible) {
+    var have = {}, ids = [], i, id;
+    for (i = 0; i < fetched.length; i++) have[fetched[i].id] = true;
+    for (id in eligible) {
+      if (eligible.hasOwnProperty(id) && Number(id) >= lowest && !have.hasOwnProperty(id)) ids.push(Number(id));
+    }
+    if (ids.length) removeMessages(ids);
   }
   function byId(a, b) { return a.id - b.id; }
   function htmlFor(list) {
@@ -294,16 +354,19 @@
   function syncOpenChat() {
     if (!currentChat || syncAfter === null) return;
     var run = ++syncRun, version = chatVersion, chatId = currentChat.id, collected = [];
-    var oldest = history.length ? history[0].id : 0, target = syncTarget(syncAfter);
+    var oldest = history.length ? history[0].id : 0, target = syncTarget(syncAfter), eligible = null;
     window.clearTimeout(syncTimer);
     function outdated() { return run !== syncRun || version !== chatVersion; }
     function take(result) {
       if (outdated()) return null;
-      var page = result.messages || [];
+      var page = result.messages || [], k;
+      // что мы знали к моменту первого ответа: только такие сообщения можно считать удалёнными (новые придут событиями)
+      if (eligible === null) { eligible = {}; for (k = 0; k < history.length; k++) eligible[history[k].id] = true; }
       collected = page.concat(collected);
       if (result.more && page.length && page[0].id > target) {
         return request("history", { chatId: chatId, before: page[0].id }).then(take);
       }
+      dropMissing(collected, result.more && collected.length ? collected[0].id : 0, eligible);
       // добавляем всё разом, чтобы при новой ошибке не осталось дыры в середине
       var stick = nearBottom(), area = el("messageArea"), fromBottom = area.scrollHeight - area.scrollTop, top = area.scrollTop;
       // в пустом чате пагинация ещё не начиналась
@@ -453,6 +516,10 @@
       refreshLists();
     } else if (data.type === "chat_deleted") {
       if (currentChat && currentChat.id === data.chatId) closeChat();
+      refreshLists();
+    } else if (data.type === "message_deleted") {
+      // сообщение удалил автор (в том числе с другого моего устройства): убираем без следа, список чатов обновляем
+      if (currentChat && data.chatId === currentChat.id) removeMessages([Number(data.messageId)]);
       refreshLists();
     }
   }
@@ -803,8 +870,21 @@
   // { label: "…", danger: false, available: function (message) {…}, run: function (message) {…} }
   var MESSAGE_ACTIONS = [
     { label: "Скопировать", run: function (message) { copyMessage(message.text); },
-      runMany: function (messages) { var texts = [], i; for (i = 0; i < messages.length; i++) texts.push(messages[i].text); copyMessage(texts.join("\n")); } }
+      runMany: function (messages) { var texts = [], i; for (i = 0; i < messages.length; i++) texts.push(messages[i].text); copyMessage(texts.join("\n")); } },
+    // только свои сообщения (даже администратор группы чужие удалить не может); для нескольких выбранных пункта нет — runMany не задан
+    { label: "Удалить", danger: true, available: function (message) { return isMine(message); }, run: function (message) { deleteOwnMessage(message); } }
   ];
+  function deleteOwnMessage(message) {
+    if (!currentChat || !message || !isMine(message)) return;
+    if (!window.confirm("Удалить сообщение у всех участников чата? Восстановить его будет нельзя.")) return;
+    var chatId = currentChat.id, id = message.id;
+    function gone() { if (currentChat && currentChat.id === chatId) removeMessages([id]); refreshLists(); }
+    request("deleteMessage", { chatId: chatId, messageId: id }).then(gone).catch(function (e) {
+      if (e && e.code === "message_not_found") { gone(); return; } // уже удалено (например, с другого устройства)
+      if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
+      showError(e);
+    });
+  }
   // iOS 9 не умеет копировать из скрипта: тогда показываем текст в окне, где его можно выделить и скопировать вручную
   function copyMessage(value) {
     function done() { flash("Скопировано"); }
@@ -917,8 +997,7 @@
     if (!selected[menuMessageId] || !el("msg-" + menuMessageId)) menuMessageId = ids[ids.length - 1];
     if (ids.length > 1) readersOpen = false;
     m = knownIds[menuMessageId]; bubble = el("msg-" + menuMessageId);
-    list = el("messageMenu").getElementsByClassName("mm-readers")[0]; top = list ? list.scrollTop : 0;
-    markSelected();
+    list = el("messageMenu").getElementsByClassName("mm-readers")[0]; top = list ? list.scrollTop : 0;    markSelected();
     renderMessageMenu();
     list = el("messageMenu").getElementsByClassName("mm-readers")[0];
     if (list) list.scrollTop = top;
@@ -1917,8 +1996,7 @@
       // аккаунт создаётся только после кода из письма; пароль сервер держит у себя, во frontend он не сохраняется
       request("registerStart", { login: login, password: password, email: email }).then(function (result) {
         button.disabled = false;
-        openCodeScreen({ kind: "register", id: result.challengeId, resendAfter: result.resendAfter, expiresIn: result.expiresIn, email: email });
-      }).catch(function (e) {
+        openCodeScreen({ kind: "register", id: result.challengeId, resendAfter: result.resendAfter, expiresIn: result.expiresIn, email: email });      }).catch(function (e) {
         button.disabled = false; text(el("loginError"), e.message);
       });
       return false;

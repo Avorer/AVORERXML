@@ -4,7 +4,7 @@
    Стратегия: сначала сеть, при её отсутствии — копия из кэша. Так обновления сайта приходят сразу.
    Написан без async/await, чтобы работать в старых Chrome/Android WebView. */
 var CACHE = "avorerxml-shell-v5";
-var SHELL = ["./", "index.html", "css/style.css?v=30", "js/config.js", "js/push.js?v=1", "js/emoji.js?v=2", "js/app.js?v=31",
+var SHELL = ["./", "index.html", "css/style.css?v=30", "js/config.js", "js/push.js?v=1", "js/emoji.js?v=2", "js/app.js?v=32",
              "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", function (event) {
