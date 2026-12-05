@@ -161,9 +161,10 @@
             canForwardTo: dialogs[i].type === "favorites" && dialogs[i].canForwardTo !== false,
             unread: Number(dialogs[i].unread) || 0,
             lastMessageAt: Number(dialogs[i].lastMessageAt) || 0,
+            lastMessageId: Number(dialogs[i].lastMessageId) || 0,
             lastMessage: dialogs[i].lastMessage || ""
           });
-          if (!sysBase.hasOwnProperty(dialogs[i].id)) sysBase[dialogs[i].id] = next[next.length - 1].lastMessageAt;
+          if (!sysBase.hasOwnProperty(dialogs[i].id)) sysBase[dialogs[i].id] = next[next.length - 1].lastMessageId;
           continue;
         }
         next.push({
@@ -190,10 +191,11 @@
   function isSystemChat(chat) { return !!chat && (chat.type === "info" || chat.type === "favorites"); }
   // В Инфо канал писать нельзя; остальное решает сервер, интерфейс лишь не показывает поле ввода
   function canSendToChat(chat) { return !!chat && chat.type !== "info" && chat.canSend !== false; }
-  // Начальный порядок: пока в системном чате не было новой активности, он стоит наверху (Инфо канал, затем Избранные).
-  // Как только его время последнего сообщения выросло, он сортируется наравне с остальными.
+  // Начальный порядок: Инфо канал, затем Избранные. После первого нового сообщения
+  // системный чат участвует в общей сортировке по непрочитанным и последней активности.
+  // Сравниваем ID последнего сообщения, а не время: несколько сообщений могут иметь одну миллисекунду.
   function pinRank(item) {
-    if (isSystemChat(item) && item.lastMessageAt <= (sysBase[item.chatId] || 0)) return item.type === "info" ? 0 : 1;
+    if (isSystemChat(item) && item.lastMessageId <= (sysBase[item.chatId] || 0)) return item.type === "info" ? 0 : 1;
     return 2;
   }
   function chatOrder(a, b) {
@@ -214,6 +216,7 @@
     preview = String(message.text || "").replace(/\s+/g, " ");
     if (preview.length > 120) preview = preview.slice(0, 120);
     item.lastMessage = preview; item.unread = 0; item.lastMessageAt = top + 1;
+    if (message.id) item.lastMessageId = Number(message.id);
     chats.sort(chatOrder);
     renderChatList();
   }
