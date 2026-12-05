@@ -707,7 +707,7 @@
       '<div class="profile-type">' + (info ? 'Общий канал · только чтение' : 'Личный чат · виден только вам') + '</div></div>' +
       '<div class="account-hint">' + (info ? 'Здесь публикуются новости и обновления AVORERXML. Писать и удалять сообщения в канале нельзя, уведомления о нём не приходят.' :
         'Пересылайте сюда сообщения из личных чатов и групп, чтобы сохранить их. Копия остаётся здесь, даже если оригинал удалят.') + '</div>' +
-      '<button id="systemInfoOk" class="plain-button" type="button">Закрыть</button>');
+      '<button id="systemInfoOk" class="notify-btn notify-on" type="button">Закрыть</button>');
     el("systemInfoOk").onclick = closeModal;
   }
   function inviteModal() {
