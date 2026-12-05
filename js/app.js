@@ -19,6 +19,7 @@
   var presence = {}, presenceAsked = {}, presenceBusy = false; // только свежие данные сервера
   var pinging = 0, membersList = [], membersChatId = null;
   var readersOpen = false, menuMessageId = null, selected = {}, drag = null, dragEnd = 0, press = null, lastLongPress = 0, lastTouch = 0;
+  var sysBase = {}; // chatId системного чата -> время его последнего сообщения при первой загрузке списка («начальный порядок»)
   var el = function (id) { return document.getElementById(id); };
   if (window.AvorerPush) window.AvorerPush.init({ request: request }); // Web Push: свой код в js/push.js, использует тот же request()
 
@@ -119,7 +120,7 @@
     forgetLinks(); joining = false;
     resetPresence(); showPing(null); membersList = [];
     closeMenu(); closeModal(); closeChat(); el("messageInput").value = ""; fitInput(); el("messages").innerHTML = "";
-    chats = []; el("chatList").innerHTML = "";
+    chats = []; sysBase = {}; el("chatList").innerHTML = "";
     show(el("loginScreen")); hide(el("messenger")); text(el("loginError"), message || "");
     // ссылка профиля из адреса ещё не обработана: заново проверяем её для экрана входа
     if (pendingProfile !== null) { profileChecked = false; checkProfileLink(); }
@@ -152,6 +153,19 @@
       var dialogs = results[0].dialogs || [], groups = results[1].groups || [];
       var next = [], i;
       for (i = 0; i < dialogs.length; i++) {
+        // Системные чаты определяем только по type из ответа сервера, а не по имени или номеру
+        if (dialogs[i].type === "info" || dialogs[i].type === "favorites") {
+          next.push({
+            id: "sys:" + dialogs[i].type, chatId: dialogs[i].id,
+            type: dialogs[i].type, name: dialogs[i].name || (dialogs[i].type === "info" ? "Инфо канал" : "Избранные"),
+            canForwardTo: dialogs[i].type === "favorites" && dialogs[i].canForwardTo !== false,
+            unread: Number(dialogs[i].unread) || 0,
+            lastMessageAt: Number(dialogs[i].lastMessageAt) || 0,
+            lastMessage: dialogs[i].lastMessage || ""
+          });
+          if (!sysBase.hasOwnProperty(dialogs[i].id)) sysBase[dialogs[i].id] = next[next.length - 1].lastMessageAt;
+          continue;
+        }
         next.push({
           id: "user:" + dialogs[i].name, chatId: dialogs[i].id,
           type: "user", name: dialogs[i].name,
@@ -169,12 +183,24 @@
           lastMessage: groups[i].lastMessage || ""
         });
       }
-      next.sort(function (a, b) {
-        if (a.unread !== b.unread) return b.unread - a.unread;
-        return b.lastMessageAt - a.lastMessageAt;
-      });
+      next.sort(chatOrder);
       chats = next; renderChatList(); syncTitle(); askPresence();
     }).catch(function (e) { if (run === listRun) setStatus(false, e.message); });
+  }
+  function isSystemChat(chat) { return !!chat && (chat.type === "info" || chat.type === "favorites"); }
+  // В Инфо канал писать нельзя; остальное решает сервер, интерфейс лишь не показывает поле ввода
+  function canSendToChat(chat) { return !!chat && chat.type !== "info" && chat.canSend !== false; }
+  // Начальный порядок: пока в системном чате не было новой активности, он стоит наверху (Инфо канал, затем Избранные).
+  // Как только его время последнего сообщения выросло, он сортируется наравне с остальными.
+  function pinRank(item) {
+    if (isSystemChat(item) && item.lastMessageAt <= (sysBase[item.chatId] || 0)) return item.type === "info" ? 0 : 1;
+    return 2;
+  }
+  function chatOrder(a, b) {
+    var pa = pinRank(a), pb = pinRank(b);
+    if (pa !== pb) return pa - pb;
+    if (a.unread !== b.unread) return b.unread - a.unread;
+    return b.lastMessageAt - a.lastMessageAt;
   }
   // отправленное сообщение сразу попадает в список чатов: ответа сервера на своё сообщение событием не будет,
   // а настоящий список подтянется следом (refreshLists) и заменит этот черновик серверными данными
@@ -188,24 +214,33 @@
     preview = String(message.text || "").replace(/\s+/g, " ");
     if (preview.length > 120) preview = preview.slice(0, 120);
     item.lastMessage = preview; item.unread = 0; item.lastMessageAt = top + 1;
-    chats.sort(function (a, b) {
-      if (a.unread !== b.unread) return b.unread - a.unread;
-      return b.lastMessageAt - a.lastMessageAt;
-    });
+    chats.sort(chatOrder);
     renderChatList();
   }
+  function chatRowHtml(item) {
+    var system = isSystemChat(item), current = false;
+    if (currentChat) {
+      if (system) current = currentChat.id === item.chatId;
+      else if (item.type === "group") current = currentChat.id === item.id;
+      else current = currentChat.type === "dm" && currentChat.name === item.name;
+    }
+    return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + '>' +
+      '<div class="avatar">' + (system ? icon(item.type === "info" ? "info" : "star", 26) : escapeHtml(item.name.charAt(0).toUpperCase())) + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
+      escapeHtml(item.lastMessage || (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Обновления AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
+      '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
+  }
   function renderChatList() {
-    var list = el("chatList"), html = "", i, item, q, typeOk;
+    var list = el("chatList"), html = "", first = "", i, item, q, typeOk;
     q = currentFilter.toLowerCase();
     for (i = 0; i < chats.length; i++) {
       item = chats[i];
-      typeOk = activeTab === "all" || (activeTab === "groups" && item.type === "group") || (activeTab === "private" && item.type === "user");
+      // «Все» — всё; «Личные» — диалоги и Избранные; «Группы» — только настоящие группы (ни Инфо канала, ни Избранных)
+      typeOk = activeTab === "all" || (activeTab === "groups" && item.type === "group") || (activeTab === "private" && (item.type === "user" || item.type === "favorites"));
       if (!typeOk || (q && item.name.toLowerCase().indexOf(q) < 0)) continue;
-      html += '<div class="chat-item' + (currentChat && ((item.type === "group" && currentChat.id === item.id) || (item.type === "user" && currentChat.type === "dm" && currentChat.name === item.name)) ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '">' +
-        '<div class="avatar">' + escapeHtml(item.name.charAt(0).toUpperCase()) + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
-        escapeHtml(item.lastMessage || (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : "личный чат")) +
-        '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
+      if (activeTab === "private" && item.type === "favorites") first += chatRowHtml(item); // во вкладке «Личные» Избранные всегда первые
+      else html += chatRowHtml(item);
     }
+    html = first + html;
     if (!html) html = '<div class="chat-item"><div class="chat-item-preview">Ничего не найдено</div></div>';
     list.innerHTML = html;
     var nodes = list.getElementsByClassName("chat-item");
@@ -213,11 +248,16 @@
   }
   function onChatClick() {
     var type = this.getAttribute("data-type"), name = this.getAttribute("data-name"), id = this.getAttribute("data-id");
-    if (type === "group") openGroup(id, name);
+    if (type === "info" || type === "favorites") openSystemChat(Number(this.getAttribute("data-chat")));
+    else if (type === "group") openGroup(id, name);
     else openDm(name);
   }
   function openDm(login) {
     request("openDm", { login: login }).then(function (result) { openChatResult(result); }).catch(showError);
+  }
+  // системные чаты открываются по chatId из списка (не через openDm: диалога с самим собой на сервере нет)
+  function openSystemChat(chatId) {
+    request("open", { chatId: chatId }).then(function (result) { openChatResult(result); }).catch(showError);
   }
   function openGroup(id, name) {
     request("open", { chatId: id }).then(function (result) { openChatResult(result); }).catch(function () {
@@ -230,8 +270,12 @@
     currentChat = result.chat; canLoadMore = !!result.more;
     text(el("chatTitle"), currentChat.name || "Чат");
     updateSubtitle();
-    text(el("chatAvatar"), (currentChat.name || "X").charAt(0).toUpperCase());
-    hide(el("emptyState")); show(el("messageArea")); show(el("sendForm"));
+    paintChatAvatar();
+    hide(el("emptyState")); show(el("messageArea"));
+    // поле ввода скрыто целиком там, где писать нельзя (Инфо канал): без пустой полосы внизу
+    if (canSendToChat(currentChat)) show(el("sendForm"));
+    else { hide(el("sendForm")); if (window.AvorerEmoji) { try { window.AvorerEmoji.close(); } catch (e) {} } }
+    fitInput();
     addMessages(result.messages || []);
     // открывая чат, сервер уже отметил всё прочитанным
     myRead = readSent = history.length ? history[history.length - 1].id : 0;
@@ -240,6 +284,12 @@
     renderChatList();
     scrollBottom();
     refreshLists();
+  }
+  function paintChatAvatar() {
+    var node = el("chatAvatar");
+    if (isSystemChat(currentChat)) node.innerHTML = icon(currentChat.type === "info" ? "info" : "star", 24);
+    else text(node, (currentChat.name || "X").charAt(0).toUpperCase());
+    node.className = "avatar" + (isSystemChat(currentChat) ? " system " + currentChat.type : "");
   }
   function resetHistory() {
     chatVersion += 1; receiptRun += 1;
@@ -455,21 +505,28 @@
     palette = document.body.className.indexOf("dark") >= 0 ? dark : light;
     return palette[index];
   }
+  // «Переслано от …» и «Из: …»: поля сервера только через escapeHtml, никогда не как разметка
+  function forwardedHtml(m) {
+    var f = m.forwardedFrom;
+    if (!f || !f.login) return '';
+    return '<div class="fwd"><div class="fwd-from">Переслано от <b>' + escapeHtml(f.login) + '</b></div>' +
+      (f.chatName ? '<div class="fwd-chat">Из: ' + escapeHtml(f.chatName) + '</div>' : '') + '</div>';
+  }
   function messageHtml(m) {
-    var mine = isMine(m);
+    var mine = isMine(m), receipt = mine && !(currentChat && currentChat.type === "favorites");
     var d = new Date(m.time), time = "";
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
     return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + '</div>' : '') +
-      '<div>' + linkify(m.text) + '</div><div class="message-time">' + time +
-      (mine ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
+      forwardedHtml(m) + '<div>' + linkify(m.text) + '</div><div class="message-time">' + time +
+      (receipt ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
   }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
   function scrollBottom() { el("messageArea").scrollTop = el("messageArea").scrollHeight; }
   function sendMessage(event) {
     if (event && event.preventDefault) event.preventDefault();
     var input = el("messageInput"), value = input.value.replace(/^\s+|\s+$/g, "");
-    if (!value || !currentChat) return false;
+    if (!value || !currentChat || !canSendToChat(currentChat)) return false;
     var chatId = currentChat.id;
     input.value = "";
     if (window.AvorerEmoji) {
@@ -581,16 +638,21 @@
     chat: "M21 12a8 8 0 01-8 8H4l2-3a8 8 0 1115-5z",
     link: "M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5M14 11a5 5 0 00-7.07 0l-3 3A5 5 0 0011 21.07l1.5-1.5",
     bellOff: "M13.73 21a2 2 0 01-3.46 0M18.63 13A17.89 17.89 0 0118 8M6.26 6.26A5.86 5.86 0 006 8c0 7-3 9-3 9h14M18 8a6 6 0 00-9.33-5M1 1l22 22",
-    bell: "M18 16v-5a6 6 0 10-12 0v5l-2 2h16zM10 21h4"
+    bell: "M18 16v-5a6 6 0 10-12 0v5l-2 2h16zM10 21h4",
+    info: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01",
+    star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
+    forward: "M15 14l5-5-5-5M20 9H9a5 5 0 00-5 5v6"
   };
-  function icon(name) {
-    return '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></svg>';
+  function icon(name, size) {
+    size = size || 22;
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></svg>';
   }
   function actionButton(id, className, iconName, label) {
     return '<button id="' + id + '" class="' + className + '" type="button">' + icon(iconName) + '<span>' + label + '</span></button>';
   }
   function chatInfoModal() {
     if (!currentChat) return;
+    if (isSystemChat(currentChat)) { systemInfoModal(); return; }
     var group = currentChat.type === "group";
     var html = '<div class="profile"><div class="avatar profile-avatar' + (group ? ' group' : '') + '">' +
       escapeHtml((currentChat.name || "X").charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
@@ -624,6 +686,16 @@
         }).catch(showError);
       };
     }
+  }
+  // у системных чатов нет ни участников, ни удаления переписки — только пояснение
+  function systemInfoModal() {
+    var info = currentChat.type === "info";
+    openModal('<div class="profile"><div class="avatar profile-avatar system ' + currentChat.type + '">' + icon(info ? "info" : "star", 34) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
+      '<div class="profile-type">' + (info ? 'Общий канал · только чтение' : 'Личный чат · виден только вам') + '</div></div>' +
+      '<div class="account-hint">' + (info ? 'Здесь публикуются новости и обновления AVORERXML. Писать и удалять сообщения в канале нельзя, уведомления о нём не приходят.' :
+        'Пересылайте сюда сообщения из личных чатов и групп, чтобы сохранить их. Копия остаётся здесь, даже если оригинал удалят.') + '</div>' +
+      '<button id="systemInfoOk" class="plain-button" type="button">Закрыть</button>');
+    el("systemInfoOk").onclick = closeModal;
   }
   function inviteModal() {
     var id = currentChat.id;
@@ -834,12 +906,13 @@
       dot = nodes[i].getElementsByClassName("presence-dot")[0];
       if (dot) dot.className = dotClass(presenceOf(nodes[i].getAttribute("data-name")));
     }
-    if (head) head.className = currentChat && currentChat.type !== "group" ? dotClass(presenceOf(currentChat.name)) : "presence-dot hidden";
+    if (head) head.className = currentChat && currentChat.type !== "group" && !isSystemChat(currentChat) ? dotClass(presenceOf(currentChat.name)) : "presence-dot hidden";
   }
   function updateSubtitle() {
     paintDots();
     if (!currentChat) return;
-    var node = el("chatSubtitle"), seen = currentChat.type === "group" ? null : presenceOf(currentChat.name);
+    var node = el("chatSubtitle"), seen = currentChat.type === "group" || isSystemChat(currentChat) ? null : presenceOf(currentChat.name);
+    if (isSystemChat(currentChat)) { text(node, currentChat.type === "info" ? "Только чтение · обновления AVORERXML" : "Только для вас"); return; }
     if (seen) text(node, presenceText(seen));
     else text(node, currentChat.type === "group" ? "Групповой чат" : "личные сообщения");
   }
@@ -850,7 +923,7 @@
       if (currentChat && chats[i].chatId === currentChat.id && chats[i].name !== currentChat.name) {
         currentChat.name = chats[i].name;
         text(el("chatTitle"), currentChat.name);
-        text(el("chatAvatar"), currentChat.name.charAt(0).toUpperCase());
+        paintChatAvatar();
         renderChatList();
       }
     }
@@ -887,11 +960,15 @@
   var MESSAGE_ACTIONS = [
     { label: "Скопировать", run: function (message) { copyMessage(message.text); },
       runMany: function (messages) { var texts = [], i; for (i = 0; i < messages.length; i++) texts.push(messages[i].text); copyMessage(texts.join("\n")); } },
+    // из Инфо канала пересылать нельзя; для нескольких выбранных сообщений порядок сохраняется (selectedMessages идёт по id)
+    { label: "Переслать", available: function () { return canForwardFromCurrent(); }, manyAvailable: function () { return canForwardFromCurrent(); },
+      run: function (message) { forwardMessages([message]); }, runMany: function (messages) { forwardMessages(messages); } },
     // только свои сообщения (даже администратор группы чужие удалить не может); для нескольких выбранных пункта нет — runMany не задан
-    { label: "Удалить", danger: true, available: function (message) { return isMine(message); }, run: function (message) { deleteOwnMessage(message); } }
+    { label: "Удалить", danger: true, available: function (message) { return isMine(message) && !!currentChat && currentChat.type !== "info"; }, run: function (message) { deleteOwnMessage(message); } }
   ];
+  function canForwardFromCurrent() { return !!currentChat && currentChat.type !== "info"; }
   function deleteOwnMessage(message) {
-    if (!currentChat || !message || !isMine(message)) return;
+    if (!currentChat || !message || !isMine(message) || currentChat.type === "info") return;
     if (!window.confirm("Удалить сообщение у всех участников чата? Восстановить его будет нельзя.")) return;
     var chatId = currentChat.id, id = message.id;
     function gone() { if (currentChat && currentChat.id === chatId) removeMessages([id]); refreshLists(); }
@@ -900,6 +977,63 @@
       if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
       showError(e);
     });
+  }
+  /* ---------- пересылка ---------- */
+  var FORWARD_MAX = 50; // столько же принимает сервер за один запрос
+  // получатели: личные чаты, группы и свои Избранные; Инфо канал и текущий чат не предлагаются
+  function forwardTargets(sourceId) {
+    var out = [], i;
+    for (i = 0; i < chats.length; i++) {
+      if (chats[i].chatId === sourceId || chats[i].type === "info") continue;
+      if (chats[i].type === "favorites" && !chats[i].canForwardTo) continue;
+      out.push(chats[i]);
+    }
+    return out;
+  }
+  function forwardMessages(list) {
+    if (!canForwardFromCurrent() || !list || !list.length) return;
+    if (list.length > FORWARD_MAX) { flash("За один раз можно переслать не больше " + FORWARD_MAX + " сообщений"); return; }
+    var ids = [], i;
+    for (i = 0; i < list.length; i++) ids.push(list[i].id);
+    ids.sort(function (a, b) { return a - b; }); // от старого к новому
+    forwardModal(currentChat.id, ids);
+  }
+  function forwardModal(sourceId, ids) {
+    openModal('<h3>Переслать' + (ids.length > 1 ? ' · ' + ids.length : '') + '</h3><input id="forwardSearch" type="search" placeholder="Поиск" aria-label="Поиск" autocomplete="off">' +
+      '<div id="forwardList" class="member-list forward-list"></div>');
+    var serial = modalSerial, targets = forwardTargets(sourceId), box = el("forwardList"), busy = false;
+    function paint() {
+      var q = el("forwardSearch").value.toLowerCase(), html = "", first = "", i, t, row, kind;
+      for (i = 0; i < targets.length; i++) {
+        t = targets[i];
+        if (q && t.name.toLowerCase().indexOf(q) < 0) continue;
+        kind = t.type === "group" ? "Группа" : t.type === "favorites" ? "Только для вас" : "Личный чат";
+        row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + '">' +
+          (t.type === "favorites" ? icon("star", 22) : escapeHtml(t.name.charAt(0).toUpperCase())) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
+        if (t.type === "favorites") first += row; else html += row; // Избранные всегда первыми
+      }
+      box.innerHTML = first + html || '<div class="invite-empty">Нет подходящих чатов</div>';
+    }
+    // один обработчик на весь список, а не по обработчику на строку
+    box.onclick = function (event) {
+      var node = event.target, targetId, name;
+      if (busy) return;
+      while (node && node !== box && !(node.getAttribute && node.getAttribute("data-chat"))) node = node.parentNode;
+      if (!node || node === box) return;
+      targetId = Number(node.getAttribute("data-chat")); name = node.getAttribute("data-name");
+      busy = true; box.className += " busy"; // повторное нажатие во время запроса не отправит ещё одну пересылку
+      request("forwardMessages", { sourceChatId: sourceId, messageIds: ids, targetChatId: targetId }).then(function () {
+        if (serial === modalSerial) closeModal();
+        flash("Переслано: " + name);
+        refreshLists();
+      }).catch(function (e) {
+        if (serial === modalSerial) busy = false;
+        if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
+        showError(e);
+      });
+    };
+    el("forwardSearch").oninput = paint;
+    paint();
   }
   // iOS 9 не умеет копировать из скрипта: тогда показываем текст в окне, где его можно выделить и скопировать вручную
   function copyMessage(value) {
@@ -929,7 +1063,8 @@
   }
   function readInfoHtml(m) {
     var group = currentChat.type === "group", html = "", i, readers, count;
-    if (!isMine(m)) return '<div class="mm-title">Сообщение от ' + escapeHtml(m.from) + '</div>' + sentLine(m);
+    if (!isMine(m)) return '<div class="mm-title">' + (m.from ? 'Сообщение от ' + escapeHtml(m.from) : 'Сообщение AVORERXML') + '</div>' + sentLine(m);
+    if (currentChat.type === "favorites") return sentLine(m);
     if (!m.readBy) return '<div class="mm-empty">Сведения о просмотрах пока недоступны.</div>';
     readers = m.readBy.readers || []; count = Number(m.readBy.count) || 0;
     if (!group) return '<div class="mm-title">' + (count ? 'Просмотрено' : 'Не просмотрено') + '</div>' + sentLine(m);
@@ -961,7 +1096,7 @@
     if (!m) return;
     html = many ? '' : '<div class="mm-section">' + readInfoHtml(m) + '</div>';
     for (i = 0; i < MESSAGE_ACTIONS.length; i++) {
-      if (many ? !MESSAGE_ACTIONS[i].runMany : (MESSAGE_ACTIONS[i].available && !MESSAGE_ACTIONS[i].available(m))) continue;
+      if (many ? (!MESSAGE_ACTIONS[i].runMany || (MESSAGE_ACTIONS[i].manyAvailable && !MESSAGE_ACTIONS[i].manyAvailable())) : (MESSAGE_ACTIONS[i].available && !MESSAGE_ACTIONS[i].available(m))) continue;
       actions.push(MESSAGE_ACTIONS[i]);
     }
     for (i = 0; i < actions.length; i++) html += '<button class="mm-action' + (many ? ' first' : '') + (actions[i].danger ? ' danger' : '') + '" type="button" role="menuitem">' +
@@ -1943,7 +2078,7 @@
     if (window.AvorerEmoji) { try { panel = window.AvorerEmoji.height(); window.AvorerEmoji.layout(62 + extra); } catch (e) { panel = 0; } }
     el("messageInput").style.height = (45 + extra) + "px";
     el("sendForm").style.height = (62 + extra) + "px";
-    el("messageArea").style.bottom = (62 + extra + panel) + "px";
+    el("messageArea").style.bottom = el("sendForm").className.indexOf("hidden") >= 0 ? "0px" : (62 + extra + panel) + "px";
     if (stick) scrollBottom();
     scheduleRead();
   }
