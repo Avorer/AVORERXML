@@ -225,7 +225,7 @@
       else current = currentChat.type === "dm" && currentChat.name === item.name;
     }
     return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + '>' +
-      '<div class="avatar">' + (system ? icon(item.type === "info" ? "megaphone" : "bookmark", 26) : escapeHtml(item.name.charAt(0).toUpperCase())) + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
+      '<div class="avatar">' + (system ? icon(item.type === "info" ? "megaphone" : "bookmark", 30) : escapeHtml(item.name.charAt(0).toUpperCase())) + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
       escapeHtml(item.lastMessage || (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Обновления AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
       '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
   }
@@ -287,7 +287,7 @@
   }
   function paintChatAvatar() {
     var node = el("chatAvatar");
-    if (isSystemChat(currentChat)) node.innerHTML = icon(currentChat.type === "info" ? "megaphone" : "bookmark", 24);
+    if (isSystemChat(currentChat)) node.innerHTML = icon(currentChat.type === "info" ? "megaphone" : "bookmark", 28);
     else text(node, (currentChat.name || "X").charAt(0).toUpperCase());
     node.className = "avatar" + (isSystemChat(currentChat) ? " system " + currentChat.type : "");
   }
@@ -692,7 +692,7 @@
   // у системных чатов нет ни участников, ни удаления переписки — только пояснение
   function systemInfoModal() {
     var info = currentChat.type === "info";
-    openModal('<div class="profile"><div class="avatar profile-avatar system ' + currentChat.type + '">' + icon(info ? "megaphone" : "bookmark", 34) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
+    openModal('<div class="profile"><div class="avatar profile-avatar system ' + currentChat.type + '">' + icon(info ? "megaphone" : "bookmark", 38) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
       '<div class="profile-type">' + (info ? 'Общий канал · только чтение' : 'Личный чат · виден только вам') + '</div></div>' +
       '<div class="account-hint">' + (info ? 'Здесь публикуются новости и обновления AVORERXML. Писать и удалять сообщения в канале нельзя, уведомления о нём не приходят.' :
         'Пересылайте сюда сообщения из личных чатов и групп, чтобы сохранить их. Копия остаётся здесь, даже если оригинал удалят.') + '</div>' +
@@ -1011,7 +1011,7 @@
         if (q && t.name.toLowerCase().indexOf(q) < 0) continue;
         kind = t.type === "group" ? "Группа" : t.type === "favorites" ? "Только для вас" : "Личный чат";
         row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + '">' +
-          (t.type === "favorites" ? icon("bookmark", 22) : escapeHtml(t.name.charAt(0).toUpperCase())) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
+          (t.type === "favorites" ? icon("bookmark", 26) : escapeHtml(t.name.charAt(0).toUpperCase())) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
         if (t.type === "favorites") first += row; else html += row; // Избранные всегда первыми
       }
       box.innerHTML = first + html || '<div class="invite-empty">Нет подходящих чатов</div>';
