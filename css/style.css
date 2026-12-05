@@ -655,5 +655,3 @@ body.theme-synth .composer textarea::placeholder { color: #8a6aa8; opacity: 1; }
 .forward-list.busy { opacity: .55; pointer-events: none; }
 
 
-/* Значок «Избранного» в списке чатов: визуально выравниваем по центру аватара. */
-.chat-item[data-type="favorites"] .avatar svg { -webkit-transform: translateX(2px); transform: translateX(2px); }
