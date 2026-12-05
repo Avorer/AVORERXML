@@ -225,7 +225,7 @@
       else current = currentChat.type === "dm" && currentChat.name === item.name;
     }
     return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + '>' +
-      '<div class="avatar">' + (system ? icon(item.type === "info" ? "info" : "star", 26) : escapeHtml(item.name.charAt(0).toUpperCase())) + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
+      '<div class="avatar">' + (system ? icon(item.type === "info" ? "megaphone" : "bookmark", 26) : escapeHtml(item.name.charAt(0).toUpperCase())) + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
       escapeHtml(item.lastMessage || (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Обновления AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
       '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
   }
@@ -287,7 +287,7 @@
   }
   function paintChatAvatar() {
     var node = el("chatAvatar");
-    if (isSystemChat(currentChat)) node.innerHTML = icon(currentChat.type === "info" ? "info" : "star", 24);
+    if (isSystemChat(currentChat)) node.innerHTML = icon(currentChat.type === "info" ? "megaphone" : "bookmark", 24);
     else text(node, (currentChat.name || "X").charAt(0).toUpperCase());
     node.className = "avatar" + (isSystemChat(currentChat) ? " system " + currentChat.type : "");
   }
@@ -640,6 +640,8 @@
     bellOff: "M13.73 21a2 2 0 01-3.46 0M18.63 13A17.89 17.89 0 0118 8M6.26 6.26A5.86 5.86 0 006 8c0 7-3 9-3 9h14M18 8a6 6 0 00-9.33-5M1 1l22 22",
     bell: "M18 16v-5a6 6 0 10-12 0v5l-2 2h16zM10 21h4",
     info: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01",
+    bookmark: "M6 4h12v17l-6-4-6 4z",
+    megaphone: "M3 11v2a2 2 0 002 2h2l2 5h3l-2-5M7 11l11-5v12L7 13zM18 8a3 3 0 010 6",
     star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
     forward: "M15 14l5-5-5-5M20 9H9a5 5 0 00-5 5v6"
   };
@@ -690,7 +692,7 @@
   // у системных чатов нет ни участников, ни удаления переписки — только пояснение
   function systemInfoModal() {
     var info = currentChat.type === "info";
-    openModal('<div class="profile"><div class="avatar profile-avatar system ' + currentChat.type + '">' + icon(info ? "info" : "star", 34) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
+    openModal('<div class="profile"><div class="avatar profile-avatar system ' + currentChat.type + '">' + icon(info ? "megaphone" : "bookmark", 34) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
       '<div class="profile-type">' + (info ? 'Общий канал · только чтение' : 'Личный чат · виден только вам') + '</div></div>' +
       '<div class="account-hint">' + (info ? 'Здесь публикуются новости и обновления AVORERXML. Писать и удалять сообщения в канале нельзя, уведомления о нём не приходят.' :
         'Пересылайте сюда сообщения из личных чатов и групп, чтобы сохранить их. Копия остаётся здесь, даже если оригинал удалят.') + '</div>' +
@@ -1009,7 +1011,7 @@
         if (q && t.name.toLowerCase().indexOf(q) < 0) continue;
         kind = t.type === "group" ? "Группа" : t.type === "favorites" ? "Только для вас" : "Личный чат";
         row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + '">' +
-          (t.type === "favorites" ? icon("star", 22) : escapeHtml(t.name.charAt(0).toUpperCase())) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
+          (t.type === "favorites" ? icon("bookmark", 22) : escapeHtml(t.name.charAt(0).toUpperCase())) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
         if (t.type === "favorites") first += row; else html += row; // Избранные всегда первыми
       }
       box.innerHTML = first + html || '<div class="invite-empty">Нет подходящих чатов</div>';
