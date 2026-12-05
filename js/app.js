@@ -145,6 +145,13 @@
     else if (modalView === "members") loadMembers();
   }
   var listRun = 0; // номер последнего запроса списка: запоздавший старый ответ не должен затереть свежий
+  var listTimer = null;
+  // сообщения могут приходить пачкой (части длинного текста): списки запрашиваем один раз на пачку,
+  // иначе сервер рвёт соединение из-за очереди запросов
+  function refreshListsSoon() {
+    if (listTimer) return;
+    listTimer = window.setTimeout(function () { listTimer = null; if (token) refreshLists(); }, 300);
+  }
   function refreshLists() {
     var run = ++listRun;
     var jobs = [request("dialogs", {}), request("groups", {})];
@@ -577,7 +584,7 @@
         var stick = nearBottom();
         if (addMessages([data.message]) && stick) scrollBottom();
       }
-      refreshLists();
+      refreshListsSoon();
     } else if (data.type === "read") {
       onRead(data);
     } else if (data.type === "presence") {
