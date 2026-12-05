@@ -642,9 +642,10 @@ body.theme-synth .composer textarea:-ms-input-placeholder { color: #8a6aa8; opac
 body.theme-synth .composer textarea::placeholder { color: #8a6aa8; opacity: 1; }
 
 /* ---------- системные чаты (Инфо канал, Избранные) и пересылка ---------- */
-.avatar.system svg { display: inline-block; vertical-align: middle; margin-top: -2px; }
-.avatar.info, .chat-item[data-type="info"] .avatar { background: #5f87a8; background: -webkit-linear-gradient(top, #86a9c4, #4f7595); background: linear-gradient(to bottom, #86a9c4, #4f7595); }
-.avatar.favorites, .chat-item[data-type="favorites"] .avatar { background: #e0a030; background: -webkit-linear-gradient(top, #f2c15c, #d98e1d); background: linear-gradient(to bottom, #f2c15c, #d98e1d); }
+.avatar.system { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+.avatar.system svg { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; margin: 0; color: #fff; }
+.avatar.info, .chat-item[data-type="info"] .avatar { background: #f4c542; }
+.avatar.favorites, .chat-item[data-type="favorites"] .avatar { background: #3390ec; }
 .fwd { margin: 0 0 4px; padding-left: 8px; border-left: 2px solid rgba(127, 127, 127, .7); }
 .fwd-from { font-size: 13px; line-height: 1.3; opacity: .85; }
 .fwd-chat { font-size: 12px; line-height: 1.3; opacity: .7; word-wrap: break-word; }
