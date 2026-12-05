@@ -160,16 +160,18 @@
             type: dialogs[i].type, name: dialogs[i].name || (dialogs[i].type === "info" ? "Инфо канал" : "Избранные"),
             canForwardTo: dialogs[i].type === "favorites" && dialogs[i].canForwardTo !== false,
             unread: Number(dialogs[i].unread) || 0,
+            lastMessageId: Number(dialogs[i].lastMessageId) || 0,
             lastMessageAt: Number(dialogs[i].lastMessageAt) || 0,
             lastMessage: dialogs[i].lastMessage || ""
           });
-          if (!sysBase.hasOwnProperty(dialogs[i].id)) sysBase[dialogs[i].id] = next[next.length - 1].lastMessageAt;
+          if (!sysBase.hasOwnProperty(dialogs[i].id)) sysBase[dialogs[i].id] = next[next.length - 1].lastMessageId;
           continue;
         }
         next.push({
           id: "user:" + dialogs[i].name, chatId: dialogs[i].id,
           type: "user", name: dialogs[i].name,
           unread: Number(dialogs[i].unread) || 0,
+          lastMessageId: Number(dialogs[i].lastMessageId) || 0,
           lastMessageAt: Number(dialogs[i].lastMessageAt) || 0,
           lastMessage: dialogs[i].lastMessage || ""
         });
@@ -179,6 +181,7 @@
           id: groups[i].id, chatId: groups[i].id,
           type: "group", name: groups[i].name, count: groups[i].count,
           unread: Number(groups[i].unread) || 0,
+          lastMessageId: Number(groups[i].lastMessageId) || 0,
           lastMessageAt: Number(groups[i].lastMessageAt) || 0,
           lastMessage: groups[i].lastMessage || ""
         });
@@ -190,16 +193,17 @@
   function isSystemChat(chat) { return !!chat && (chat.type === "info" || chat.type === "favorites"); }
   // В Инфо канал писать нельзя; остальное решает сервер, интерфейс лишь не показывает поле ввода
   function canSendToChat(chat) { return !!chat && chat.type !== "info" && chat.canSend !== false; }
-  // Начальный порядок: пока в системном чате не было новой активности, он стоит наверху (Инфо канал, затем Избранные).
-  // Как только его время последнего сообщения выросло, он сортируется наравне с остальными.
+  // Начальный порядок: Инфо канал, затем Избранные. После нового сообщения системные чаты
+  // сортируются вместе с обычными по непрочитанным и ID последнего сообщения.
   function pinRank(item) {
-    if (isSystemChat(item) && item.lastMessageAt <= (sysBase[item.chatId] || 0)) return item.type === "info" ? 0 : 1;
+    if (isSystemChat(item) && item.lastMessageId <= (sysBase[item.chatId] || 0)) return item.type === "info" ? 0 : 1;
     return 2;
   }
   function chatOrder(a, b) {
     var pa = pinRank(a), pb = pinRank(b);
     if (pa !== pb) return pa - pb;
     if (a.unread !== b.unread) return b.unread - a.unread;
+    if (a.lastMessageId !== b.lastMessageId) return b.lastMessageId - a.lastMessageId;
     return b.lastMessageAt - a.lastMessageAt;
   }
   // отправленное сообщение сразу попадает в список чатов: ответа сервера на своё сообщение событием не будет,
@@ -207,13 +211,15 @@
   function previewSent(chatId, message) {
     var i, top = 0, item = null, preview;
     for (i = 0; i < chats.length; i++) {
-      if (chats[i].lastMessageAt > top) top = chats[i].lastMessageAt;
+      if (chats[i].lastMessageId > top) top = chats[i].lastMessageId;
       if (chats[i].chatId === chatId) item = chats[i];
     }
     if (!item || !message) return;
     preview = String(message.text || "").replace(/\s+/g, " ");
     if (preview.length > 120) preview = preview.slice(0, 120);
-    item.lastMessage = preview; item.unread = 0; item.lastMessageAt = top + 1;
+    item.lastMessage = preview; item.unread = 0;
+    item.lastMessageId = Number(message.id) || top + 1;
+    item.lastMessageAt = Number(message.time) || item.lastMessageAt;
     chats.sort(chatOrder);
     renderChatList();
   }
