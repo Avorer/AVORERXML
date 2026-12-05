@@ -19,7 +19,7 @@
   var presence = {}, presenceAsked = {}, presenceBusy = false; // только свежие данные сервера
   var pinging = 0, membersList = [], membersChatId = null;
   var readersOpen = false, menuMessageId = null, selected = {}, drag = null, dragEnd = 0, press = null, lastLongPress = 0, lastTouch = 0;
-  var sysBase = {}; // chatId системного чата -> время его последнего сообщения при первой загрузке списка («начальный порядок»)
+  var initialMaxMessageId = null, hasNewActivity = false; // системные чаты стоят первыми только до первой новой активности в любом чате
   var el = function (id) { return document.getElementById(id); };
   if (window.AvorerPush) window.AvorerPush.init({ request: request }); // Web Push: свой код в js/push.js, использует тот же request()
 
@@ -120,7 +120,7 @@
     forgetLinks(); joining = false;
     resetPresence(); showPing(null); membersList = [];
     closeMenu(); closeModal(); closeChat(); el("messageInput").value = ""; fitInput(); el("messages").innerHTML = "";
-    chats = []; sysBase = {}; el("chatList").innerHTML = "";
+    chats = []; initialMaxMessageId = null; hasNewActivity = false; el("chatList").innerHTML = "";
     show(el("loginScreen")); hide(el("messenger")); text(el("loginError"), message || "");
     // ссылка профиля из адреса ещё не обработана: заново проверяем её для экрана входа
     if (pendingProfile !== null) { profileChecked = false; checkProfileLink(); }
@@ -164,7 +164,6 @@
             lastMessageAt: Number(dialogs[i].lastMessageAt) || 0,
             lastMessage: dialogs[i].lastMessage || ""
           });
-          if (!sysBase.hasOwnProperty(dialogs[i].id)) sysBase[dialogs[i].id] = next[next.length - 1].lastMessageId;
           continue;
         }
         next.push({
@@ -186,6 +185,10 @@
           lastMessage: groups[i].lastMessage || ""
         });
       }
+      var maxMessageId = 0;
+      for (i = 0; i < next.length; i++) if (next[i].lastMessageId > maxMessageId) maxMessageId = next[i].lastMessageId;
+      if (initialMaxMessageId === null) initialMaxMessageId = maxMessageId;
+      else if (maxMessageId > initialMaxMessageId) hasNewActivity = true;
       next.sort(chatOrder);
       chats = next; renderChatList(); syncTitle(); askPresence();
     }).catch(function (e) { if (run === listRun) setStatus(false, e.message); });
@@ -193,10 +196,10 @@
   function isSystemChat(chat) { return !!chat && (chat.type === "info" || chat.type === "favorites"); }
   // В Инфо канал писать нельзя; остальное решает сервер, интерфейс лишь не показывает поле ввода
   function canSendToChat(chat) { return !!chat && chat.type !== "info" && chat.canSend !== false; }
-  // Начальный порядок: Инфо канал, затем Избранные. После нового сообщения системные чаты
-  // сортируются вместе с обычными по непрочитанным и ID последнего сообщения.
+  // Начальный порядок: Инфо канал, затем Избранные. После первого нового сообщения
+  // в любом чате системные чаты участвуют в общей сортировке наравне с остальными.
   function pinRank(item) {
-    if (isSystemChat(item) && item.lastMessageId <= (sysBase[item.chatId] || 0)) return item.type === "info" ? 0 : 1;
+    if (!hasNewActivity && isSystemChat(item)) return item.type === "info" ? 0 : 1;
     return 2;
   }
   function chatOrder(a, b) {
@@ -219,6 +222,7 @@
     if (preview.length > 120) preview = preview.slice(0, 120);
     item.lastMessage = preview; item.unread = 0;
     item.lastMessageId = Number(message.id) || top + 1;
+    if (initialMaxMessageId !== null && item.lastMessageId > initialMaxMessageId) hasNewActivity = true;
     item.lastMessageAt = Number(message.time) || item.lastMessageAt;
     chats.sort(chatOrder);
     renderChatList();
