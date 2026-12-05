@@ -157,7 +157,7 @@
         if (dialogs[i].type === "info" || dialogs[i].type === "favorites") {
           next.push({
             id: "sys:" + dialogs[i].type, chatId: dialogs[i].id,
-            type: dialogs[i].type, name: dialogs[i].name || (dialogs[i].type === "info" ? "Инфо канал" : "Избранные"),
+            type: dialogs[i].type, name: dialogs[i].type === "info" ? "Информационный канал" : (dialogs[i].name || "Избранные"),
             canForwardTo: dialogs[i].type === "favorites" && dialogs[i].canForwardTo !== false,
             unread: Number(dialogs[i].unread) || 0,
             lastMessageId: Number(dialogs[i].lastMessageId) || 0,
@@ -278,6 +278,7 @@
     closeMenu();
     resetHistory();
     currentChat = result.chat; canLoadMore = !!result.more;
+    if (currentChat.type === "info") currentChat.name = "Информационный канал";
     text(el("chatTitle"), currentChat.name || "Чат");
     updateSubtitle();
     paintChatAvatar();
@@ -924,7 +925,7 @@
     paintDots();
     if (!currentChat) return;
     var node = el("chatSubtitle"), seen = currentChat.type === "group" || isSystemChat(currentChat) ? null : presenceOf(currentChat.name);
-    if (isSystemChat(currentChat)) { text(node, currentChat.type === "info" ? "Только чтение · обновления AVORERXML" : "Только для вас"); return; }
+    if (isSystemChat(currentChat)) { text(node, currentChat.type === "info" ? "Новости AVORERXML" : "Только для вас"); return; }
     if (seen) text(node, presenceText(seen));
     else text(node, currentChat.type === "group" ? "Групповой чат" : "личные сообщения");
   }
