@@ -744,5 +744,6 @@ body.theme-synth .attach-menu { background: #200a35; border-color: #3d1a5e; }
 .att-viewer-nav { position: absolute; top: 50%; width: 48px; height: 64px; margin-top: -32px; padding: 0; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .18); color: #fff; font-size: 48px; line-height: 56px; cursor: pointer; }
 .att-viewer-prev { left: 18px; }
 .att-viewer-next { right: 18px; }
+.att-viewer-touch .att-viewer-nav { display: none; }
 .att-viewer-count { position: absolute; left: 0; bottom: 14px; width: 100%; color: #fff; font-size: 14px; text-align: center; }
 .att-viewer-count:empty { display: none; }
