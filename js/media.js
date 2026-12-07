@@ -431,7 +431,7 @@
     var box;
     if (viewer) return viewer;
     box = document.createElement("div");
-    box.id = "attViewer"; box.className = "att-viewer hidden";
+    box.id = "attViewer"; box.className = "att-viewer hidden" + (desktopViewer ? "" : " att-viewer-touch");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Просмотр фото");
     box.innerHTML = '<div class="att-viewer-stage"><img class="att-viewer-img" alt=""><div class="att-viewer-note"></div></div>' +
       '<button type="button" class="att-viewer-nav att-viewer-prev" data-act="prev" aria-label="Предыдущее фото">‹</button>' +
@@ -496,7 +496,7 @@
   function openViewer(ids, index) {
     var box = ensureViewer();
     viewerState = { ids: ids, index: index };
-    box.className = "att-viewer";
+    box.className = "att-viewer" + (desktopViewer ? "" : " att-viewer-touch");
     showImage();
   }
   function showImage() {
