@@ -531,7 +531,7 @@ body.theme-synth .chat-item.selected .presence-dot { border-color: #46183e; }
 .login-card .ok-text { margin-top: 6px; }
 
 /* окно аккаунта: блоки не слипаются */
-.profile + .invite-card.account-card { margin: 0 0 14px; padding: 8px 12px; }
+#profileLinkArea + .invite-card.account-card { margin: 0 0 14px; padding: 8px 12px; }
 .modal-card .action-list { margin-bottom: 14px; }
 .modal-card .profile-link-panel { margin-bottom: 14px; }
 

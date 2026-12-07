@@ -1953,9 +1953,9 @@
   function accountBody(note, info) {
     return ownProfile("Ваш аккаунт") +
       '<div class="action-list">' + actionButton("avatarOpen", "modal-action", "photo", "Фото профиля") + '</div>' +
-      '<div class="invite-card account-card">' + emailFact(info) + '</div>' +
       '<div class="action-list">' + actionButton("profileLinkOpen", "modal-action", "link", "Получить ссылку профиля") + '</div>' +
       '<div id="profileLinkArea"></div>' +
+      '<div class="invite-card account-card">' + emailFact(info) + '</div>' +
       '<div class="action-list">' + actionButton("changeLoginOpen", "modal-action", "user", "Сменить логин") +
       (info ? actionButton("changeEmailOpen", "modal-action", "mail", info.email ? "Сменить почту" : "Привязать почту") : '') +
       actionButton("changePasswordOpen", "modal-action", "lock", "Сменить пароль") + '</div>' +
