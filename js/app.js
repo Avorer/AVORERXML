@@ -351,6 +351,7 @@
     if (last === null || fresh[0].id > last) el("messages").insertAdjacentHTML("beforeend", htmlFor(fresh));
     else if (fresh[fresh.length - 1].id < first) el("messages").insertAdjacentHTML("afterbegin", htmlFor(fresh));
     else el("messages").innerHTML = htmlFor(history);
+    syncDays();
     scheduleRead();
     return fresh.length;
   }
@@ -385,6 +386,7 @@
     for (i = 0; i < history.length; i++) if (knownIds.hasOwnProperty(history[i].id)) next.push(history[i]);
     history = next;
     oldestMessageId = history.length ? history[0].id : null;
+    syncDays();
     if (stick) scrollBottom();
     else if (anchor) area.scrollTop += anchor.getBoundingClientRect().top - before;
     refreshMenu();
@@ -412,6 +414,28 @@
     if (ids.length) removeMessages(ids);
   }
   function byId(a, b) { return a.id - b.id; }
+  var MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+  // «6 декабря», для прошлых лет — с годом; день считается по часам устройства
+  function dayLabel(time) {
+    var d = new Date(time);
+    if (isNaN(d.getTime())) return "";
+    return d.getDate() + " " + MONTHS[d.getMonth()] + (d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear());
+  }
+  // расставляет плашки с датой перед первым сообщением каждого дня; вызывается после любого изменения списка
+  function syncDays() {
+    var box = el("messages"), old = box.getElementsByClassName("day-separator"), i, node, before, label, shown = "";
+    while (old.length) box.removeChild(old[0]);
+    for (i = 0; i < history.length; i++) {
+      label = dayLabel(history[i].time);
+      node = el("msg-" + history[i].id);
+      if (!node || !label || label === shown) continue;
+      shown = label;
+      before = document.createElement("div"); before.className = "day-separator";
+      before.appendChild(document.createElement("span"));
+      text(before.firstChild, label);
+      box.insertBefore(before, node);
+    }
+  }
   function htmlFor(list) {
     var html = "", i;
     for (i = 0; i < list.length; i++) html += messageHtml(list[i]);
