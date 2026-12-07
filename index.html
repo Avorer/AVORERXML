@@ -18,7 +18,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <meta name="description" content="AVORERXML — современный интерфейс мессенджера AVORERXM">
   <title>AVORERXML</title>
-  <link rel="stylesheet" href="css/style.css?v=37">
+  <link rel="stylesheet" href="css/style.css?v=38">
 </head>
 <body>
   <div id="app" class="app">
@@ -123,8 +123,15 @@
         </div>
         <form id="sendForm" class="composer hidden">
           <div id="attachStrip" class="attach-strip hidden"></div>
-          <div id="attachButton" class="attach-button" title="Прикрепить фото или видео"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.3-8.3"/></svg><input id="attachInput" type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" aria-label="Прикрепить фото или видео"></div>
-          <textarea id="messageInput" rows="1" maxlength="100000" placeholder="Сообщение" autocomplete="off"></textarea>
+          <div class="composer-field">
+            <button id="attachButton" class="attach-button" type="button" title="Прикрепить" aria-label="Прикрепить" aria-haspopup="true" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.3-8.3"/></svg></button>
+            <div id="attachMenu" class="attach-menu hidden">
+              <!-- новый пункт (например, «Файл») — ещё один блок .attach-menu-item -->
+              <div class="attach-menu-item"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M5 18l5-5 3.500 3.500 2.500-2.500 4 4"/></svg><span>Фото</span><input id="attachPhotoInput" type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="Отправить фото"></div>
+              <div class="attach-menu-item"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12.500" height="12" rx="2.500"/><path d="M15.500 10.500l5.500-3v9l-5.500-3"/></svg><span>Видео</span><input id="attachVideoInput" type="file" multiple accept="video/mp4,video/webm" aria-label="Отправить видео"></div>
+            </div>
+            <textarea id="messageInput" rows="1" maxlength="100000" placeholder="Сообщение" autocomplete="off"></textarea>
+          </div>
           <button class="send-button" type="submit" aria-label="Отправить"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3 20.5L21.5 12 3 3.5 3 10l11 2-11 2z"/></svg></button>
         </form>
       </main>
@@ -143,9 +150,9 @@
   <script src="js/config.js"></script>
   <script src="js/push.js?v=1"></script>
   <script src="js/avatars.js?v=2"></script>
-  <script src="js/media.js?v=1"></script>
+  <script src="js/media.js?v=2"></script>
   <script src="js/app.js?v=42"></script>
-  <script src="js/emoji.js?v=2"></script>
+  <script src="js/emoji.js?v=3"></script>
   <script src="js/install.js?v=1"></script>
 </body>
 </html>

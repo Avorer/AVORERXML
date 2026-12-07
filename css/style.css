@@ -676,15 +676,30 @@ body.theme-synth .composer textarea::placeholder { color: #8a6aa8; opacity: 1; }
 /* ---------- фото и видео в сообщениях ---------- */
 /* Без Grid, gap, CSS-переменных и IntersectionObserver: должно работать на iOS 9. Плитки держат пропорции через padding-top в процентах,
    поэтому лента не «прыгает», пока картинки догружаются. Темы подхватываются сами: фон плиток — полупрозрачный серый. */
-.composer { padding-left: 58px; }
-.attach-button { position: absolute; left: 8px; bottom: 8px; width: 45px; height: 45px; padding: 10px 0 0; overflow: hidden; border-radius: 50%; color: #707579; cursor: pointer; }
-.attach-button:active { background: rgba(0, 0, 0, .07); }
+/* скрепка живёт внутри поля ввода, у левого края — зеркально кнопке смайлов */
+.composer-field textarea { padding-left: 48px; }
+.attach-button { position: absolute; left: 2px; bottom: 0; width: 45px; height: 45px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; cursor: pointer; }
+.attach-button svg { display: block; margin: 0 auto; }
+.attach-button:active { background: rgba(128, 128, 128, .18); }
+.attach-button.active { color: #3390ec; }
 .attach-button.attach-disabled { opacity: .5; }
-.attach-button input { position: absolute; top: 0; right: 0; width: 100%; height: 100%; margin: 0; opacity: 0; font-size: 100px; cursor: pointer; }
+/* меню скрепки открывается вверх, над самой кнопкой */
+.attach-menu { position: absolute; left: 0; bottom: 100%; z-index: 5; width: 190px; margin-bottom: 10px; padding: 6px 0; overflow: hidden; border: 1px solid #dadce0; border-radius: 14px; background: #fff; -webkit-box-shadow: 0 4px 16px rgba(0, 0, 0, .18); box-shadow: 0 4px 16px rgba(0, 0, 0, .18); }
+.attach-menu-item { position: relative; height: 44px; padding: 0 16px; overflow: hidden; font-size: 16px; line-height: 44px; white-space: nowrap; cursor: pointer; }
+.attach-menu-item:hover, .attach-menu-item:active { background: rgba(128, 128, 128, .18); }
+.attach-menu-item svg { display: inline-block; margin-right: 14px; vertical-align: middle; opacity: .75; }
+.attach-menu-item span { vertical-align: middle; }
+/* прозрачный input растянут на весь пункт: на старых iOS это надёжнее программного клика */
+.attach-menu-item input { position: absolute; top: 0; right: 0; width: 100%; height: 100%; margin: 0; opacity: 0; font-size: 100px; cursor: pointer; }
+body.dark .attach-menu { background: #17212b; border-color: #0e1621; }
 body.theme-green .attach-button { color: #cfe8d6; }
 body.theme-amber .attach-button { color: #ffdfa6; }
 body.theme-white .attach-button { color: #dfe2e6; }
 body.theme-synth .attach-button { color: #ecd9ff; }
+body.theme-green .attach-menu { background: #151b17; border-color: #24302a; }
+body.theme-amber .attach-menu { background: #20170a; border-color: #3a2b12; }
+body.theme-white .attach-menu { background: #1b1d20; border-color: #31343a; }
+body.theme-synth .attach-menu { background: #200a35; border-color: #3d1a5e; }
 
 /* полоса выбранных файлов над полем ввода: её высота (76px) учитывается в fitInput() */
 .attach-strip { max-width: 740px; height: 76px; margin: 0 auto; padding: 4px 0 8px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; -webkit-overflow-scrolling: touch; }
