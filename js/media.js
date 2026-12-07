@@ -641,7 +641,9 @@
   function init(opts) {
     var input, i, strip = el("attachStrip"), messages = el("messages"), area = el("messageArea"), button = el("attachButton");
     options = opts;
-    desktopViewer = !(("ontouchstart" in window) || (window.navigator && window.navigator.maxTouchPoints > 0));
+    // Компьютер = основной указатель мышь. Так стрелки видны и на ноутбуках с сенсорным экраном; в старых браузерах (iOS 9) без этого запроса работает прежняя проверка касаний.
+    try { desktopViewer = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches); } catch (e) { desktopViewer = false; }
+    if (!desktopViewer) desktopViewer = !(("ontouchstart" in window) || (window.navigator && window.navigator.maxTouchPoints > 0));
     for (i = 0; i < INPUTS.length; i++) { input = el(INPUTS[i]); if (input) input.onchange = onPick; }
     if (button) {
       // на компьютере нажатие по скрепке не забирает фокус у поля ввода
