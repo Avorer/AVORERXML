@@ -669,3 +669,6 @@ body.theme-synth .composer textarea::placeholder { color: #8a6aa8; opacity: 1; }
 .crop-mask { position: absolute; top: 0; left: 0; width: 240px; height: 240px; border-radius: 50%; -webkit-box-shadow: 0 0 0 60px rgba(0, 0, 0, .55); box-shadow: 0 0 0 60px rgba(0, 0, 0, .55); }
 .modal-card input.crop-zoom { display: block; width: 240px; height: 36px; margin: 4px auto 0; padding: 0; border: 0; background: transparent; -webkit-box-shadow: none; box-shadow: none; -webkit-appearance: slider-horizontal; -moz-appearance: auto; appearance: auto; }
 .modal-card input.crop-zoom.hidden { display: none; }
+/* ---------- разделитель дней ---------- */
+.day-separator { clear: both; padding: 8px 0 5px; text-align: center; -webkit-user-select: none; -moz-user-select: none; user-select: none; }
+.day-separator span { display: inline-block; padding: 4px 12px; border-radius: 13px; background: rgba(0, 0, 0, .28); color: #fff; font-size: 13px; font-weight: 600; line-height: 18px; }
