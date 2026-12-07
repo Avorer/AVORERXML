@@ -22,6 +22,8 @@
   var hasActivity = false; // системные чаты стоят первыми, пока нет ни одной переписки (считается по данным сервера, переживает перезагрузку) в любом чате
   var el = function (id) { return document.getElementById(id); };
   if (window.AvorerPush) window.AvorerPush.init({ request: request }); // Web Push: свой код в js/push.js, использует тот же request()
+  var avatars = window.AvorerAvatars; // js/avatars.js: HTTP-запросы с тем же токеном сеанса
+  avatars.init({ api: API, token: function () { return token; } });
 
   function text(node, value) { node.textContent = value == null ? "" : String(value); }
   function show(node) { node.className = node.className.replace(/\bhidden\b/g, "").replace(/^\s+|\s+$/g, ""); }
@@ -115,6 +117,7 @@
     // в другой вкладке мог войти кто-то ещё: чужой токен не стираем
     try { if (window.localStorage.getItem("avorerxml-token") === token) window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
     token = "";
+    avatars.reset();
     if (window.AvorerPush) { try { window.AvorerPush.reset(); } catch (e) {} }
     authChallenge = null; stopResend(); showAuthForm("loginForm"); accountInfo = null;
     forgetLinks(); joining = false;
@@ -241,7 +244,7 @@
       else current = currentChat.type === "dm" && currentChat.name === item.name;
     }
     return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + '>' +
-      '<div class="avatar">' + (system ? icon(item.type === "info" ? "megaphone" : "bookmark", 30) : escapeHtml(item.name.charAt(0).toUpperCase())) + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
+      '<div class="avatar"' + (item.type === "user" ? avatarAttr(item.name) + '>' + avatars.html(item.name) : '>') + (system ? icon(item.type === "info" ? "megaphone" : "bookmark", 30) : escapeHtml(item.name.charAt(0).toUpperCase())) + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
       escapeHtml(item.lastMessage || (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
       '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
   }
@@ -259,6 +262,7 @@
     html = first + html;
     if (!html) html = '<div class="chat-item"><div class="chat-item-preview">Ничего не найдено</div></div>';
     list.innerHTML = html;
+    avatars.refresh(list);
     var nodes = list.getElementsByClassName("chat-item");
     for (i = 0; i < nodes.length; i++) nodes[i].onclick = onChatClick;
   }
@@ -302,11 +306,17 @@
     scrollBottom();
     refreshLists();
   }
+  function avatarAttr(login) { return ' data-avatar="' + escapeHtml(login) + '"'; }
   function paintChatAvatar() {
     var node = el("chatAvatar");
     if (isSystemChat(currentChat)) node.innerHTML = icon(currentChat.type === "info" ? "megaphone" : "bookmark", 28);
     else text(node, (currentChat.name || "X").charAt(0).toUpperCase());
     node.className = "avatar" + (isSystemChat(currentChat) ? " system " + currentChat.type : "");
+    if (currentChat.type === "dm") {
+      node.setAttribute("data-avatar", currentChat.name);
+      node.insertAdjacentHTML("afterbegin", avatars.html(currentChat.name));
+      avatars.load(currentChat.name, 60000); // открыли чат: проверяем, не сменил ли собеседник фото
+    } else node.removeAttribute("data-avatar");
   }
   function resetHistory() {
     chatVersion += 1; receiptRun += 1;
@@ -602,6 +612,7 @@
       if (data.from === myLogin) { renameLinkOwner(data.to); myLogin = data.to; }
       for (var i = 0; i < history.length; i++) renameInMessage(history[i], data.from, data.to);
       renamePresence(data.from, data.to);
+      avatars.forget(data.from); avatars.forget(data.to);
       refreshMenu();
       refreshLists();
     } else if (data.type === "chat_deleted") {
@@ -624,8 +635,10 @@
     openModal('<h3>Сообщение</h3><p>' + escapeHtml(msg) + '</p><button class="primary-button full" id="modalOk" type="button">Закрыть</button>');
     el("modalOk").onclick = closeModal;
   }
-  function openModal(html) { stopResend(); closeMessageMenu(); modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
-  function closeModal() { stopResend(); modalSerial += 1; modalView = ""; hide(el("modalLayer")); scheduleRead(); }
+  var modalCleanup = null; // освобождает то, что принадлежало прежнему окну
+  function cleanupModal() { if (modalCleanup) { modalCleanup(); modalCleanup = null; } }
+  function openModal(html) { cleanupModal(); stopResend(); closeMessageMenu(); modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
+  function closeModal() { cleanupModal(); stopResend(); modalSerial += 1; modalView = ""; hide(el("modalLayer")); scheduleRead(); }
   // крестик: на окне вступления это отказ от приглашения
   function userCloseModal() { if (modalView === "join") forgetInvite(); closeModal(); }
   function newChatModal() {
@@ -647,6 +660,7 @@
     members: "M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM22 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75",
     leave: "M10 20H5a1 1 0 01-1-1V5a1 1 0 011-1h5M16 16l4-4-4-4M20 12H9",
     trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+    photo: "M4 7h3l2-3h6l2 3h3v13H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z",
     user: "M20 21v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M12 12a4 4 0 100-8 4 4 0 000 8z",
     mail: "M3 6h18v12H3zM3 7l9 6.5L21 7",
     lock: "M6 11h12v9H6zM8 11V8a4 4 0 018 0v3",
@@ -673,7 +687,7 @@
     if (!currentChat) return;
     if (isSystemChat(currentChat)) { systemInfoModal(); return; }
     var group = currentChat.type === "group";
-    var html = '<div class="profile"><div class="avatar profile-avatar' + (group ? ' group' : '') + '">' +
+    var html = '<div class="profile"><div class="avatar profile-avatar' + (group ? ' group"' : '"' + avatarAttr(currentChat.name)) + '>' +
       escapeHtml((currentChat.name || "X").charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
       '<div class="profile-type">' + (group ? 'Групповой чат' : 'Личный диалог') + '</div></div>';
     if (group) {
@@ -686,6 +700,7 @@
         '<div class="danger-note">Сообщения исчезнут у вас и у собеседника. Восстановить их нельзя.</div>';
     }
     openModal(html);
+    avatars.refresh(el("modalContent"));
     if (group) {
       el("inviteMember").onclick = inviteModal;
       el("showMembers").onclick = function () { membersModal(currentChat.id); };
@@ -746,7 +761,7 @@
     for (i = 0; i < ordered.length; i++) {
       m = ordered[i];
       status = m.lastSeen === undefined && !m.online ? "не в сети" : presenceText(m);
-      html += '<div class="member-line"><div class="avatar">' + escapeHtml(m.login.charAt(0).toUpperCase()) + '<span class="' + dotClass({ online: !!m.online }) + '"></span></div>' +
+      html += '<div class="member-line"><div class="avatar"' + avatarAttr(m.login) + '>' + avatars.html(m.login) + escapeHtml(m.login.charAt(0).toUpperCase()) + '<span class="' + dotClass({ online: !!m.online }) + '"></span></div>' +
         '<div class="member-text"><div class="member-name">' + escapeHtml(m.login) + '</div>' +
         '<div class="member-status' + (m.online ? ' online' : '') + '">' + status + '</div></div>' +
         (m.login.toLowerCase() === myLogin.toLowerCase() ? '<span class="member-you">вы</span>' :
@@ -755,6 +770,7 @@
     }
     text(el("membersTitle"), "Участники · " + membersList.length);
     el("memberList").innerHTML = html;
+    avatars.refresh(el("memberList"));
     var buttons = el("memberList").getElementsByClassName("member-chat");
     for (i = 0; i < buttons.length; i++) buttons[i].onclick = function () {
       var login = this.getAttribute("data-login");
@@ -1027,11 +1043,12 @@
         t = targets[i];
         if (q && t.name.toLowerCase().indexOf(q) < 0) continue;
         kind = t.type === "group" ? "Группа" : t.type === "favorites" ? "Только для вас" : "Личный чат";
-        row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + '">' +
-          (t.type === "favorites" ? icon("bookmark", 26) : escapeHtml(t.name.charAt(0).toUpperCase())) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
+        row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + '"' + (t.type === "user" ? avatarAttr(t.name) : '') + '>' +
+          (t.type === "favorites" ? icon("bookmark", 26) : escapeHtml(t.name.charAt(0).toUpperCase()) + (t.type === "user" ? avatars.html(t.name) : '')) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
         if (t.type === "favorites") first += row; else html += row; // Избранные всегда первыми
       }
       box.innerHTML = first + html || '<div class="invite-empty">Нет подходящих чатов</div>';
+      avatars.refresh(box);
     }
     // один обработчик на весь список, а не по обработчику на строку
     box.onclick = function (event) {
@@ -1864,8 +1881,78 @@
     if (!info.email) return fact("Почта", "не привязана");
     return fact("Почта", info.email) + fact("Статус", info.emailVerified ? "подтверждена" : "не подтверждена");
   }
+  function ownProfile(subtitle) {
+    return '<div class="profile"><div class="avatar profile-avatar"' + avatarAttr(myLogin) + '>' + escapeHtml(myLogin.charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(myLogin) + '</h3><div class="profile-type">' + subtitle + '</div></div>';
+  }
+  // выбор файла → предпросмотр в кружке → «Установить»; до нажатия на сервер ничего не уходит
+  function avatarModal() {
+    openModal(ownProfile("Фото профиля") +
+      '<div class="outline-button file-button"><span>Выбрать изображение</span><input id="avatarFile" type="file" aria-label="Выбрать изображение" accept="image/jpeg,image/png,image/webp"></div>' +
+      '<div class="account-hint">JPEG, PNG или WebP до 5 МБ. Фото обрезается по центру до квадрата.</div>' +
+      '<button id="avatarSave" class="primary-button full" type="button" disabled>Установить</button>' +
+      '<button id="avatarDelete" class="outline-button revoke-button" type="button">Удалить аватарку</button>' +
+      '<div id="accountError" class="error-text" aria-live="polite"></div><div id="accountNote" class="ok-text" aria-live="polite"></div>' +
+      '<button id="accountBack" class="plain-button" type="button">Назад</button>');
+    var serial = modalSerial, chosen = null, preview = "", busy = false, pick = 0;
+    var circle = el("modalContent").getElementsByClassName("profile-avatar")[0];
+    avatars.refresh(el("modalContent"));
+    avatars.load(myLogin, 0); // фото могли сменить с другого устройства
+    function dropPreview() {
+      var node = circle.getElementsByClassName("avatar-preview")[0];
+      if (node) circle.removeChild(node);
+      if (preview) (window.URL || window.webkitURL).revokeObjectURL(preview);
+      preview = ""; chosen = null;
+    }
+    function setBusy(value) {
+      busy = value;
+      el("avatarSave").disabled = value || !chosen;
+      el("avatarDelete").disabled = el("avatarFile").disabled = value;
+    }
+    function status(note, error) { text(el("accountNote"), note); text(el("accountError"), error); }
+    modalCleanup = dropPreview;
+    el("accountBack").onclick = function () { accountModal(); };
+    el("avatarFile").onchange = function () {
+      var input = this, file = input.files && input.files[0], mine = ++pick;
+      if (!file) return;
+      dropPreview(); setBusy(false); status("Готовим изображение…", "");
+      avatars.prepare(file).then(function (blob) {
+        if (serial !== modalSerial || mine !== pick) return;
+        chosen = blob; preview = (window.URL || window.webkitURL).createObjectURL(blob);
+        var node = document.createElement("span");
+        node.className = "avatar-preview"; node.style.backgroundImage = "url(" + preview + ")";
+        circle.appendChild(node);
+        setBusy(false); status("Нажмите «Установить», чтобы сохранить.", "");
+      }).catch(function (e) {
+        if (serial !== modalSerial || mine !== pick) return;
+        status("", e.message);
+      });
+      input.value = ""; // тот же файл можно выбрать повторно
+    };
+    function run(job, progress, done) {
+      if (busy) return;
+      setBusy(true); status(progress, "");
+      job().then(function () {
+        if (serial !== modalSerial) { flash(done); return; }
+        dropPreview(); setBusy(false); status(done, "");
+      }).catch(function (e) {
+        if (e.code === "auth") { signOut(e.message); return; }
+        if (serial !== modalSerial) { flash(e.message); return; }
+        setBusy(false); status("", e.message);
+      });
+    }
+    el("avatarSave").onclick = function () {
+      var blob = chosen, login = myLogin;
+      if (blob) run(function () { return avatars.upload(login, blob); }, "Загружаем…", "Аватарка установлена");
+    };
+    el("avatarDelete").onclick = function () {
+      var login = myLogin;
+      if (busy || !window.confirm("Удалить аватарку?")) return;
+      run(function () { return avatars.remove(login); }, "Удаляем…", "Аватарка удалена");
+    };
+  }
   function accountBody(note, info) {
-    return '<div class="profile"><div class="avatar profile-avatar">' + escapeHtml(myLogin.charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(myLogin) + '</h3><div class="profile-type">Ваш аккаунт</div></div>' +
+    return ownProfile("Ваш аккаунт") +
+      '<div class="action-list">' + actionButton("avatarOpen", "modal-action", "photo", "Фото профиля") + '</div>' +
       '<div class="invite-card account-card">' + emailFact(info) + '</div>' +
       '<div class="action-list">' + actionButton("profileLinkOpen", "modal-action", "link", "Получить ссылку профиля") + '</div>' +
       '<div id="profileLinkArea"></div>' +
@@ -1876,6 +1963,8 @@
   }
   function bindAccount(note, keepLink) {
     text(el("accountNote"), note || "");
+    avatars.refresh(el("modalContent"));
+    el("avatarOpen").onclick = avatarModal;
     el("profileLinkOpen").onclick = loadProfileLink;
     el("changeLoginOpen").onclick = loginChangeModal;
     el("changePasswordOpen").onclick = passwordChangeModal;
@@ -2053,6 +2142,7 @@
     for (i = 0; i < history.length; i++) renameInMessage(history[i], old, login);
     for (i = 0; i < membersList.length; i++) if (membersList[i].login === old) membersList[i].login = login;
     renamePresence(old, login);
+    avatars.forget(old); avatars.forget(login);
     refreshLists(); refreshMenu();
   }
 
@@ -2325,6 +2415,7 @@
   window.addEventListener("resize", function () { closeMessageMenu(); scheduleRead(); });
   window.setInterval(measurePing, 10000);
   window.setInterval(renderPresence, 30000);
+  window.setInterval(function () { if (token && !document.hidden) avatars.refresh(); }, 60000); // сам запрос — не чаще раза в 5 минут на человека
   el("searchInput").onkeyup = function () { currentFilter = this.value; renderChatList(); };
   var tabs = document.getElementsByClassName("tab"), ti;
   for (ti = 0; ti < tabs.length; ti++) tabs[ti].onclick = function () {
