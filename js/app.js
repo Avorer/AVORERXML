@@ -761,7 +761,7 @@
     for (i = 0; i < ordered.length; i++) {
       m = ordered[i];
       status = m.lastSeen === undefined && !m.online ? "не в сети" : presenceText(m);
-      html += '<div class="member-line"><div class="avatar">' + escapeHtml(m.login.charAt(0).toUpperCase()) + '<span class="' + dotClass({ online: !!m.online }) + '"></span></div>' +
+      html += '<div class="member-line"><div class="avatar"' + avatarAttr(m.login) + '>' + avatars.html(m.login) + escapeHtml(m.login.charAt(0).toUpperCase()) + '<span class="' + dotClass({ online: !!m.online }) + '"></span></div>' +
         '<div class="member-text"><div class="member-name">' + escapeHtml(m.login) + '</div>' +
         '<div class="member-status' + (m.online ? ' online' : '') + '">' + status + '</div></div>' +
         (m.login.toLowerCase() === myLogin.toLowerCase() ? '<span class="member-you">вы</span>' :
@@ -770,6 +770,7 @@
     }
     text(el("membersTitle"), "Участники · " + membersList.length);
     el("memberList").innerHTML = html;
+    avatars.refresh(el("memberList"));
     var buttons = el("memberList").getElementsByClassName("member-chat");
     for (i = 0; i < buttons.length; i++) buttons[i].onclick = function () {
       var login = this.getAttribute("data-login");
@@ -1042,11 +1043,12 @@
         t = targets[i];
         if (q && t.name.toLowerCase().indexOf(q) < 0) continue;
         kind = t.type === "group" ? "Группа" : t.type === "favorites" ? "Только для вас" : "Личный чат";
-        row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + '">' +
-          (t.type === "favorites" ? icon("bookmark", 26) : escapeHtml(t.name.charAt(0).toUpperCase())) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
+        row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + '"' + (t.type === "user" ? avatarAttr(t.name) : '') + '>' +
+          (t.type === "favorites" ? icon("bookmark", 26) : escapeHtml(t.name.charAt(0).toUpperCase()) + (t.type === "user" ? avatars.html(t.name) : '')) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
         if (t.type === "favorites") first += row; else html += row; // Избранные всегда первыми
       }
       box.innerHTML = first + html || '<div class="invite-empty">Нет подходящих чатов</div>';
+      avatars.refresh(box);
     }
     // один обработчик на весь список, а не по обработчику на строку
     box.onclick = function (event) {
