@@ -137,6 +137,7 @@
 
   function onPick() {
     var input = this, files = input.files, problems = [], added = 0, i, file, kind, limit, item;
+    setMenu(false);
     if (!files || !files.length || busy()) { clearInput(input); return; }
     for (i = 0; i < files.length; i++) {
       file = files[i];
@@ -204,10 +205,31 @@
     setBusy(busy());
     relayout();
   }
+  /* ---------- меню скрепки ---------- */
+  var INPUTS = ["attachPhotoInput", "attachVideoInput"];   // по одному полю выбора на пункт меню
+  var menuOpen = false;
+  function setMenu(on) {
+    var menu = el("attachMenu"), button = el("attachButton");
+    if (!menu || !button) return;
+    menuOpen = !!on;
+    menu.className = "attach-menu" + (menuOpen ? "" : " hidden");
+    button.setAttribute("aria-expanded", menuOpen ? "true" : "false");
+    button.className = "attach-button" + (menuOpen ? " active" : "") + (busy() ? " attach-disabled" : "");
+  }
+  // нажатие мимо меню закрывает его; touchstart нужен для iOS 9, где click по пустому месту не всплывает до document
+  function onOutside(event) {
+    var node = event.target;
+    if (!menuOpen) return;
+    while (node) { if (node.id === "attachMenu" || node.id === "attachButton") return; node = node.parentNode; }
+    setMenu(false);
+  }
+
   function setBusy(on) {
-    var input = el("attachInput"), box = el("attachStrip"), button = el("attachButton");
-    if (input) input.disabled = !!on;
-    if (button) button.className = "attach-button" + (on ? " attach-disabled" : "");
+    var input, i, box = el("attachStrip"), button = el("attachButton");
+    for (i = 0; i < INPUTS.length; i++) { input = el(INPUTS[i]); if (input) input.disabled = !!on; }
+    if (button) button.disabled = !!on;
+    if (on) setMenu(false);
+    if (button) button.className = "attach-button" + (menuOpen ? " active" : "") + (on ? " attach-disabled" : "");
     if (box) box.className = box.className.replace(/\s*attach-busy/g, "") + (on && items.length ? " attach-busy" : "");
   }
   function onStripClick(event) {
@@ -413,22 +435,59 @@
     box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Просмотр фото");
     box.innerHTML = '<div class="att-viewer-stage"><img class="att-viewer-img" alt=""><div class="att-viewer-note"></div></div>' +
       '<button type="button" class="att-viewer-close" data-act="close" aria-label="Закрыть">×</button>' +
-      '<button type="button" class="att-viewer-nav att-viewer-prev" data-act="prev" aria-label="Предыдущее фото">‹</button>' +
-      '<button type="button" class="att-viewer-nav att-viewer-next" data-act="next" aria-label="Следующее фото">›</button>' +
       '<div class="att-viewer-count"></div>';
     box.onclick = function (event) {
       var node = event.target, act = "";
       while (node && node !== box) { act = node.getAttribute ? node.getAttribute("data-act") : ""; if (act) break; node = node.parentNode; }
-      if (act === "prev") step(-1); else if (act === "next") step(1); else closeViewer();
+      if (!act && new Date().getTime() - swipedAt < 400) return;   // click после свайпа не должен закрывать просмотр
+      closeViewer();
     };
+    bindSwipe(box);
     document.body.appendChild(box);
     viewer = box;
     return box;
   }
+  // Листание свайпом: пальцем на сенсорном экране, зажатой мышью на компьютере. Touch-события есть и в iOS 9.
+  var SWIPE_MIN = 40, swipedAt = 0;
+  function shift(img, x) { img.style.webkitTransform = img.style.transform = x ? "translate(" + x + "px, 0)" : ""; }
+  function bindSwipe(box) {
+    var drag = null, img = box.getElementsByClassName("att-viewer-img")[0];
+    function start(x, y) { drag = viewerState && viewerState.ids.length > 1 ? { x: x, y: y, dx: 0, dy: 0 } : null; }
+    function move(x, y) {
+      if (!drag) return;
+      drag.dx = x - drag.x; drag.dy = y - drag.y;
+      shift(img, Math.abs(drag.dx) > Math.abs(drag.dy) ? drag.dx : 0);   // фото едет за пальцем
+    }
+    function end() {
+      var d = drag;
+      drag = null; shift(img, 0);
+      if (!d || (Math.abs(d.dx) < 10 && Math.abs(d.dy) < 10)) return;    // обычное нажатие
+      swipedAt = new Date().getTime();
+      if (Math.abs(d.dx) >= SWIPE_MIN && Math.abs(d.dx) > Math.abs(d.dy)) step(d.dx < 0 ? 1 : -1);
+    }
+    function cancel() { drag = null; shift(img, 0); }
+    box.addEventListener("touchstart", function (e) {
+      if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY); else cancel();
+    }, false);
+    box.addEventListener("touchmove", function (e) {
+      e.preventDefault();                                                // чтобы не прокручивалась страница под просмотром
+      if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY);
+    }, false);
+    box.addEventListener("touchend", end, false);
+    box.addEventListener("touchcancel", cancel, false);
+    box.addEventListener("mousedown", function (e) {
+      if (e.button) return;
+      e.preventDefault();                                                // не даём браузеру «потащить» саму картинку
+      start(e.clientX, e.clientY);
+    }, false);
+    box.addEventListener("mousemove", function (e) { move(e.clientX, e.clientY); }, false);
+    box.addEventListener("mouseup", end, false);
+    box.addEventListener("mouseleave", cancel, false);
+  }
   function openViewer(ids, index) {
     var box = ensureViewer();
     viewerState = { ids: ids, index: index };
-    box.className = "att-viewer" + (ids.length > 1 ? " multi" : "");
+    box.className = "att-viewer";
     showImage();
   }
   function showImage() {
@@ -543,6 +602,7 @@
     var snapshot = running.slice(), i;
     epoch += 1;
     closeViewer();
+    setMenu(false);
     for (i = 0; i < snapshot.length; i++) { if (snapshot[i] && !snapshot[i].isUpload) snapshot[i].abort(); }
     for (i in cache) if (cache.hasOwnProperty(i)) { freeUrl(cache[i].url); }
     cache = {}; queue = []; thumbQueue = [];
@@ -552,15 +612,25 @@
   }
 
   function init(opts) {
-    var input = el("attachInput"), strip = el("attachStrip"), messages = el("messages"), area = el("messageArea");
+    var input, i, strip = el("attachStrip"), messages = el("messages"), area = el("messageArea"), button = el("attachButton");
     options = opts;
-    if (input) input.onchange = onPick;
+    for (i = 0; i < INPUTS.length; i++) { input = el(INPUTS[i]); if (input) input.onchange = onPick; }
+    if (button) {
+      // на компьютере нажатие по скрепке не забирает фокус у поля ввода
+      button.onmousedown = function (event) { event.preventDefault(); };
+      button.onclick = function () {
+        if (!menuOpen && window.AvorerEmoji) window.AvorerEmoji.close();
+        setMenu(!menuOpen);
+      };
+    }
+    document.addEventListener("touchstart", onOutside, false);
+    document.addEventListener("mousedown", onOutside, false);
     if (strip) strip.onclick = onStripClick;
     if (messages) { messages.addEventListener("click", onMessagesClick, false); messages.addEventListener("keydown", onMessagesKey, false); }
     if (area) area.addEventListener("scroll", function () { scanSoon(150); }, false);
     window.addEventListener("resize", function () { scanSoon(150); }, false);
     document.addEventListener("keydown", function (event) {
-      if (!viewerState) return;
+      if (!viewerState) { if (event.keyCode === 27) setMenu(false); return; }
       if (event.keyCode === 27) { closeViewer(); event.preventDefault(); }
       else if (event.keyCode === 37) { step(-1); event.preventDefault(); }
       else if (event.keyCode === 39) { step(1); event.preventDefault(); }
