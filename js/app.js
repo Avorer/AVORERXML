@@ -124,6 +124,7 @@
     // в другой вкладке мог войти кто-то ещё: чужой токен не стираем
     try { if (window.localStorage.getItem("avorerxml-token") === token) window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
     token = "";
+    document.documentElement.className = document.documentElement.className.replace(/\s*\bhas-token\b/g, "");
     avatars.reset();
     if (window.AvorerPush) { try { window.AvorerPush.reset(); } catch (e) {} }
     authChallenge = null; stopResend(); showAuthForm("loginForm"); accountInfo = null;
@@ -2494,6 +2495,8 @@
   });
   try {
     token = window.localStorage.getItem("avorerxml-token") || "";
+    // вход сохранён: сразу показываем мессенджер, а не экран входа; если сервер сеанс не подтвердит, signOut() вернёт экран входа
+    if (token) { hide(el("loginScreen")); show(el("messenger")); setStatus(false, "Подключение…"); }
     applyTheme(window.localStorage.getItem("avorerxml-theme") || "light");
   } catch (e) {}
   if (pendingInvite !== null) { text(el("inviteNotice"), "Вас пригласили в группу. Войдите или зарегистрируйтесь, чтобы продолжить."); show(el("inviteNotice")); }
