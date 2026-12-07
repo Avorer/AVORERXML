@@ -360,7 +360,7 @@
       else current = currentChat.type === "dm" && currentChat.name === item.name;
     }
     var avatarHtml = "", avatarClass = "";
-    if (item.type === "user") avatarHtml = avatarAttr(item.name) + '>' + avatars.html(item.name);
+    if (item.type === "user") avatarHtml = avatarAttr(item.name) + '>' + escapeHtml(item.name.charAt(0).toUpperCase()) + avatars.html(item.name);
     else if (item.type === "group" && item.avatarUrl) {
       avatarClass = ' group-avatar-img-wrap';
       avatarHtml = '>' + (groupAvatarMarkup(item.id, item.avatarUrl) || escapeHtml(item.name.charAt(0).toUpperCase()));
@@ -1104,7 +1104,7 @@
     if (!currentChat || currentChat.type !== "group") return;
     var id = currentChat.id, name = currentChat.name || "";
     var myRole = currentChat.role || "member", adminsOnly = !!currentChat.adminsOnly, avatarUrl = currentChat.avatarUrl || null;
-    var pendingAvatarFile = null, uploadingAvatar = false;
+    var groupCropper = null, avatarPick = 0, uploadingAvatar = false;
     var settingsSerial;
     var canManage = myRole === "owner" || myRole === "admin";
     var canChangeAvatar = myRole === "owner" || myRole === "admin";
@@ -1116,13 +1116,14 @@
       '<div class="group-avatar-wrap" id="groupAvatarWrap">' +
       '<div class="group-avatar" id="groupSettingsAvatarImg">' + escapeHtml(String(name).charAt(0).toUpperCase()) + '</div>' +
       '</div>' +
+      '<div id="groupAvatarCrop"></div>' +
       (canChangeAvatar ? '<div class="group-actions group-avatar-actions">' +
       '<div class="outline-button file-button full"><span>Выбрать изображение</span><input id="groupAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Выбрать изображение"></div>' +
       '<button id="groupAvatarSave" class="primary-button full" type="button" disabled>Установить фото</button>' +
       '<button id="groupAvatarRemove" class="outline-button revoke-button full" type="button"' + (avatarUrl ? '' : ' disabled') + '>Удалить аватарку</button>' +
       '<div id="groupAvatarError" class="error-text" aria-live="polite"></div>' +
       '</div>' : '') +
-      '<div class="account-hint">JPEG, PNG или WebP до 5 МБ.</div>' +
+      '<div class="account-hint">JPEG, PNG или WebP до 5 МБ. Передвиньте и увеличьте фото, чтобы выбрать нужную часть.</div>' +
       '<div class="group-avatar-status" id="groupAvatarUploading">Загрузка…</div>' +
       '</div>' +
       (canManage ? '<div class="group-section">' +
@@ -1154,28 +1155,33 @@
     modalView = "groupSettings";
     settingsSerial = modalSerial;
     // загружаем аватар
-    var avatarNode = el("groupSettingsAvatarImg"), previewUrl = null;
-    var previewURLAPI = window.URL || window.webkitURL;
+    var avatarNode = el("groupSettingsAvatarImg"), avatarWrap = el("groupAvatarWrap"), cropHost = el("groupAvatarCrop");
     modalCleanup = function () {
-      if (previewUrl && previewURLAPI && previewURLAPI.revokeObjectURL) previewURLAPI.revokeObjectURL(previewUrl);
-      previewUrl = null;
+      avatarPick += 1;
+      if (groupCropper) groupCropper.destroy();
+      groupCropper = null;
     };
     function paintGroupSettingsAvatar() {
       if (!avatarNode) return;
-      var cachedUrl = previewUrl || groupAvatarObjectUrl(id, avatarUrl);
-      if (cachedUrl) {
-        avatarNode.style.backgroundImage = "url(" + cachedUrl + ")";
-        avatarNode.style.backgroundSize = "cover";
-        avatarNode.style.backgroundPosition = "center";
-        text(avatarNode, "");
+      if (groupCropper) {
+        hide(avatarWrap);
       } else {
-        avatarNode.style.backgroundImage = "";
-        avatarNode.style.backgroundSize = "";
-        avatarNode.style.backgroundPosition = "";
-        text(avatarNode, String(name).charAt(0).toUpperCase());
+        show(avatarWrap);
+        var cachedUrl = groupAvatarObjectUrl(id, avatarUrl);
+        if (cachedUrl) {
+          avatarNode.style.backgroundImage = "url(" + cachedUrl + ")";
+          avatarNode.style.backgroundSize = "cover";
+          avatarNode.style.backgroundPosition = "center";
+          text(avatarNode, "");
+        } else {
+          avatarNode.style.backgroundImage = "";
+          avatarNode.style.backgroundSize = "";
+          avatarNode.style.backgroundPosition = "";
+          text(avatarNode, String(name).charAt(0).toUpperCase());
+        }
       }
       if (el("groupAvatarRemove")) el("groupAvatarRemove").disabled = uploadingAvatar || !avatarUrl;
-      if (el("groupAvatarSave")) el("groupAvatarSave").disabled = uploadingAvatar || !pendingAvatarFile;
+      if (el("groupAvatarSave")) el("groupAvatarSave").disabled = uploadingAvatar || !groupCropper;
       if (el("groupAvatarFile")) el("groupAvatarFile").disabled = uploadingAvatar;
     }
     function paintAdminsOnlyButton() {
@@ -1281,9 +1287,8 @@
         setAvatarUploading(false);
         if (xhr.status === 200) {
           clearGroupAvatar(id);
-          pendingAvatarFile = null;
-          if (previewUrl && previewURLAPI && previewURLAPI.revokeObjectURL) previewURLAPI.revokeObjectURL(previewUrl);
-          previewUrl = null;
+          if (groupCropper) groupCropper.destroy();
+          groupCropper = null;
           avatarUrl = null; currentChat.avatarUrl = null; paintAvatar(); flash("Аватарка удалена"); refreshLists(); syncTitle();
         } else {
           var message = "Не удалось удалить аватарку.";
@@ -1303,21 +1308,35 @@
       if (!file) return;
       this.value = "";
       text(el("groupAvatarError"), "");
-      if (file.size > 5 * 1024 * 1024) { text(el("groupAvatarError"), "Файл слишком большой. Максимальный размер — 5 МБ."); return; }
-      if (!/image\/(jpeg|png|webp)/i.test(file.type)) { text(el("groupAvatarError"), "Поддерживаются только JPEG, PNG и WebP."); return; }
-      var URLAPI = previewURLAPI;
-      if (!URLAPI || !URLAPI.createObjectURL) { text(el("groupAvatarError"), "Этот браузер не поддерживает предварительный просмотр файла."); return; }
-      if (previewUrl && URLAPI.revokeObjectURL) URLAPI.revokeObjectURL(previewUrl);
-      previewUrl = URLAPI.createObjectURL(file);
-      pendingAvatarFile = file;
-      paintAvatar();
+      var mine = ++avatarPick;
+      if (groupCropper) groupCropper.destroy();
+      groupCropper = null;
+      setAvatarUploading(true);
+      text(el("groupAvatarUploading"), "Подготовка изображения…");
+      avatars.prepare(file).then(function (source) {
+        if (mine !== avatarPick || modalSerial !== settingsSerial || modalView !== "groupSettings") {
+          source.width = source.height = 0;
+          return;
+        }
+        groupCropper = avatars.cropper(cropHost, source);
+        paintAvatar();
+        setAvatarUploading(false);
+      }).catch(function (e) {
+        if (mine !== avatarPick || modalSerial !== settingsSerial || modalView !== "groupSettings") return;
+        setAvatarUploading(false);
+        text(el("groupAvatarError"), e.message || "Не удалось подготовить изображение.");
+      });
     };
     if (el("groupAvatarSave")) el("groupAvatarSave").onclick = function () {
-      var file = pendingAvatarFile;
-      if (!file || uploadingAvatar) return;
+      var blob;
+      if (!groupCropper || uploadingAvatar) return;
       text(el("groupAvatarError"), "");
+      try { blob = groupCropper.blob(); } catch (e) {
+        text(el("groupAvatarError"), "Не удалось обрезать изображение. Выберите другое.");
+        return;
+      }
       setAvatarUploading(true);
-      uploadGroupAvatar(id, file, function (err, url) {
+      uploadGroupAvatar(id, blob, function (err, url) {
         if (err && err.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
         if (!err && currentChat && currentChat.id === id) {
           clearGroupAvatar(id);
@@ -1332,9 +1351,8 @@
           return;
         }
         avatarUrl = url;
-        pendingAvatarFile = null;
-        if (previewUrl && previewURLAPI && previewURLAPI.revokeObjectURL) previewURLAPI.revokeObjectURL(previewUrl);
-        previewUrl = null;
+        if (groupCropper) groupCropper.destroy();
+        groupCropper = null;
         paintAvatar();
         flash("Аватарка группы обновлена");
       });
@@ -1347,7 +1365,7 @@
   function apiMediaPath(path) {
     return (window.AVORERXML_CONFIG && window.AVORERXML_CONFIG.websocket || "wss://xm-api.avorerxml.ru/ws").replace(/^ws/, "http").replace(/\/ws\/?$/, "") + path;
   }
-  function uploadGroupAvatar(chatId, file, cb) {
+  function uploadGroupAvatar(chatId, blob, cb) {
     var xhr = new XMLHttpRequest();
     xhr.open("POST", apiMediaPath("/media/group-avatar/" + chatId));
     xhr.setRequestHeader("Authorization", "Bearer " + token);
@@ -1364,7 +1382,7 @@
       }
     };
     xhr.onerror = function () { cb(new Error("Не удалось загрузить аватарку. Проверьте соединение.")); };
-    xhr.send(file);
+    xhr.send(blob);
   }
   function openTransferOwnershipModal(chatId) {
     request("members", { chatId: chatId }).then(function (result) {
