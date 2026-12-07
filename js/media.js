@@ -1,0 +1,574 @@
+/* Фото и видео в сообщениях AVORERXML.
+   Выбор файлов, предпросмотр, загрузка по HTTP (XMLHttpRequest), показ вложений, просмотр фото и видеоплеер.
+   Файлы идут не через WebSocket: сначала POST /media/upload, потом сообщение «send» с attachmentIds (это делает app.js).
+   ES5 без библиотек и без обязательных современных API: должно работать в Safari на iOS 9 (iPad 2/3).
+   Если чего-то нет (canvas, URL.createObjectURL, XHR upload.onprogress), мессенджер продолжает работать, просто без этой мелочи. */
+(function () {
+  "use strict";
+
+  var IMAGE_MAX = 20 * 1024 * 1024, VIDEO_MAX = 90 * 1024 * 1024, FILES_MAX = 10;
+  var STRIP_H = 76;                 // высота полосы предпросмотра над полем ввода (учитывается в app.js → fitInput)
+  var TILE_SIDE = 360, STRIP_SIDE = 128, THUMB_LONG = 1280;
+  var PARALLEL = 2;                 // одновременных загрузок фото в ленту: старые устройства не тянут больше
+  var IMAGE_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
+  var VIDEO_TYPES = { "video/mp4": 1, "video/webm": 1 };
+  var URLS = window.URL || window.webkitURL;
+
+  var options = null;
+  var items = [];                   // файлы, выбранные для следующего сообщения
+  var job = null;                   // идущая отправка: { items, attached, released }
+  var seq = 0, epoch = 0;           // epoch растёт при смене чата: запоздавшие ответы отбрасываются
+  var cache = {}, queue = [], active = 0, running = [];
+  var thumbQueue = [], thumbBusy = false, scanTimer = null;
+  var viewer = null, viewerState = null, viewToken = 0;
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function hasClass(node, name) { return !!node && node.nodeType === 1 && typeof node.className === "string" && (" " + node.className + " ").indexOf(" " + name + " ") >= 0; }
+  function up(node, name, stop) {
+    while (node && node !== stop) { if (hasClass(node, name)) return node; node = node.parentNode; }
+    return null;
+  }
+  function fail(message, code) { var e = new Error(message); if (code) e.code = code; return e; }
+  function api(path) { return options.api.replace(/^ws/, "http").replace(/\/ws\/?$/, "") + path; }
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (n >= 1048576) return (n / 1048576).toFixed(1).replace(".", ",") + " МБ";
+    return Math.max(1, Math.round(n / 1024)) + " КБ";
+  }
+  function shortName(name) {
+    name = String(name || "файл");
+    return name.length > 28 ? name.slice(0, 25) + "…" : name;
+  }
+  function canView() { return !!(window.Blob && URLS && URLS.createObjectURL); }
+  function makeUrl(blob) { try { return URLS.createObjectURL(blob); } catch (e) { return ""; } }
+  function freeUrl(url) { try { if (url && URLS && URLS.revokeObjectURL) URLS.revokeObjectURL(url); } catch (e) {} }
+
+  // тип файла: сначала по MIME, а если браузер его не сообщил — по расширению
+  function kindOf(file) {
+    var type = String(file.type || "").toLowerCase(), name = String(file.name || "");
+    if (IMAGE_TYPES.hasOwnProperty(type)) return "image";
+    if (VIDEO_TYPES.hasOwnProperty(type)) return "video";
+    if (!type) {
+      if (/\.(jpe?g|png|webp)$/i.test(name)) return "image";
+      if (/\.(mp4|webm)$/i.test(name)) return "video";
+    }
+    return null;
+  }
+
+  /* ---------- HTTP ---------- */
+  // Всё через XMLHttpRequest: он есть и в iOS 9. Авторизация — заголовок Bearer, как у аватарок.
+  // cfg: { responseType, body, contentType, timeout, progress(frac), done(status, response, text) }
+  function http(method, path, cfg) {
+    var x, finished = false, timer = null, handle;
+    if (!window.XMLHttpRequest) { window.setTimeout(function () { cfg.done(0, null, ""); }, 0); return null; }
+    x = new XMLHttpRequest();
+    function end() {
+      if (finished) return;
+      finished = true; window.clearTimeout(timer);
+      var body = null, text = "";
+      try { if (cfg.responseType) body = x.response; else text = x.responseText; } catch (e) {}
+      remember(handle, false);
+      cfg.done(x.status, body, text);
+    }
+    handle = { isUpload: !!cfg.isUpload, abort: function () { try { x.abort(); } catch (e) { end(); } } };
+    try {
+      x.open(method, api(path));
+      x.setRequestHeader("Authorization", "Bearer " + options.token());
+      if (cfg.contentType) x.setRequestHeader("Content-Type", cfg.contentType);
+      if (cfg.responseType) x.responseType = cfg.responseType;
+    } catch (e) { window.setTimeout(function () { finished = true; cfg.done(0, null, ""); }, 0); return null; }
+    x.onload = x.onerror = x.onabort = x.ontimeout = end;
+    if (cfg.progress && x.upload) {
+      // нет события — просто не показываем проценты
+      try { x.upload.onprogress = function (event) { if (event && event.lengthComputable && event.total) cfg.progress(event.loaded / event.total); }; } catch (e2) {}
+    }
+    // свой таймер вместо xhr.timeout: так работает везде
+    if (cfg.timeout) timer = window.setTimeout(function () { try { x.abort(); } catch (e) { end(); } }, cfg.timeout);
+    remember(handle, true);
+    try { x.send(cfg.body || null); } catch (e3) { window.setTimeout(end, 0); }
+    return handle;
+  }
+  function remember(handle, add) {
+    var i;
+    if (add) { running.push(handle); return; }
+    for (i = 0; i < running.length; i++) if (running[i] === handle) { running.splice(i, 1); return; }
+  }
+
+  /* ---------- уменьшенные копии ---------- */
+  // Декодируем по одной картинке за раз и сразу отпускаем память: полноразмерные снимки тяжёлые для iPad 2.
+  function makeThumb(url, side, cb) { thumbQueue.push({ url: url, side: side, cb: cb }); nextThumb(); }
+  function nextThumb() {
+    if (thumbBusy || !thumbQueue.length) return;
+    var task = thumbQueue.shift(), img = new Image(), settled = false;
+    thumbBusy = true;
+    function finish(data, bad) {
+      if (settled) return;
+      settled = true; img.onload = img.onerror = null; thumbBusy = false;
+      try { task.cb(data, bad); } catch (e) {}
+      nextThumb();
+    }
+    img.onload = function () {
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, scale, canvas, ctx, data = "";
+      if (!w || !h) { finish("", true); return; }
+      scale = Math.min(1, task.side / Math.min(w, h), THUMB_LONG / Math.max(w, h));
+      try {
+        canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(w * scale)); canvas.height = Math.max(1, Math.round(h * scale));
+        ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);   // у PNG с прозрачностью фон не должен стать чёрным
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        data = canvas.toDataURL("image/jpeg", 0.78);
+        canvas.width = canvas.height = 1;
+        if (data.indexOf("data:image") !== 0) data = "";
+      } catch (e) { data = ""; }
+      finish(data, false);
+    };
+    img.onerror = function () { finish("", true); };
+    img.src = task.url;
+  }
+
+  /* ---------- выбор файлов и предпросмотр ---------- */
+  function busy() { return !!job && job.attached; }
+  function stripHeight() { return items.length ? STRIP_H : 0; }
+  function relayout() { try { options.layout(); } catch (e) {} }
+
+  function onPick() {
+    var input = this, files = input.files, problems = [], added = 0, i, file, kind, limit, item;
+    if (!files || !files.length || busy()) { clearInput(input); return; }
+    for (i = 0; i < files.length; i++) {
+      file = files[i];
+      if (items.length >= FILES_MAX) { problems.push("В одном сообщении можно отправить не больше " + FILES_MAX + " файлов."); break; }
+      kind = kindOf(file);
+      if (!kind) { problems.push("«" + shortName(file.name) + "»: формат не поддерживается. Подходят фото JPEG, PNG, WebP и видео MP4, WebM."); continue; }
+      if (!file.size) { problems.push("«" + shortName(file.name) + "»: файл пустой."); continue; }
+      limit = kind === "image" ? IMAGE_MAX : VIDEO_MAX;
+      if (file.size > limit) { problems.push("«" + shortName(file.name) + "»: " + (kind === "image" ? "фото больше 20 МБ." : "видео больше 90 МБ.")); continue; }
+      item = { uid: ++seq, file: file, kind: kind, thumb: "", mediaId: 0, error: "", percent: 0, state: "", freed: false };
+      items.push(item); added += 1;
+      if (kind === "image") startItemThumb(item);
+    }
+    clearInput(input);
+    if (added) renderStrip();
+    if (problems.length) { try { options.notify(problems.join(" ")); } catch (e) {} }
+  }
+  function clearInput(input) { try { input.value = ""; } catch (e) {} }   // чтобы тот же файл можно было выбрать ещё раз
+  function startItemThumb(item) {
+    var url;
+    if (!window.Image || !document.createElement("canvas").getContext) return;
+    url = makeUrl(item.file);
+    if (!url) return;
+    makeThumb(url, STRIP_SIDE, function (data) {
+      freeUrl(url);
+      if (item.freed) return;
+      item.thumb = data; paintItemThumb(item);
+    });
+  }
+  function paintItemThumb(item) {
+    var node = el("att-u" + item.uid), thumb;
+    if (!node || !item.thumb) return;
+    thumb = node.getElementsByClassName("attach-thumb")[0];
+    if (thumb) thumb.style.backgroundImage = 'url("' + item.thumb + '")';
+  }
+  function itemHtml(item) {
+    return '<div class="attach-item' + (item.kind === "video" ? ' video' : '') + '" id="att-u' + item.uid + '">' +
+      '<div class="attach-thumb"></div>' +
+      '<span class="attach-size">' + fmtSize(item.file.size) + '</span>' +
+      '<span class="attach-state"></span>' +
+      '<button type="button" class="attach-remove" data-remove="' + item.uid + '" aria-label="Убрать файл">×</button></div>';
+  }
+  function paintItemState(item) {
+    var node = el("att-u" + item.uid), mark, label = "", cls = "attach-item" + (item.kind === "video" ? " video" : "");
+    if (!node) return;
+    if (item.error) { cls += " failed"; label = "!"; }
+    else if (item.state === "uploading") { cls += " uploading"; label = item.percent ? item.percent + "%" : "…"; }
+    else if (item.mediaId && busy()) { cls += " uploaded"; label = "✓"; }
+    node.className = cls;
+    node.title = item.error || "";
+    mark = node.getElementsByClassName("attach-state")[0];
+    if (mark) mark.textContent = label;
+  }
+  function renderStrip() {
+    var box = el("attachStrip"), markup = "", i;
+    if (!box) return;
+    if (!items.length) { box.innerHTML = ""; box.className = "attach-strip hidden"; }
+    else {
+      for (i = 0; i < items.length; i++) markup += itemHtml(items[i]);
+      box.innerHTML = markup;
+      box.className = "attach-strip";
+      for (i = 0; i < items.length; i++) { paintItemThumb(items[i]); paintItemState(items[i]); }
+      box.scrollLeft = box.scrollWidth;
+    }
+    setBusy(busy());
+    relayout();
+  }
+  function setBusy(on) {
+    var input = el("attachInput"), box = el("attachStrip"), button = el("attachButton");
+    if (input) input.disabled = !!on;
+    if (button) button.className = "attach-button" + (on ? " attach-disabled" : "");
+    if (box) box.className = box.className.replace(/\s*attach-busy/g, "") + (on && items.length ? " attach-busy" : "");
+  }
+  function onStripClick(event) {
+    var node = event.target, uid = null, i;
+    while (node && node !== this) { if (node.getAttribute && node.getAttribute("data-remove")) { uid = Number(node.getAttribute("data-remove")); break; } node = node.parentNode; }
+    if (uid === null || busy()) return;
+    for (i = 0; i < items.length; i++) if (items[i].uid === uid) { items[i].freed = true; items.splice(i, 1); break; }
+    renderStrip();
+  }
+  function freeItems(list) { var i; for (i = 0; i < list.length; i++) list[i].freed = true; }
+
+  /* ---------- загрузка ---------- */
+  function uploadError(item, status, text) {
+    var data = null, e;
+    try { data = JSON.parse(text); } catch (x) {}
+    if (status === 401) return fail("Сессия завершена. Войдите снова.", "auth");
+    if (status === 0) return fail("Не удалось загрузить «" + shortName(item.file.name) + "». Проверьте соединение и повторите.");
+    if (data && data.error) { e = fail("«" + shortName(item.file.name) + "»: " + data.error); return e; }
+    if (status === 413) return fail(item.kind === "image" ? "Фото должно быть не больше 20 МБ." : "Видео должно быть не больше 90 МБ.");
+    if (status === 503) return fail("Хранилище файлов на сервере пока недоступно.");
+    if (status === 404 || status === 405) return fail("Сервер пока не поддерживает отправку фото и видео.");
+    return fail("Сервер отклонил «" + shortName(item.file.name) + "» (код " + status + ").");
+  }
+  function uploadOne(item, mine, cb) {
+    item.state = "uploading"; item.percent = 0; item.error = "";
+    if (mine.attached) paintItemState(item);
+    http("POST", "/media/upload?type=" + item.kind, {
+      body: item.file, contentType: "application/octet-stream", timeout: 15 * 60000, isUpload: true,
+      progress: function (frac) {
+        var p = Math.min(99, Math.round(frac * 100));
+        if (p !== item.percent) { item.percent = p; if (mine.attached) paintItemState(item); }
+      },
+      done: function (status, body, text) {
+        var data = null;
+        try { data = JSON.parse(text); } catch (x) {}
+        item.state = "";
+        if (status === 201 && data && data.ok && Number(data.mediaId) > 0) { item.mediaId = Number(data.mediaId); cb(null); return; }
+        var problem = uploadError(item, status, text);
+        item.error = problem.message;
+        cb(problem);
+      }
+    });
+  }
+  // Загружает все выбранные файлы по очереди. Уже загруженные при повторе не отправляются заново.
+  // cb(err, ids, release): после ответа на «send» app.js вызывает release(true|false).
+  function upload(cb) {
+    var mine, index = 0;
+    if (busy()) { cb(fail("Файлы ещё отправляются.")); return; }
+    mine = job = { items: items, attached: true, released: false };
+    function release(ok) {
+      if (mine.released) return;
+      mine.released = true;
+      if (job === mine) job = null;
+      if (ok || !mine.attached) {
+        freeItems(mine.items);
+        if (mine.attached) items = [];
+      }
+      if (mine.attached) renderStrip();
+    }
+    renderStrip();
+    function next() {
+      var item, ids = [], i;
+      while (index < mine.items.length && mine.items[index].mediaId) index += 1;
+      if (index >= mine.items.length) {
+        for (i = 0; i < mine.items.length; i++) ids.push(mine.items[i].mediaId);
+        cb(null, ids, release);
+        return;
+      }
+      item = mine.items[index];
+      uploadOne(item, mine, function (err) {
+        if (mine.attached) paintItemState(item);
+        if (err) { release(false); cb(err); return; }
+        if (mine.attached) paintItemState(item);
+        index += 1; next();
+      });
+    }
+    next();
+  }
+
+  /* ---------- вложения в сообщении ---------- */
+  function has(m) { return !!(m && m.attachments && m.attachments.length); }
+  function html(m) {
+    var list = m && m.attachments, i, a, id, images = "", videos = "", count = 0, out = "";
+    if (!list || !list.length) return "";
+    for (i = 0; i < list.length; i++) {
+      a = list[i] || {}; id = Number(a.id);
+      if (!(id > 0)) continue;
+      if (a.mediaType === "video") {
+        videos += '<div class="att-tile att-video" data-media="' + id + '" data-state="idle" role="button" tabindex="0" aria-label="Воспроизвести видео">' +
+          '<span class="att-play"></span><span class="att-meta">Видео' + (a.sizeBytes ? ' · ' + fmtSize(a.sizeBytes) : '') + '</span><span class="att-note"></span></div>';
+      } else {
+        images += '<div class="att-tile att-image" data-media="' + id + '" data-state="idle" role="button" tabindex="0" aria-label="Открыть фото"><span class="att-note"></span></div>';
+        count += 1;
+      }
+    }
+    if (images) out += '<div class="att-grid att-images ' + (count === 1 ? 'att-one' : 'att-many') + '">' + images + '</div>';
+    if (videos) out += '<div class="att-grid att-videos">' + videos + '</div>';
+    return out;
+  }
+  function setNote(tile, message) {
+    var node = tile.getElementsByClassName("att-note")[0];
+    if (node) node.textContent = message || "";
+  }
+  function paintTile(tile, e) {
+    tile.style.backgroundImage = 'url("' + (e.thumb || e.url) + '")';
+    tile.setAttribute("data-state", "ready"); setNote(tile, "");
+  }
+  function markError(tile, message) {
+    tile.setAttribute("data-state", "error"); setNote(tile, message + " Нажмите, чтобы повторить.");
+  }
+
+  // Фото запрашиваются с заголовком авторизации, поэтому <img src> не подходит: берём blob и показываем через объектный URL.
+  // e = { url, thumb, thumbDone, bad, loading, urlWait, thumbWait }
+  function wantImage(id, needThumb, cb) {
+    var e = cache[id];
+    if (e && (needThumb ? e.thumbDone : e.url)) { cb(null, e); return; }
+    if (!e) e = cache[id] = { url: "", thumb: "", thumbDone: false, bad: false, loading: false, urlWait: [], thumbWait: [] };
+    (needThumb ? e.thumbWait : e.urlWait).push(cb);
+    if (!e.loading && !e.url) { e.loading = true; queue.push(id); pump(); }
+    else if (e.url && needThumb && !e.thumbing) startThumb(id, e);
+  }
+  function pump() { while (active < PARALLEL && queue.length) startLoad(queue.shift()); }
+  function loadError(status) {
+    if (status === 401) return fail("Сессия завершена. Войдите снова.", "auth");
+    if (status === 404) return fail("Файл недоступен.");
+    if (status === 0) return fail("Не удалось загрузить файл.");
+    return fail("Сервер не отдал файл (код " + status + ").");
+  }
+  function startLoad(id) {
+    var ep = epoch;
+    active += 1;
+    http("GET", "/media/file/" + id, { responseType: "blob", timeout: 120000, done: function (status, blob) {
+      var e, k, waits;
+      active -= 1;
+      if (ep === epoch && cache[id]) {
+        e = cache[id]; e.loading = false;
+        if (status === 200 && blob && canView() && (e.url = makeUrl(blob))) {
+          waits = e.urlWait; e.urlWait = [];
+          for (k = 0; k < waits.length; k++) waits[k](null, e);
+          if (e.thumbWait.length) startThumb(id, e);
+        } else {
+          var error = status === 200 ? fail("Фото нельзя показать в этом браузере.") : loadError(status);
+          waits = e.urlWait.concat(e.thumbWait); delete cache[id];
+          for (k = 0; k < waits.length; k++) waits[k](error);
+          if (error.code === "auth") { try { options.onAuth(); } catch (x) {} }
+        }
+      }
+      pump();
+    } });
+  }
+  function startThumb(id, e) {
+    var ep = epoch;
+    e.thumbing = true;
+    makeThumb(e.url, TILE_SIDE, function (data, bad) {
+      var waits, k;
+      if (ep !== epoch || cache[id] !== e) return;
+      e.thumb = data; e.bad = !!bad; e.thumbDone = true; e.thumbing = false;
+      waits = e.thumbWait; e.thumbWait = [];
+      for (k = 0; k < waits.length; k++) waits[k](null, e);
+    });
+  }
+
+  // Подгружаем только то, что рядом с видимой областью: у сервера нет миниатюр, а файлы бывают до 20 МБ.
+  function scan() {
+    var area = el("messageArea"), nodes, rect, i, tile, box, id, state;
+    scanTimer = null;
+    if (!area || !options) return;
+    nodes = area.getElementsByClassName("att-image");
+    if (!nodes.length) return;
+    rect = area.getBoundingClientRect();
+    for (i = 0; i < nodes.length; i++) {
+      tile = nodes[i]; state = tile.getAttribute("data-state");
+      if (state === "ready" || state === "loading" || state === "error") continue;
+      id = Number(tile.getAttribute("data-media"));
+      if (!(cache[id] && cache[id].thumbDone)) {
+        box = tile.getBoundingClientRect();
+        if (box.bottom < rect.top - 400 || box.top > rect.bottom + 400) continue;
+      }
+      if (!canView()) { tile.setAttribute("data-state", "error"); setNote(tile, "Фото нельзя показать в этом браузере."); continue; }
+      tile.setAttribute("data-state", "loading"); setNote(tile, "Загрузка…");
+      wantImage(id, true, bindTile(tile));
+    }
+  }
+  function bindTile(tile) {
+    return function (err, e) {
+      if (!document.body.contains(tile)) return;
+      if (err) markError(tile, err.message);
+      else if (e.bad && !e.thumb) markError(tile, "Не удалось показать фото.");
+      else paintTile(tile, e);
+    };
+  }
+  function scanSoon(delay) {
+    if (scanTimer) return;
+    scanTimer = window.setTimeout(scan, typeof delay === "number" ? delay : 60);
+  }
+
+  /* ---------- просмотр фото ---------- */
+  function ensureViewer() {
+    var box;
+    if (viewer) return viewer;
+    box = document.createElement("div");
+    box.id = "attViewer"; box.className = "att-viewer hidden";
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Просмотр фото");
+    box.innerHTML = '<div class="att-viewer-stage"><img class="att-viewer-img" alt=""><div class="att-viewer-note"></div></div>' +
+      '<button type="button" class="att-viewer-close" data-act="close" aria-label="Закрыть">×</button>' +
+      '<button type="button" class="att-viewer-nav att-viewer-prev" data-act="prev" aria-label="Предыдущее фото">‹</button>' +
+      '<button type="button" class="att-viewer-nav att-viewer-next" data-act="next" aria-label="Следующее фото">›</button>' +
+      '<div class="att-viewer-count"></div>';
+    box.onclick = function (event) {
+      var node = event.target, act = "";
+      while (node && node !== box) { act = node.getAttribute ? node.getAttribute("data-act") : ""; if (act) break; node = node.parentNode; }
+      if (act === "prev") step(-1); else if (act === "next") step(1); else closeViewer();
+    };
+    document.body.appendChild(box);
+    viewer = box;
+    return box;
+  }
+  function openViewer(ids, index) {
+    var box = ensureViewer();
+    viewerState = { ids: ids, index: index };
+    box.className = "att-viewer" + (ids.length > 1 ? " multi" : "");
+    showImage();
+  }
+  function showImage() {
+    var st = viewerState, box = viewer, id, img, note, count, token;
+    if (!st || !box) return;
+    id = st.ids[st.index]; token = ++viewToken;
+    img = box.getElementsByClassName("att-viewer-img")[0];
+    note = box.getElementsByClassName("att-viewer-note")[0];
+    count = box.getElementsByClassName("att-viewer-count")[0];
+    count.textContent = st.ids.length > 1 ? (st.index + 1) + " / " + st.ids.length : "";
+    img.style.visibility = "hidden"; img.removeAttribute("src"); note.textContent = "Загрузка…";
+    wantImage(id, false, function (err, e) {
+      if (token !== viewToken || !viewerState) return;
+      if (err) { note.textContent = err.message; return; }
+      img.onload = function () { if (token === viewToken) { note.textContent = ""; img.style.visibility = "visible"; } };
+      img.onerror = function () { if (token === viewToken) note.textContent = "Не удалось показать фото."; };
+      img.src = e.url;
+    });
+  }
+  function step(delta) {
+    var st = viewerState;
+    if (!st || st.ids.length < 2) return;
+    st.index = (st.index + delta + st.ids.length) % st.ids.length;
+    showImage();
+  }
+  function closeViewer() {
+    var img;
+    if (!viewer) return;
+    viewToken += 1; viewerState = null;
+    viewer.className = "att-viewer hidden";
+    img = viewer.getElementsByClassName("att-viewer-img")[0];
+    if (img) { img.onload = img.onerror = null; img.removeAttribute("src"); }
+  }
+
+  /* ---------- видео ---------- */
+  // Видео не качаем заранее: по нажатию просим временную ссылку и отдаём её обычному <video>, дальше его ведёт сам браузер.
+  function fetchAccess(id, cb) {
+    http("POST", "/media/file/" + id + "/access", { timeout: 30000, done: function (status, body, text) {
+      var data = null;
+      try { data = JSON.parse(text); } catch (x) {}
+      if (status === 401) { try { options.onAuth(); } catch (e) {} cb(fail("Сессия завершена. Войдите снова.", "auth")); return; }
+      if (status === 200 && data && data.ok && typeof data.url === "string" && data.url.indexOf("/media/file/") === 0) { cb(null, api(data.url)); return; }
+      if (status === 404) { cb(fail("Видео недоступно.")); return; }
+      if (status === 0) { cb(fail("Не удалось связаться с сервером.")); return; }
+      cb(fail((data && data.error) || "Не удалось открыть видео (код " + status + ")."));
+    } });
+  }
+  function startVideo(tile) {
+    var state = tile.getAttribute("data-state"), id = Number(tile.getAttribute("data-media")), ep = epoch;
+    if (state === "loading" || state === "playing") return;
+    tile.setAttribute("data-state", "loading"); setNote(tile, "Загрузка…");
+    fetchAccess(id, function (err, url) {
+      var video;
+      if (ep !== epoch || !document.body.contains(tile)) return;
+      if (err) { tile.setAttribute("data-state", "error"); setNote(tile, err.message + " Нажмите, чтобы повторить."); return; }
+      video = document.createElement("video");
+      video.className = "att-player";
+      video.setAttribute("controls", "controls");
+      video.setAttribute("playsinline", ""); video.setAttribute("webkit-playsinline", "");
+      video.setAttribute("preload", "metadata");
+      video.onerror = function () { recoverVideo(tile, video, id); };
+      video.src = url;
+      tile.appendChild(video);
+      tile.setAttribute("data-state", "playing"); setNote(tile, "");
+      try { var promise = video.play(); if (promise && promise.catch) promise.catch(function () {}); } catch (e) {}
+    });
+  }
+  // временная ссылка живёт 10 минут: если перемотка упёрлась в просроченную, берём новую и продолжаем с того же места
+  function recoverVideo(tile, video, id) {
+    var at = video.currentTime || 0, playing = !video.paused, ep = epoch;
+    if (video.recovering) { tile.setAttribute("data-state", "error"); setNote(tile, "Не удалось воспроизвести видео."); return; }
+    video.recovering = true;
+    fetchAccess(id, function (err, url) {
+      if (ep !== epoch) return;
+      if (err) { setNote(tile, err.message); return; }
+      video.onloadedmetadata = function () {
+        video.onloadedmetadata = null; video.recovering = false;
+        try { if (at) video.currentTime = at; } catch (e) {}
+        if (playing) { try { video.play(); } catch (e2) {} }
+      };
+      video.src = url;
+    });
+  }
+
+  /* ---------- нажатия в ленте ---------- */
+  function onMessagesClick(event) {
+    var tile = up(event.target, "att-tile", this), grid, nodes, ids = [], index = 0, i, state;
+    if (!tile || hasClass(event.target, "att-player")) return;
+    state = tile.getAttribute("data-state");
+    if (hasClass(tile, "att-video")) {
+      if (state === "playing" || state === "loading") return;
+      startVideo(tile); return;
+    }
+    if (state === "error") { tile.setAttribute("data-state", "idle"); setNote(tile, ""); scan(); return; }
+    if (state !== "ready") return;
+    grid = up(tile, "att-grid", this);
+    nodes = grid ? grid.getElementsByClassName("att-image") : [tile];
+    for (i = 0; i < nodes.length; i++) {
+      ids.push(Number(nodes[i].getAttribute("data-media")));
+      if (nodes[i] === tile) index = i;
+    }
+    openViewer(ids, index);
+  }
+  function onMessagesKey(event) {
+    var tile = up(event.target, "att-tile", this);
+    if (tile && (event.keyCode === 13 || event.keyCode === 32)) { event.preventDefault(); onMessagesClick.call(this, event); }
+  }
+
+  /* ---------- сброс ---------- */
+  // Смена чата или выход: незавершённая отправка продолжается сама (и уйдёт в тот чат, где началась), но с экрана пропадает.
+  function reset() {
+    var snapshot = running.slice(), i;
+    epoch += 1;
+    closeViewer();
+    for (i = 0; i < snapshot.length; i++) { if (snapshot[i] && !snapshot[i].isUpload) snapshot[i].abort(); }
+    for (i in cache) if (cache.hasOwnProperty(i)) { freeUrl(cache[i].url); }
+    cache = {}; queue = []; thumbQueue = [];
+    if (busy()) { job.attached = false; items = []; }
+    else { freeItems(items); items = []; }
+    renderStrip();
+  }
+
+  function init(opts) {
+    var input = el("attachInput"), strip = el("attachStrip"), messages = el("messages"), area = el("messageArea");
+    options = opts;
+    if (input) input.onchange = onPick;
+    if (strip) strip.onclick = onStripClick;
+    if (messages) { messages.addEventListener("click", onMessagesClick, false); messages.addEventListener("keydown", onMessagesKey, false); }
+    if (area) area.addEventListener("scroll", function () { scanSoon(150); }, false);
+    window.addEventListener("resize", function () { scanSoon(150); }, false);
+    document.addEventListener("keydown", function (event) {
+      if (!viewerState) return;
+      if (event.keyCode === 27) { closeViewer(); event.preventDefault(); }
+      else if (event.keyCode === 37) { step(-1); event.preventDefault(); }
+      else if (event.keyCode === 39) { step(1); event.preventDefault(); }
+    }, false);
+  }
+
+  window.AvorerMedia = {
+    init: init, html: html, has: has, scanSoon: scanSoon, reset: reset,
+    count: function () { return items.length; }, busy: busy, stripHeight: stripHeight, upload: upload
+  };
+}());
