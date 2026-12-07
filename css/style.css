@@ -178,6 +178,46 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 .member-chat:active { background: rgba(51, 144, 236, .3); }
 .member-you { -webkit-flex-shrink: 0; flex-shrink: 0; width: 44px; margin-left: 8px; text-align: center; opacity: .55; font-size: 13px; }
 
+/* ---------- значки ролей ---------- */
+.role-badge { display: inline-block; min-height: 16px; padding: 1px 7px; border-radius: 8px; background: #e8e8ea; color: #5a6268; font-size: 11px; font-weight: 600; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+.role-badge.owner { background: #e53935; color: #fff; }
+.role-badge.admin { background: #3390ec; color: #fff; }
+.role-badge.moderator { background: #7b72e9; color: #fff; }
+/* маленькая отметка в списке чатов */
+.chat-admin-badge { position: absolute; right: 10px; top: 10px; width: 14px; height: 14px; border-radius: 50%; background: #3390ec; color: #fff; font-size: 10px; font-weight: bold; line-height: 14px; text-align: center; }
+/* ---------- действия с участником ---------- */
+.member-actions { -webkit-flex-shrink: 0; flex-shrink: 0; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: center; align-items: center; max-width: 86px; margin: -3px 0 -3px 8px; }
+.member-action + .member-action { margin-left: 4px; }
+.member-action { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(51, 144, 236, .13); color: #3390ec; font-size: 18px; line-height: 40px; text-align: center; }
+.member-action:active { background: rgba(51, 144, 236, .3); }
+.member-action.danger { background: rgba(229, 57, 53, .13); color: #e53935; }
+.member-action.danger:active { background: rgba(229, 57, 53, .3); }
+/* ---------- настройки группы ---------- */
+.group-section { margin-bottom: 16px; }
+.group-section-title { margin: 0 0 8px 0; font-size: 13px; font-weight: 600; color: #707579; text-transform: uppercase; letter-spacing: 0.5px; }
+.group-avatar-wrap { position: relative; display: inline-block; margin-bottom: 10px; }
+.group-avatar { width: 96px; height: 96px; line-height: 96px; border-radius: 50%; text-align: center; color: #fff; font-weight: 600; font-size: 34px; background: #7b72e9; background: -webkit-linear-gradient(top, #a79bf5, #6c61df); background: linear-gradient(to bottom, #a79bf5, #6c61df); }
+.group-avatar-img { width: 96px; height: 96px; border-radius: 50%; background-size: cover; background-position: center; border: 2px solid #fff; -webkit-box-shadow: 0 1px 3px rgba(0,0,0,.2); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.group-avatar-img-wrap { position: relative; width: 42px; height: 42px; line-height: 42px; margin-right: 11px; border-radius: 50%; text-align: center; color: #fff; font-weight: 600; font-size: 18px; background: #7b72e9; background: -webkit-linear-gradient(top, #a79bf5, #6c61df); background: linear-gradient(to bottom, #a79bf5, #6c61df); overflow: hidden; }
+.group-avatar-img-wrap .group-avatar-img { width: 42px; height: 42px; border: 0; -webkit-box-shadow: none; box-shadow: none; }
+.group-avatar-btn { position: absolute; right: 2px; bottom: 2px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: #3390ec; color: #fff; font-size: 16px; line-height: 30px; text-align: center; -webkit-box-shadow: 0 1px 3px rgba(0,0,0,.3); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.group-avatar-btn:active { background: #2b7fd1; }
+.group-avatar-btn.hidden { display: none; }
+.group-avatar-remove { position: absolute; left: 2px; bottom: 2px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #e53935; color: #fff; font-size: 14px; line-height: 26px; text-align: center; -webkit-box-shadow: 0 1px 3px rgba(0,0,0,.3); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.group-avatar-remove:active { background: #c62828; }
+.group-avatar-remove.hidden { display: none; }
+.avatar-uploading { position: absolute; right: 2px; bottom: 2px; width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,.45); color: #fff; font-size: 12px; line-height: 30px; text-align: center; display: none; }
+.avatar-uploading.show { display: block; }
+.group-name-input { display: block; width: 100%; height: 48px; padding: 10px 14px; border: 1px solid #dadce0; border-radius: 12px; background: #fff; font-size: 16px; }
+.group-name-input:focus { border-color: #3390ec; -webkit-box-shadow: 0 0 0 1px #3390ec; box-shadow: 0 0 0 1px #3390ec; }
+/* переключатель прав отправки */
+.admins-only-wrap { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 10px 12px; border: 1px solid #e6e8ea; border-radius: 12px; background: #fff; }
+.admins-only-wrap input { margin: 0; }
+.admins-only-label { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; margin-left: 10px; font-size: 15px; font-weight: 600; }
+.admins-only-hint { margin-top: 6px; font-size: 13px; color: #707579; }
+.read-only-notice { position: absolute; right: 0; bottom: 0; left: 0; height: 62px; padding: 14px 18px; border-top: 1px solid #dadce0; background: inherit; color: inherit; text-align: center; font-size: 14px; }
+.chat-avatar-clickable, .chat-title-clickable { cursor: pointer; }
+body.dark .read-only-notice, body.theme-green .read-only-notice, body.theme-amber .read-only-notice, body.theme-white .read-only-notice, body.theme-synth .read-only-notice { border-color: #31343a; }
 /* ---------- отметки прочтения ---------- */
 .receipt svg { display: inline-block; margin: 0 0 0 4px; vertical-align: -1px; }
 .receipt.read { color: #2f9de0; }
