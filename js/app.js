@@ -161,7 +161,10 @@
     else if (pendingProfile !== null) processProfileLink();
     else if (pendingInvite !== null) processInvite();
     else if (modalView === "invites") loadInvites(invitesChatId);
-    else if (modalView === "members") loadMembers();
+    else if (modalView === "members" || modalView === "groupSettings") {
+      if (modalView === "members") loadMembers();
+      else groupSettingsModal();
+    }
   }
   var listRun = 0; // номер последнего запроса списка: запоздавший старый ответ не должен затереть свежий
   var listTimer = null;
@@ -778,7 +781,7 @@
     } else if (data.type === "invited" || data.type === "group_event" || data.type === "left") {
       refreshLists();
       if (data.type === "group_event" && currentChat && currentChat.id === data.chatId) refreshReceipts();
-      if (data.type === "group_event" && modalView === "members" && membersChatId === data.chatId) loadMembers();
+      if (data.type === "group_event" && (modalView === "members" || modalView === "groupSettings") && membersChatId === data.chatId) loadMembers();
       if (data.type === "group_event" && modalView === "invites" && invitesChatId === data.chatId) loadInvites(data.chatId);
       if (data.type === "left") closeInvitesFor(data.chatId);
       if (data.type === "left" && currentChat && currentChat.id === data.chatId) closeChat();
@@ -946,9 +949,26 @@
   }
   function loadMembers() {
     var serial = modalSerial;
-    request("members", { chatId: membersChatId }).then(function (result) {
+    var chatId = membersChatId;
+    request("members", { chatId: chatId }).then(function (result) {
       if (serial !== modalSerial) return;
       membersList = result.members || [];
+      if (el("groupMembersCount")) text(el("groupMembersCount"), membersList.length);
+      if (modalView === "groupSettings" && currentChat && currentChat.id === chatId) {
+        var i, memberRole;
+        for (i = 0; i < membersList.length; i++) {
+          if (String(membersList[i].login).toLowerCase() === myLogin.toLowerCase()) {
+            memberRole = membersList[i].role;
+            break;
+          }
+        }
+        if (memberRole && memberRole !== currentChat.role) {
+          currentChat.role = memberRole;
+          updateComposerAccess();
+          groupSettingsModal();
+          return;
+        }
+      }
       renderMembers();
     }).catch(function (e) { if (serial === modalSerial && !membersList.length) showError(e); });
   }
@@ -994,15 +1014,18 @@
           '<button class="member-chat" type="button" data-login="' + escapeHtml(m.login) + '" title="Открыть личный чат" aria-label="Открыть личный чат с ' + escapeHtml(m.login) + '">' + icon("chat") + '</button>') +
         actions + '</div>';
     }
-    text(el("membersTitle"), "Участники · " + membersList.length);
-    el("memberList").innerHTML = html;
-    avatars.refresh(el("memberList"));
-    var buttons = el("memberList").getElementsByClassName("member-chat");
+    var listNode = el("memberList") || el("groupSettingsMemberList");
+    if (!listNode) return;
+    if (el("membersTitle")) text(el("membersTitle"), "Участники · " + membersList.length);
+    if (el("groupMembersCount")) text(el("groupMembersCount"), membersList.length);
+    listNode.innerHTML = html;
+    avatars.refresh(listNode);
+    var buttons = listNode.getElementsByClassName("member-chat");
     for (i = 0; i < buttons.length; i++) buttons[i].onclick = function () {
       var login = this.getAttribute("data-login");
       closeModal(); openDm(login);
     };
-    var actionButtons = el("memberList").getElementsByClassName("member-action");
+    var actionButtons = listNode.getElementsByClassName("member-action");
     for (i = 0; i < actionButtons.length; i++) actionButtons[i].onclick = function (event) {
       event.preventDefault(); event.stopPropagation();
       var action = this.getAttribute("data-action"), login = this.getAttribute("data-login");
@@ -1021,7 +1044,7 @@
     var labels = { admin: "Администратор", moderator: "Модератор", member: "Участник" };
     request("setGroupRole", { chatId: id, login: login, role: role }).then(function () {
       flash(login + " теперь " + labels[role]);
-      if (modalView === "members" && membersChatId === id) loadMembers();
+      if ((modalView === "members" || modalView === "groupSettings") && membersChatId === id) loadMembers();
       refreshLists();
     }).catch(function (e) {
       if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
@@ -1034,7 +1057,7 @@
     if (!id) return;
     request("removeGroupMember", { chatId: id, login: login }).then(function () {
       flash(login + " удалён из группы");
-      if (modalView === "members" && membersChatId === id) loadMembers();
+      if ((modalView === "members" || modalView === "groupSettings") && membersChatId === id) loadMembers();
       refreshLists();
     }).catch(function (e) {
       if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
@@ -1047,7 +1070,7 @@
     if (!window.confirm("Передать права владельца группе «" + currentChat.name + "» участнику " + login + "?")) return;
     request("transferGroupOwnership", { chatId: id, login: login }).then(function () {
       flash("Владелец группы: " + escapeHtml(login));
-      if (modalView === "members" && membersChatId === id) loadMembers();
+      if ((modalView === "members" || modalView === "groupSettings") && membersChatId === id) loadMembers();
       refreshLists();
       syncTitle();
     }).catch(function (e) {
@@ -1065,8 +1088,7 @@
     var canManage = myRole === "owner" || myRole === "admin";
     var canChangeAvatar = myRole === "owner" || myRole === "admin";
     var canTransfer = myRole === "owner";
-    var html = '<div class="profile"><div class="avatar profile-avatar group" id="groupSettingsAvatar">' +
-      escapeHtml(String(name).charAt(0).toUpperCase()) + '</div><h3 id="groupSettingsName">' + escapeHtml(name) + '</h3>' +
+    var html = '<div class="profile group-settings-heading"><h3 id="groupSettingsName">' + escapeHtml(name) + '</h3>' +
       '<div class="profile-type">Настройки группы</div></div>' +
       '<div class="group-section">' +
       '<div class="group-section-title">Аватар группы</div>' +
@@ -1097,6 +1119,8 @@
       '<div class="group-section-title">Участники</div>' +
       '<div class="fact"><span class="fact-name">В группе</span><span class="fact-value" id="groupMembersCount">' + (Number(currentChat.count) || 0) + '</span></div>' +
       '<div class="fact"><span class="fact-name">Ваша роль</span><span class="fact-value">' + (roleLabel(myRole) || "Участник") + '</span></div>' +
+      (canManage ? '' : '<div class="group-role-note">Управлять настройками могут владелец и администраторы группы.</div>') +
+      '<div id="groupSettingsMemberList" class="member-list group-settings-member-list"><div class="invite-empty">Загрузка участников…</div></div>' +
       '</div>' +
       (canTransfer ? '<div class="group-section">' +
       '<button id="groupTransferOpen" class="outline-button full" type="button">Передать права владельца</button>' +
@@ -1130,13 +1154,14 @@
       if (!avatarNode) return;
       paintGroupSettingsAvatar();
     }
-    request("members", { chatId: id }).then(function (result) {
-      if (modalSerial !== settingsSerial || modalView !== "groupSettings" || !currentChat || currentChat.id !== id) return;
-      membersList = result.members || [];
-      text(el("groupMembersCount"), membersList.length);
-    }).catch(function (e) { if (modalSerial === settingsSerial && modalView === "groupSettings") showError(e); });
     request("open", { chatId: id }).then(function (result) {
       if (modalSerial !== settingsSerial || modalView !== "groupSettings" || !currentChat || currentChat.id !== id || !result.chat) return;
+      if (result.chat.role && result.chat.role !== currentChat.role) {
+        currentChat.role = result.chat.role;
+        updateComposerAccess();
+        groupSettingsModal();
+        return;
+      }
       avatarUrl = result.chat.avatarUrl || null;
       currentChat.avatarUrl = avatarUrl;
       if (result.chat.adminsOnly !== undefined) {
@@ -1146,6 +1171,9 @@
       paintAvatar();
     }).catch(function (e) { if (modalSerial === settingsSerial && modalView === "groupSettings") showError(e); });
     el("groupSettingsClose").onclick = closeModal;
+    membersChatId = id;
+    membersList = [];
+    loadMembers();
     if (el("groupNameSave")) el("groupNameSave").onclick = function () {
       var input = el("groupNameInput"), newName = input.value.replace(/^\s+|\s+$/g, ""), button = el("groupNameSave"), errorNode = el("groupNameError");
       text(errorNode, "");
@@ -1426,7 +1454,7 @@
         membersList[i].online = !!data.online; membersList[i].lastSeen = data.lastSeen; changed = true;
       }
     }
-    if (changed && modalView === "members") renderMembers();
+    if (changed && (modalView === "members" || modalView === "groupSettings")) renderMembers();
     updateSubtitle();
   }
   function renamePresence(from, to) {
@@ -1486,7 +1514,7 @@
   function renderPresence() {
     if (!el("messenger") || el("messenger").className.indexOf("hidden") >= 0) return;
     updateSubtitle();
-    if (modalView === "members" && membersList.length) renderMembers();
+    if ((modalView === "members" || modalView === "groupSettings") && membersList.length) renderMembers();
   }
 
   /* ---------- пинг: время ответа сервера на whoami ---------- */
