@@ -366,7 +366,8 @@
       avatarHtml = '>' + (groupAvatarMarkup(item.id, item.avatarUrl) || escapeHtml(item.name.charAt(0).toUpperCase()));
     } else if (system) avatarHtml = '>' + icon(item.type === "info" ? "megaphone" : "bookmark", 30);
     else avatarHtml = '>' + escapeHtml(item.name.charAt(0).toUpperCase());
-    var adminBadge = (item.type === "group" && (item.role === "owner" || item.role === "admin" || item.role === "moderator")) ? '<span class="chat-admin-badge" title="Ваша роль: ' + roleLabel(item.role) + '">★</span>' : "";
+    var adminRole = item.type === "group" && (item.role === "owner" || item.role === "admin" || item.role === "moderator") ? roleLabel(item.role) : "";
+    var adminBadge = adminRole ? '<span class="chat-admin-badge" title="Ваша роль: ' + adminRole + '" aria-label="Ваша роль: ' + adminRole + '" role="img">' + icon("star", 9) + '</span>' : "";
     return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + '>' +
       '<div class="avatar"' + avatarClass + avatarHtml + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div>' + adminBadge + '<div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
       escapeHtml(item.lastMessage || (item.lastMessageId > 0 ? "Вложение" : item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
@@ -985,27 +986,29 @@
       var isMe = m.login.toLowerCase() === myLogin.toLowerCase();
       var label = roleLabel(m.role);
       var roleBadge = label ? '<span class="role-badge ' + escapeHtml(m.role) + '">' + label + '</span>' : "";
-      var actions = "";
+      var actions = "", menuItems = [];
       if (!isMe) {
         var canManage = myRole === "owner" || myRole === "admin";
         var canKick = myRole === "owner" || myRole === "admin";
         var canTransfer = myRole === "owner";
-        var btns = [];
         if (canManage && m.role !== "owner") {
           if (m.role === "admin") {
-            if (myRole === "owner") btns.push('<button class="member-action" data-action="demote" data-login="' + escapeHtml(m.login) + '" title="Снять роль администратора" aria-label="Снять роль администратора у ' + escapeHtml(m.login) + '">' + icon("lock", 18) + '</button>' +
-              '<button class="member-action" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" title="Назначить модератором" aria-label="Назначить модератором: ' + escapeHtml(m.login) + '">' + icon("lock", 18) + '</button>');
+            if (myRole === "owner") menuItems.push(
+              '<button class="member-action-menu-item" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button">Снять роль администратора</button>' +
+              '<button class="member-action-menu-item" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" type="button">Назначить модератором</button>');
           } else if (m.role === "moderator") {
-            btns.push('<button class="member-action" data-action="demote" data-login="' + escapeHtml(m.login) + '" title="Снять роль модератора" aria-label="Снять роль модератора у ' + escapeHtml(m.login) + '">' + icon("lock", 18) + '</button>');
-            if (myRole === "owner") btns.push('<button class="member-action" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" title="Назначить администратором" aria-label="Назначить администратором: ' + escapeHtml(m.login) + '">' + icon("lock", 18) + '</button>');
+            menuItems.push('<button class="member-action-menu-item" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button">Снять роль модератора</button>');
+            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button">Назначить администратором</button>');
           } else {
-            if (myRole === "owner") btns.push('<button class="member-action" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" title="Назначить администратором" aria-label="Назначить администратором: ' + escapeHtml(m.login) + '">' + icon("lock", 18) + '</button>');
-            btns.push('<button class="member-action" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" title="Назначить модератором" aria-label="Назначить модератором: ' + escapeHtml(m.login) + '">' + icon("lock", 18) + '</button>');
+            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button">Назначить администратором</button>');
+            menuItems.push('<button class="member-action-menu-item" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" type="button">Назначить модератором</button>');
           }
         }
-        if (canKick && m.role !== "owner" && !(myRole === "admin" && m.role === "admin")) btns.push('<button class="member-action danger" data-action="kick" data-login="' + escapeHtml(m.login) + '" title="Удалить из группы" aria-label="Удалить из группы: ' + escapeHtml(m.login) + '">' + icon("trash", 18) + '</button>');
-        if (canTransfer && m.role !== "owner") btns.push('<button class="member-action" data-action="transfer" data-login="' + escapeHtml(m.login) + '" title="Передать права владельца" aria-label="Передать права владельца: ' + escapeHtml(m.login) + '">' + icon("user", 18) + '</button>');
-        if (btns.length) actions = '<div class="member-actions">' + btns.join("") + '</div>';
+        if (canKick && m.role !== "owner" && !(myRole === "admin" && m.role === "admin")) menuItems.push('<button class="member-action-menu-item danger" data-action="kick" data-login="' + escapeHtml(m.login) + '" type="button">Удалить из группы</button>');
+        if (canTransfer && m.role !== "owner") menuItems.push('<button class="member-action-menu-item" data-action="transfer" data-login="' + escapeHtml(m.login) + '" type="button">Передать права владельца</button>');
+        if (menuItems.length) actions = '<div class="member-menu-wrap">' +
+          '<button class="member-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Действия с участником ' + escapeHtml(m.login) + '">⋮</button>' +
+          '<div class="member-action-menu hidden">' + menuItems.join("") + '</div></div>';
       }
       html += '<div class="member-line"><div class="avatar"' + avatarAttr(m.login) + '>' + avatars.html(m.login) + escapeHtml(m.login.charAt(0).toUpperCase()) + '<span class="' + dotClass({ online: !!m.online }) + '"></span></div>' +
         '<div class="member-text"><div class="member-name">' + escapeHtml(m.login) + roleBadge + '</div>' +
@@ -1014,7 +1017,7 @@
           '<button class="member-chat" type="button" data-login="' + escapeHtml(m.login) + '" title="Открыть личный чат" aria-label="Открыть личный чат с ' + escapeHtml(m.login) + '">' + icon("chat") + '</button>') +
         actions + '</div>';
     }
-    var listNode = el("memberList") || el("groupSettingsMemberList");
+    var listNode = el("memberList");
     if (!listNode) return;
     if (el("membersTitle")) text(el("membersTitle"), "Участники · " + membersList.length);
     if (el("groupMembersCount")) text(el("groupMembersCount"), membersList.length);
@@ -1025,16 +1028,33 @@
       var login = this.getAttribute("data-login");
       closeModal(); openDm(login);
     };
-    var actionButtons = listNode.getElementsByClassName("member-action");
+    function closeMemberMenus() {
+      var menus = listNode.getElementsByClassName("member-action-menu");
+      var toggles = listNode.getElementsByClassName("member-menu-button");
+      var j;
+      for (j = 0; j < menus.length; j++) hide(menus[j]);
+      for (j = 0; j < toggles.length; j++) toggles[j].setAttribute("aria-expanded", "false");
+    }
+    var menuButtons = listNode.getElementsByClassName("member-menu-button");
+    for (i = 0; i < menuButtons.length; i++) menuButtons[i].onclick = function (event) {
+      event.preventDefault(); event.stopPropagation();
+      var menu = this.parentNode.getElementsByClassName("member-action-menu")[0];
+      var wasOpen = menu && menu.className.indexOf("hidden") < 0;
+      closeMemberMenus();
+      if (menu && !wasOpen) { show(menu); this.setAttribute("aria-expanded", "true"); }
+    };
+    var actionButtons = listNode.getElementsByClassName("member-action-menu-item");
     for (i = 0; i < actionButtons.length; i++) actionButtons[i].onclick = function (event) {
       event.preventDefault(); event.stopPropagation();
       var action = this.getAttribute("data-action"), login = this.getAttribute("data-login");
+      closeMemberMenus();
       if (action === "transfer") startTransferOwnership(login);
       else if (action === "kick") confirmKickMember(login);
       else if (action === "promote-admin") setMemberRole(login, "admin");
       else if (action === "promote-moderator") setMemberRole(login, "moderator");
       else if (action === "demote") setMemberRole(login, "member");
     };
+    listNode.onclick = closeMemberMenus;
   }
 
   /* ---------- управление ролями и участниками группы ---------- */
@@ -1120,7 +1140,7 @@
       '<div class="fact"><span class="fact-name">В группе</span><span class="fact-value" id="groupMembersCount">' + (Number(currentChat.count) || 0) + '</span></div>' +
       '<div class="fact"><span class="fact-name">Ваша роль</span><span class="fact-value">' + (roleLabel(myRole) || "Участник") + '</span></div>' +
       (canManage ? '' : '<div class="group-role-note">Управлять настройками могут владелец и администраторы группы.</div>') +
-      '<div id="groupSettingsMemberList" class="member-list group-settings-member-list"><div class="invite-empty">Загрузка участников…</div></div>' +
+      '<button id="groupMembersOpen" class="outline-button full group-members-open" type="button">' + (canManage ? 'Управлять участниками' : 'Список участников') + '</button>' +
       '</div>' +
       (canTransfer ? '<div class="group-section">' +
       '<button id="groupTransferOpen" class="outline-button full" type="button">Передать права владельца</button>' +
@@ -1171,6 +1191,7 @@
       paintAvatar();
     }).catch(function (e) { if (modalSerial === settingsSerial && modalView === "groupSettings") showError(e); });
     el("groupSettingsClose").onclick = closeModal;
+    if (el("groupMembersOpen")) el("groupMembersOpen").onclick = function () { membersModal(id); };
     membersChatId = id;
     membersList = [];
     loadMembers();
