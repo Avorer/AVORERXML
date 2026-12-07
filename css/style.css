@@ -678,7 +678,7 @@ body.theme-synth .composer textarea::placeholder { color: #8a6aa8; opacity: 1; }
    поэтому лента не «прыгает», пока картинки догружаются. Темы подхватываются сами: фон плиток — полупрозрачный серый. */
 /* скрепка живёт внутри поля ввода, у левого края — зеркально кнопке смайлов */
 .composer-field textarea { padding-left: 48px; }
-.attach-button { position: absolute; left: 2px; bottom: 0; width: 45px; height: 45px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; cursor: pointer; }
+.attach-button { position: absolute; z-index: 2; left: 2px; bottom: 0; width: 45px; height: 45px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; cursor: pointer; }
 .attach-button svg { display: block; margin: 0 auto; }
 .attach-button:active { background: rgba(128, 128, 128, .18); }
 .attach-button.active { color: #3390ec; }
