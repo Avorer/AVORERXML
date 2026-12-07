@@ -657,3 +657,9 @@ body.theme-synth .composer textarea::placeholder { color: #8a6aa8; opacity: 1; }
 .forward-list.busy { opacity: .55; pointer-events: none; }
 
 
+
+/* ---------- аватарки: фото поверх инициалов ---------- */
+.avatar-img, .avatar-preview { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 50%; background-position: center; background-repeat: no-repeat; -webkit-background-size: cover; background-size: cover; }
+/* прозрачный input растянут на всю кнопку: на старых iOS это надёжнее программного клика */
+.modal-card .file-button { position: relative; overflow: hidden; margin: 0; text-align: center; line-height: 22px; color: inherit; font-size: 16px; cursor: pointer; }
+.modal-card .file-button input { position: absolute; top: 0; right: 0; width: 100%; height: 100%; opacity: 0; font-size: 100px; cursor: pointer; }
