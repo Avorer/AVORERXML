@@ -434,12 +434,16 @@
     box.id = "attViewer"; box.className = "att-viewer hidden";
     box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Просмотр фото");
     box.innerHTML = '<div class="att-viewer-stage"><img class="att-viewer-img" alt=""><div class="att-viewer-note"></div></div>' +
+      '<button type="button" class="att-viewer-nav att-viewer-prev" data-act="prev" aria-label="Предыдущее фото">‹</button>' +
+      '<button type="button" class="att-viewer-nav att-viewer-next" data-act="next" aria-label="Следующее фото">›</button>' +
       '<button type="button" class="att-viewer-close" data-act="close" aria-label="Закрыть">×</button>' +
       '<div class="att-viewer-count"></div>';
     box.onclick = function (event) {
       var node = event.target, act = "";
       while (node && node !== box) { act = node.getAttribute ? node.getAttribute("data-act") : ""; if (act) break; node = node.parentNode; }
       if (!act && new Date().getTime() - swipedAt < 400) return;   // click после свайпа не должен закрывать просмотр
+      if (act === "prev") { step(-1); return; }
+      if (act === "next") { step(1); return; }
       closeViewer();
     };
     bindSwipe(box);
@@ -448,7 +452,7 @@
     return box;
   }
   // Листание свайпом: пальцем на сенсорном экране, зажатой мышью на компьютере. Touch-события есть и в iOS 9.
-  var SWIPE_MIN = 40, swipedAt = 0;
+  var SWIPE_MIN = 40, swipedAt = 0, wheelAt = 0, desktopViewer = false;
   function shift(img, x) { img.style.webkitTransform = img.style.transform = x ? "translate(" + x + "px, 0)" : ""; }
   function bindSwipe(box) {
     var drag = null, img = box.getElementsByClassName("att-viewer-img")[0];
@@ -475,14 +479,19 @@
     }, false);
     box.addEventListener("touchend", end, false);
     box.addEventListener("touchcancel", cancel, false);
-    box.addEventListener("mousedown", function (e) {
-      if (e.button) return;
-      e.preventDefault();                                                // не даём браузеру «потащить» саму картинку
-      start(e.clientX, e.clientY);
-    }, false);
-    box.addEventListener("mousemove", function (e) { move(e.clientX, e.clientY); }, false);
-    box.addEventListener("mouseup", end, false);
-    box.addEventListener("mouseleave", cancel, false);
+    if (desktopViewer) {
+      box.addEventListener("mousedown", function (e) {
+        if (e.button) return;
+        e.preventDefault();                                                // не даём браузеру «потащить» саму картинку
+        start(e.clientX, e.clientY);
+      }, false);
+      box.addEventListener("mousemove", function (e) { move(e.clientX, e.clientY); }, false);
+      box.addEventListener("mouseup", end, false);
+      box.addEventListener("mouseleave", cancel, false);
+      box.addEventListener("wheel", onViewerWheel, false);
+      box.addEventListener("mousewheel", onViewerWheel, false);
+      box.addEventListener("DOMMouseScroll", onViewerWheel, false);
+    }
   }
   function openViewer(ids, index) {
     var box = ensureViewer();
@@ -512,6 +521,19 @@
     if (!st || st.ids.length < 2) return;
     st.index = (st.index + delta + st.ids.length) % st.ids.length;
     showImage();
+  }
+  function onViewerWheel(event) {
+    var delta = 0, now = new Date().getTime();
+    if (!viewerState || viewerState.ids.length < 2) return;
+    if (typeof event.deltaY === "number" && event.deltaY) delta = event.deltaY;
+    else if (typeof event.deltaX === "number" && event.deltaX) delta = event.deltaX;
+    else if (typeof event.wheelDelta === "number") delta = -event.wheelDelta;
+    else if (typeof event.detail === "number") delta = event.detail;
+    if (!delta) return;
+    if (event.preventDefault) event.preventDefault();
+    if (now - wheelAt < 220) return;
+    wheelAt = now;
+    step(delta > 0 ? 1 : -1);
   }
   function closeViewer() {
     var img;
@@ -614,6 +636,7 @@
   function init(opts) {
     var input, i, strip = el("attachStrip"), messages = el("messages"), area = el("messageArea"), button = el("attachButton");
     options = opts;
+    desktopViewer = !(("ontouchstart" in window) || (window.navigator && window.navigator.maxTouchPoints > 0));
     for (i = 0; i < INPUTS.length; i++) { input = el(INPUTS[i]); if (input) input.onchange = onPick; }
     if (button) {
       // на компьютере нажатие по скрепке не забирает фокус у поля ввода
@@ -632,8 +655,8 @@
     document.addEventListener("keydown", function (event) {
       if (!viewerState) { if (event.keyCode === 27) setMenu(false); return; }
       if (event.keyCode === 27) { closeViewer(); event.preventDefault(); }
-      else if (event.keyCode === 37) { step(-1); event.preventDefault(); }
-      else if (event.keyCode === 39) { step(1); event.preventDefault(); }
+      else if (desktopViewer && event.keyCode === 37) { step(-1); event.preventDefault(); }
+      else if (desktopViewer && event.keyCode === 39) { step(1); event.preventDefault(); }
     }, false);
   }
 
