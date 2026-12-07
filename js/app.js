@@ -1884,44 +1884,42 @@
   function ownProfile(subtitle) {
     return '<div class="profile"><div class="avatar profile-avatar"' + avatarAttr(myLogin) + '>' + escapeHtml(myLogin.charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(myLogin) + '</h3><div class="profile-type">' + subtitle + '</div></div>';
   }
-  // выбор файла → предпросмотр в кружке → «Установить»; до нажатия на сервер ничего не уходит
+  // выбор файла → обрезка (кружок показывает результат) → «Установить»; до нажатия на сервер ничего не уходит
   function avatarModal() {
     openModal(ownProfile("Фото профиля") +
       '<div class="outline-button file-button"><span>Выбрать изображение</span><input id="avatarFile" type="file" aria-label="Выбрать изображение" accept="image/jpeg,image/png,image/webp"></div>' +
-      '<div class="account-hint">JPEG, PNG или WebP до 5 МБ. Фото обрезается по центру до квадрата.</div>' +
+      '<div id="avatarCrop"></div>' +
+      '<div class="account-hint">JPEG, PNG или WebP до 5 МБ. Передвиньте и увеличьте фото, чтобы выбрать нужную часть.</div>' +
       '<button id="avatarSave" class="primary-button full" type="button" disabled>Установить</button>' +
       '<button id="avatarDelete" class="outline-button revoke-button" type="button">Удалить аватарку</button>' +
       '<div id="accountError" class="error-text" aria-live="polite"></div><div id="accountNote" class="ok-text" aria-live="polite"></div>' +
       '<button id="accountBack" class="plain-button" type="button">Назад</button>');
-    var serial = modalSerial, chosen = null, preview = "", busy = false, pick = 0;
+    var serial = modalSerial, crop = null, busy = false, pick = 0;
     var circle = el("modalContent").getElementsByClassName("profile-avatar")[0];
     avatars.refresh(el("modalContent"));
     avatars.load(myLogin, 0); // фото могли сменить с другого устройства
-    function dropPreview() {
-      var node = circle.getElementsByClassName("avatar-preview")[0];
-      if (node) circle.removeChild(node);
-      if (preview) (window.URL || window.webkitURL).revokeObjectURL(preview);
-      preview = ""; chosen = null;
+    function dropCrop() {
+      if (crop) crop.destroy();
+      crop = null;
+      show(circle);
     }
     function setBusy(value) {
       busy = value;
-      el("avatarSave").disabled = value || !chosen;
+      el("avatarSave").disabled = value || !crop;
       el("avatarDelete").disabled = el("avatarFile").disabled = value;
     }
     function status(note, error) { text(el("accountNote"), note); text(el("accountError"), error); }
-    modalCleanup = dropPreview;
+    modalCleanup = dropCrop;
     el("accountBack").onclick = function () { accountModal(); };
     el("avatarFile").onchange = function () {
       var input = this, file = input.files && input.files[0], mine = ++pick;
       if (!file) return;
-      dropPreview(); setBusy(false); status("Готовим изображение…", "");
-      avatars.prepare(file).then(function (blob) {
+      dropCrop(); setBusy(false); status("Готовим изображение…", "");
+      avatars.prepare(file).then(function (source) {
         if (serial !== modalSerial || mine !== pick) return;
-        chosen = blob; preview = (window.URL || window.webkitURL).createObjectURL(blob);
-        var node = document.createElement("span");
-        node.className = "avatar-preview"; node.style.backgroundImage = "url(" + preview + ")";
-        circle.appendChild(node);
-        setBusy(false); status("Нажмите «Установить», чтобы сохранить.", "");
+        hide(circle); // место занимает окно обрезки
+        crop = avatars.cropper(el("avatarCrop"), source);
+        setBusy(false); status("Выберите область и нажмите «Установить».", "");
       }).catch(function (e) {
         if (serial !== modalSerial || mine !== pick) return;
         status("", e.message);
@@ -1933,7 +1931,7 @@
       setBusy(true); status(progress, "");
       job().then(function () {
         if (serial !== modalSerial) { flash(done); return; }
-        dropPreview(); setBusy(false); status(done, "");
+        dropCrop(); setBusy(false); status(done, "");
       }).catch(function (e) {
         if (e.code === "auth") { signOut(e.message); return; }
         if (serial !== modalSerial) { flash(e.message); return; }
@@ -1941,8 +1939,10 @@
       });
     }
     el("avatarSave").onclick = function () {
-      var blob = chosen, login = myLogin;
-      if (blob) run(function () { return avatars.upload(login, blob); }, "Загружаем…", "Аватарка установлена");
+      var blob, login = myLogin;
+      if (!crop || busy) return;
+      try { blob = crop.blob(); } catch (e) { status("", "Не удалось обрезать изображение. Выберите другое."); return; }
+      run(function () { return avatars.upload(login, blob); }, "Загружаем…", "Аватарка установлена");
     };
     el("avatarDelete").onclick = function () {
       var login = myLogin;
@@ -1953,9 +1953,9 @@
   function accountBody(note, info) {
     return ownProfile("Ваш аккаунт") +
       '<div class="action-list">' + actionButton("avatarOpen", "modal-action", "photo", "Фото профиля") + '</div>' +
-      '<div class="invite-card account-card">' + emailFact(info) + '</div>' +
       '<div class="action-list">' + actionButton("profileLinkOpen", "modal-action", "link", "Получить ссылку профиля") + '</div>' +
       '<div id="profileLinkArea"></div>' +
+      '<div class="invite-card account-card">' + emailFact(info) + '</div>' +
       '<div class="action-list">' + actionButton("changeLoginOpen", "modal-action", "user", "Сменить логин") +
       (info ? actionButton("changeEmailOpen", "modal-action", "mail", info.email ? "Сменить почту" : "Привязать почту") : '') +
       actionButton("changePasswordOpen", "modal-action", "lock", "Сменить пароль") + '</div>' +

@@ -4,6 +4,7 @@
   "use strict";
 
   var MAX_BYTES = 5 * 1024 * 1024, MAX_PIXELS = 40000000, SIDE = 512;
+  var WORK = 1600, VIEW = 240; // рабочая копия не больше 1600px (память iPad 2); окно обрезки 240×240
   var STALE = 5 * 60000;   // фоновое обновление чужих аватарок: события об их смене сервер не присылает
   var PARALLEL = 3;        // старые устройства не тянут десятки загрузок сразу
   var options = null, cache = {}, queue = [], active = 0, epoch = 0, rotates = null;
@@ -231,14 +232,15 @@
     for (i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
     return new Blob([bytes], { type: "image/jpeg" });
   }
-  // квадрат из центра, не больше 512×512, JPEG: его покажет любой браузер, включая те, что не знают WebP
-  function square(image, orientation) {
-    var side = Math.min(image.width, image.height), size = Math.min(SIDE, side);
+  // уменьшенная копия снимка, уже повёрнутая как надо: по ней и идёт обрезка
+  function upright(image, orientation) {
+    var k = Math.min(1, WORK / Math.max(image.width, image.height));
+    var w = Math.max(1, Math.round(image.width * k)), h = Math.max(1, Math.round(image.height * k));
     var canvas = document.createElement("canvas"), ctx;
-    canvas.width = canvas.height = size;
+    canvas.width = orientation > 4 ? h : w; canvas.height = orientation > 4 ? w : h;
     ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, size, size); // прозрачность PNG не должна стать чёрной
-    ctx.translate(size / 2, size / 2);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); // прозрачность PNG не должна стать чёрной
+    ctx.translate(canvas.width / 2, canvas.height / 2);
     if (orientation === 2) ctx.scale(-1, 1);
     else if (orientation === 3) ctx.rotate(Math.PI);
     else if (orientation === 4) ctx.scale(1, -1);
@@ -246,10 +248,103 @@
     else if (orientation === 6) ctx.rotate(Math.PI / 2);
     else if (orientation === 7) { ctx.rotate(-Math.PI / 2); ctx.scale(1, -1); }
     else if (orientation === 8) ctx.rotate(-Math.PI / 2);
-    ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, -size / 2, -size / 2, size, size);
+    ctx.drawImage(image, -w / 2, -h / 2, w, h);
+    return canvas;
+  }
+
+  /* ---------- ручная обрезка ---------- */
+  // квадрат из рабочей копии → JPEG не больше 512×512: его покажет любой браузер, включая те, что не знают WebP
+  function cut(source, x, y, side) {
+    side = Math.min(side, source.width, source.height);
+    x = Math.max(0, Math.min(x, source.width - side));
+    y = Math.max(0, Math.min(y, source.height - side));
+    var size = Math.max(1, Math.min(SIDE, Math.round(side))), canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    canvas.getContext("2d").drawImage(source, x, y, side, side, 0, 0, size, size);
     return toBlob(canvas.toDataURL("image/jpeg", 0.85));
   }
-  // File из <input> → готовый к отправке JPEG
+  // окно внутри host: фото двигают пальцем или мышью, масштаб — щипком, колесом или ползунком.
+  // Положение меняется через transform: на старых iPad это заметно плавнее, чем left/top.
+  function cropper(host, source) {
+    var box = document.createElement("div"), mask = document.createElement("div"), range = document.createElement("input");
+    var min = VIEW / Math.min(source.width, source.height);
+    var zoom = Math.max(1, Math.min(5, Math.min(source.width, source.height) / 128)); // глубже — одни квадраты
+    var scale = min, x = (VIEW - source.width * min) / 2, y = (VIEW - source.height * min) / 2, last = null;
+    box.className = "crop-box"; mask.className = "crop-mask";
+    range.className = "crop-zoom" + (zoom > 1 ? "" : " hidden");
+    range.type = "range"; range.min = "0"; range.max = "100"; range.value = "0";
+    range.setAttribute("aria-label", "Масштаб");
+    box.appendChild(source); box.appendChild(mask);
+    host.appendChild(box); host.appendChild(range);
+
+    function draw() {
+      x = Math.min(0, Math.max(x, VIEW - source.width * scale)); // за краем фото пустоты не бывает
+      y = Math.min(0, Math.max(y, VIEW - source.height * scale));
+      source.style.webkitTransform = source.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + scale + ")";
+    }
+    // px, py — точка окна, которая при масштабировании остаётся на месте
+    function zoomTo(value, px, py) {
+      var next = Math.max(min, Math.min(value, min * zoom));
+      x = px - (px - x) * next / scale; y = py - (py - y) * next / scale;
+      scale = next;
+      draw();
+    }
+    function syncRange() { if (zoom > 1) range.value = String(Math.round(Math.log(scale / min) / Math.log(zoom) * 100)); }
+    range.oninput = range.onchange = function () { zoomTo(min * Math.pow(zoom, Number(range.value) / 100), VIEW / 2, VIEW / 2); };
+
+    // середина касания (или курсор) и расстояние между пальцами
+    function point(list) {
+      var rect = box.getBoundingClientRect(), a = list[0], b = list[1] || a;
+      return { x: (a.clientX + b.clientX) / 2 - rect.left, y: (a.clientY + b.clientY) / 2 - rect.top,
+               gap: Math.sqrt(Math.pow(a.clientX - b.clientX, 2) + Math.pow(a.clientY - b.clientY, 2)), count: list.length };
+    }
+    function move(now) {
+      if (!last) return;
+      if (now.gap && last.gap) { zoomTo(scale * now.gap / last.gap, now.x, now.y); syncRange(); }
+      x += now.x - last.x; y += now.y - last.y;
+      last = now;
+      draw();
+    }
+    function touch(event) {
+      event.preventDefault(); // иначе вместе с фото поедет окно
+      if (event.type === "touchmove" && last && last.count === event.touches.length) move(point(event.touches));
+      else last = event.touches.length ? point(event.touches) : null; // добавили или убрали палец — начинаем отсчёт заново
+    }
+    function mouseMove(event) { move(point([event])); }
+    function mouseUp() {
+      last = null;
+      document.removeEventListener("mousemove", mouseMove);
+      document.removeEventListener("mouseup", mouseUp);
+    }
+    box.addEventListener("touchstart", touch);
+    box.addEventListener("touchmove", touch);
+    box.addEventListener("touchend", touch);
+    box.addEventListener("touchcancel", touch);
+    box.addEventListener("mousedown", function (event) {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      last = point([event]);
+      document.addEventListener("mousemove", mouseMove);
+      document.addEventListener("mouseup", mouseUp);
+    });
+    box.addEventListener("wheel", function (event) {
+      event.preventDefault();
+      var at = point([event]);
+      zoomTo(scale * (event.deltaY < 0 ? 1.1 : 1 / 1.1), at.x, at.y); syncRange();
+    });
+    draw();
+
+    return {
+      blob: function () { return cut(source, -x / scale, -y / scale, VIEW / scale); },
+      destroy: function () {
+        mouseUp();
+        if (box.parentNode) box.parentNode.removeChild(box);
+        if (range.parentNode) range.parentNode.removeChild(range);
+        source.width = source.height = 0; // сразу отдаём память canvas
+      }
+    };
+  }
+  // File из <input> → canvas для обрезки
   function prepare(file) {
     if (!file) return Promise.reject(fail("Файл не выбран."));
     if (!file.size) return Promise.reject(fail("Файл пустой. Выберите другое изображение."));
@@ -265,9 +360,9 @@
         if (image.width * image.height > MAX_PIXELS) throw fail("Слишком большое разрешение изображения.");
         var orientation = type === "image/jpeg" ? orientationOf(bytes) : 1;
         return (orientation === 1 ? Promise.resolve(false) : autoRotates()).then(function (auto) {
-          return square(image, auto ? 1 : orientation);
+          return upright(image, auto ? 1 : orientation);
         });
-      }).then(function (blob) { URLS.revokeObjectURL(url); return blob; }, function (e) {
+      }).then(function (canvas) { URLS.revokeObjectURL(url); return canvas; }, function (e) {
         URLS.revokeObjectURL(url);
         throw e.message === "decode" ? fail(broken) : e;
       });
@@ -277,7 +372,7 @@
   window.AvorerAvatars = {
     init: function (value) { options = value; },
     html: html, load: load, refresh: refresh, forget: forget, reset: reset,
-    prepare: prepare, upload: upload, remove: remove,
+    prepare: prepare, cropper: cropper, upload: upload, remove: remove,
     has: function (login) { return !!html(login); }
   };
 }());
