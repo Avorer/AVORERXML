@@ -994,21 +994,21 @@
         if (canManage && m.role !== "owner") {
           if (m.role === "admin") {
             if (myRole === "owner") menuItems.push(
-              '<button class="member-action-menu-item" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button">Снять роль администратора</button>' +
-              '<button class="member-action-menu-item" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" type="button">Назначить модератором</button>');
+              '<button class="member-action-menu-item mm-action" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Снять роль администратора</button>' +
+              '<button class="member-action-menu-item mm-action" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить модератором</button>');
           } else if (m.role === "moderator") {
-            menuItems.push('<button class="member-action-menu-item" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button">Снять роль модератора</button>');
-            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button">Назначить администратором</button>');
+            menuItems.push('<button class="member-action-menu-item mm-action" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Снять роль модератора</button>');
+            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item mm-action" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить администратором</button>');
           } else {
-            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button">Назначить администратором</button>');
-            menuItems.push('<button class="member-action-menu-item" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" type="button">Назначить модератором</button>');
+            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item mm-action" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить администратором</button>');
+            menuItems.push('<button class="member-action-menu-item mm-action" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить модератором</button>');
           }
         }
-        if (canKick && m.role !== "owner" && !(myRole === "admin" && m.role === "admin")) menuItems.push('<button class="member-action-menu-item danger" data-action="kick" data-login="' + escapeHtml(m.login) + '" type="button">Удалить из группы</button>');
-        if (canTransfer && m.role !== "owner") menuItems.push('<button class="member-action-menu-item" data-action="transfer" data-login="' + escapeHtml(m.login) + '" type="button">Передать права владельца</button>');
+        if (canKick && m.role !== "owner" && !(myRole === "admin" && m.role === "admin")) menuItems.push('<button class="member-action-menu-item mm-action danger" data-action="kick" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Удалить из группы</button>');
+        if (canTransfer && m.role !== "owner") menuItems.push('<button class="member-action-menu-item mm-action" data-action="transfer" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Передать права владельца</button>');
         if (menuItems.length) actions = '<div class="member-menu-wrap">' +
           '<button class="member-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Действия с участником ' + escapeHtml(m.login) + '">⋮</button>' +
-          '<div class="member-action-menu hidden">' + menuItems.join("") + '</div></div>';
+          '<div class="member-action-menu hidden" role="menu">' + menuItems.join("") + '</div></div>';
       }
       html += '<div class="member-line"><div class="avatar"' + avatarAttr(m.login) + '>' + avatars.html(m.login) + escapeHtml(m.login.charAt(0).toUpperCase()) + '<span class="' + dotClass({ online: !!m.online }) + '"></span></div>' +
         '<div class="member-text"><div class="member-name">' + escapeHtml(m.login) + roleBadge + '</div>' +
@@ -1104,53 +1104,57 @@
     if (!currentChat || currentChat.type !== "group") return;
     var id = currentChat.id, name = currentChat.name || "";
     var myRole = currentChat.role || "member", adminsOnly = !!currentChat.adminsOnly, avatarUrl = currentChat.avatarUrl || null;
+    var pendingAvatarFile = null, uploadingAvatar = false;
     var settingsSerial;
     var canManage = myRole === "owner" || myRole === "admin";
     var canChangeAvatar = myRole === "owner" || myRole === "admin";
     var canTransfer = myRole === "owner";
     var html = '<div class="profile group-settings-heading"><h3 id="groupSettingsName">' + escapeHtml(name) + '</h3>' +
       '<div class="profile-type">Настройки группы</div></div>' +
-      '<div class="group-section">' +
+      '<div class="group-section group-avatar-section">' +
       '<div class="group-section-title">Аватар группы</div>' +
       '<div class="group-avatar-wrap" id="groupAvatarWrap">' +
       '<div class="group-avatar" id="groupSettingsAvatarImg">' + escapeHtml(String(name).charAt(0).toUpperCase()) + '</div>' +
-      (canChangeAvatar ? '<button class="group-avatar-btn" id="groupAvatarChange" type="button" title="Изменить аватарку">' + icon("photo", 20) + '</button>' : '') +
-      (canChangeAvatar ? '<button class="group-avatar-remove" id="groupAvatarRemove" type="button" title="Удалить аватарку">×</button>' : '') +
-      '<div class="avatar-uploading" id="groupAvatarUploading">Загрузка…</div>' +
-      '<input id="groupAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Аватар группы" style="display:none">' +
       '</div>' +
+      (canChangeAvatar ? '<div class="group-actions group-avatar-actions">' +
+      '<div class="outline-button file-button full"><span>Выбрать изображение</span><input id="groupAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Выбрать изображение"></div>' +
+      '<button id="groupAvatarSave" class="primary-button full" type="button" disabled>Установить фото</button>' +
+      '<button id="groupAvatarRemove" class="outline-button revoke-button full" type="button"' + (avatarUrl ? '' : ' disabled') + '>Удалить аватарку</button>' +
+      '<div id="groupAvatarError" class="error-text" aria-live="polite"></div>' +
+      '</div>' : '') +
       '<div class="account-hint">JPEG, PNG или WebP до 5 МБ.</div>' +
+      '<div class="group-avatar-status" id="groupAvatarUploading">Загрузка…</div>' +
       '</div>' +
       (canManage ? '<div class="group-section">' +
       '<div class="group-section-title">Название группы</div>' +
       '<input id="groupNameInput" class="group-name-input" type="text" maxlength="32" value="' + escapeHtml(name) + '">' +
       '<div id="groupNameError" class="error-text"></div>' +
-      '<button id="groupNameSave" class="primary-button full" type="button">Сохранить название</button>' +
+      '<div class="group-actions"><button id="groupNameSave" class="primary-button full" type="button">Сохранить название</button></div>' +
       '</div>' : '') +
       (canManage ? '<div class="group-section">' +
       '<div class="group-section-title">Права на отправку</div>' +
-      '<div class="admins-only-wrap">' +
-      '<input id="adminsOnlyToggle" type="checkbox" role="switch" aria-label="Писать могут только администраторы и модераторы">' +
-      '<label class="admins-only-label" for="adminsOnlyToggle">Писать могут только администраторы и модераторы</label>' +
+      '<div class="group-actions">' +
+      '<button id="adminsOnlyToggle" class="outline-button full admins-only-toggle' + (adminsOnly ? ' active' : '') + '" type="button" aria-pressed="' + (adminsOnly ? 'true' : 'false') + '">' +
+      '<span>Писать могут только администраторы и модераторы</span><span id="adminsOnlyState" class="admins-only-state">' + (adminsOnly ? 'Включено' : 'Выключено') + '</span></button>' +
       '</div>' +
-      '<div class="admins-only-hint">Обычные участники не смогут отправлять сообщения.</div>' +
+      '<div id="adminsOnlyHint" class="admins-only-hint">' + (adminsOnly ? 'Обычные участники не смогут отправлять сообщения.' : 'Сейчас писать могут все участники.') + '</div>' +
       '</div>' : '') +
       '<div class="group-section">' +
       '<div class="group-section-title">Участники</div>' +
       '<div class="fact"><span class="fact-name">В группе</span><span class="fact-value" id="groupMembersCount">' + (Number(currentChat.count) || 0) + '</span></div>' +
       '<div class="fact"><span class="fact-name">Ваша роль</span><span class="fact-value">' + (roleLabel(myRole) || "Участник") + '</span></div>' +
       (canManage ? '' : '<div class="group-role-note">Управлять настройками могут владелец и администраторы группы.</div>') +
-      '<button id="groupMembersOpen" class="outline-button full group-members-open" type="button">' + (canManage ? 'Управлять участниками' : 'Список участников') + '</button>' +
+      '<div class="group-actions"><button id="groupMembersOpen" class="outline-button full group-members-open" type="button">' + (canManage ? 'Управлять участниками' : 'Список участников') + '</button></div>' +
       '</div>' +
-      (canTransfer ? '<div class="group-section">' +
+      (canTransfer ? '<div class="group-section group-actions">' +
       '<button id="groupTransferOpen" class="outline-button full" type="button">Передать права владельца</button>' +
       '</div>' : '') +
-      '<button id="groupSettingsClose" class="plain-button full" type="button">Закрыть</button>';
+      '<div class="group-actions"><button id="groupSettingsClose" class="plain-button full" type="button">Закрыть</button></div>';
     openModal(html);
     modalView = "groupSettings";
     settingsSerial = modalSerial;
     // загружаем аватар
-    var avatarNode = el("groupSettingsAvatarImg"), imgNode = null, previewUrl = null;
+    var avatarNode = el("groupSettingsAvatarImg"), previewUrl = null;
     var previewURLAPI = window.URL || window.webkitURL;
     modalCleanup = function () {
       if (previewUrl && previewURLAPI && previewURLAPI.revokeObjectURL) previewURLAPI.revokeObjectURL(previewUrl);
@@ -1158,22 +1162,45 @@
     };
     function paintGroupSettingsAvatar() {
       if (!avatarNode) return;
-      var cachedUrl = groupAvatarObjectUrl(id, avatarUrl);
+      var cachedUrl = previewUrl || groupAvatarObjectUrl(id, avatarUrl);
       if (cachedUrl) {
-        if (!imgNode) { imgNode = document.createElement("div"); imgNode.className = "group-avatar-img"; avatarNode.insertBefore(imgNode, avatarNode.firstChild); }
-        imgNode.style.backgroundImage = "url(" + cachedUrl + ")";
+        avatarNode.style.backgroundImage = "url(" + cachedUrl + ")";
+        avatarNode.style.backgroundSize = "cover";
+        avatarNode.style.backgroundPosition = "center";
         text(avatarNode, "");
       } else {
-        if (imgNode && imgNode.parentNode === avatarNode) avatarNode.removeChild(imgNode);
-        imgNode = null;
+        avatarNode.style.backgroundImage = "";
+        avatarNode.style.backgroundSize = "";
+        avatarNode.style.backgroundPosition = "";
         text(avatarNode, String(name).charAt(0).toUpperCase());
       }
+      if (el("groupAvatarRemove")) el("groupAvatarRemove").disabled = uploadingAvatar || !avatarUrl;
+      if (el("groupAvatarSave")) el("groupAvatarSave").disabled = uploadingAvatar || !pendingAvatarFile;
+      if (el("groupAvatarFile")) el("groupAvatarFile").disabled = uploadingAvatar;
     }
-    groupSettingsPainter = paintGroupSettingsAvatar;
+    function paintAdminsOnlyButton() {
+      var button = el("adminsOnlyToggle");
+      if (!button) return;
+      button.className = "outline-button full admins-only-toggle" + (adminsOnly ? " active" : "");
+      button.setAttribute("aria-pressed", adminsOnly ? "true" : "false");
+      text(el("adminsOnlyState"), adminsOnly ? "Включено" : "Выключено");
+      text(el("adminsOnlyHint"), adminsOnly ? "Обычные участники не смогут отправлять сообщения." : "Сейчас писать могут все участники.");
+    }
+    function setAvatarUploading(value) {
+      uploadingAvatar = value;
+      var status = el("groupAvatarUploading");
+      if (status) {
+        status.className = value ? "group-avatar-status show" : "group-avatar-status";
+        text(status, value ? "Загрузка…" : "");
+      }
+      paintGroupSettingsAvatar();
+    }
     function paintAvatar() {
       if (!avatarNode) return;
       paintGroupSettingsAvatar();
     }
+    groupSettingsPainter = paintAvatar;
+    paintAdminsOnlyButton();
     request("open", { chatId: id }).then(function (result) {
       if (modalSerial !== settingsSerial || modalView !== "groupSettings" || !currentChat || currentChat.id !== id || !result.chat) return;
       if (result.chat.role && result.chat.role !== currentChat.role) {
@@ -1186,7 +1213,7 @@
       currentChat.avatarUrl = avatarUrl;
       if (result.chat.adminsOnly !== undefined) {
         adminsOnly = result.chat.adminsOnly; currentChat.adminsOnly = adminsOnly;
-        if (el("adminsOnlyToggle")) el("adminsOnlyToggle").checked = adminsOnly;
+        paintAdminsOnlyButton();
       }
       paintAvatar();
     }).catch(function (e) { if (modalSerial === settingsSerial && modalView === "groupSettings") showError(e); });
@@ -1218,70 +1245,98 @@
         text(errorNode, e.message || "Не удалось изменить название.");
       });
     };
-    if (el("adminsOnlyToggle")) el("adminsOnlyToggle").onchange = function () {
-      var button = el("adminsOnlyToggle");
-      request("updateGroupSettings", { chatId: id, adminsOnly: button.checked }).then(function () {
-        if (modalSerial !== settingsSerial || !currentChat || currentChat.id !== id) return;
-        flash(button.checked ? "Режим включён" : "Режим выключен");
-        currentChat.adminsOnly = button.checked;
+    if (el("adminsOnlyToggle")) el("adminsOnlyToggle").onclick = function () {
+      var button = this, nextValue = !adminsOnly;
+      if (button.disabled) return;
+      button.disabled = true;
+      request("updateGroupSettings", { chatId: id, adminsOnly: nextValue }).then(function () {
+        if (!currentChat || currentChat.id !== id) return;
+        adminsOnly = nextValue;
+        currentChat.adminsOnly = nextValue;
         updateComposerAccess();
         refreshLists();
+        if (modalSerial === settingsSerial && modalView === "groupSettings") {
+          button.disabled = false;
+          paintAdminsOnlyButton();
+        }
+        flash(nextValue ? "Режим ограниченной отправки включён" : "Режим ограниченной отправки выключен");
       }).catch(function (e) {
         if (modalSerial !== settingsSerial || modalView !== "groupSettings") return;
-        button.checked = !button.checked;
+        button.disabled = false;
         if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
         showError(e);
       });
     };
-    if (el("groupAvatarChange")) el("groupAvatarChange").onclick = function () { el("groupAvatarFile").click(); };
     if (el("groupAvatarRemove")) el("groupAvatarRemove").onclick = function () {
       if (!window.confirm("Удалить аватарку группы?")) return;
+      text(el("groupAvatarError"), "");
+      setAvatarUploading(true);
+      text(el("groupAvatarUploading"), "Удаляем…");
       var xhr = new XMLHttpRequest();
       xhr.open("DELETE", apiMediaPath("/media/group-avatar/" + id));
       xhr.setRequestHeader("Authorization", "Bearer " + token);
       xhr.onload = function () {
         if (xhr.status === 401) { signOut("Сессия завершена. Войдите снова."); return; }
         if (modalSerial !== settingsSerial || modalView !== "groupSettings" || !currentChat || currentChat.id !== id) return;
+        setAvatarUploading(false);
         if (xhr.status === 200) {
           clearGroupAvatar(id);
+          pendingAvatarFile = null;
+          if (previewUrl && previewURLAPI && previewURLAPI.revokeObjectURL) previewURLAPI.revokeObjectURL(previewUrl);
+          previewUrl = null;
           avatarUrl = null; currentChat.avatarUrl = null; paintAvatar(); flash("Аватарка удалена"); refreshLists(); syncTitle();
         } else {
           var message = "Не удалось удалить аватарку.";
           try { message = JSON.parse(xhr.responseText).error || message; } catch (e) {}
-          showError(new Error(message));
+          text(el("groupAvatarError"), message);
         }
       };
-      xhr.onerror = function () { if (modalSerial === settingsSerial && modalView === "groupSettings") showError(new Error("Не удалось удалить аватарку.")); };
+      xhr.onerror = function () {
+        if (modalSerial !== settingsSerial || modalView !== "groupSettings") return;
+        setAvatarUploading(false);
+        text(el("groupAvatarError"), "Не удалось удалить аватарку.");
+      };
       xhr.send();
     };
-    el("groupAvatarFile").onchange = function () {
+    if (el("groupAvatarFile")) el("groupAvatarFile").onchange = function () {
       var file = this.files && this.files[0];
       if (!file) return;
       this.value = "";
-      if (file.size > 5 * 1024 * 1024) { showError(new Error("Файл слишком большой. Максимальный размер — 5 МБ.")); return; }
-      if (!/image\/(jpeg|png|webp)/i.test(file.type)) { showError(new Error("Поддерживаются только JPEG, PNG и WebP.")); return; }
+      text(el("groupAvatarError"), "");
+      if (file.size > 5 * 1024 * 1024) { text(el("groupAvatarError"), "Файл слишком большой. Максимальный размер — 5 МБ."); return; }
+      if (!/image\/(jpeg|png|webp)/i.test(file.type)) { text(el("groupAvatarError"), "Поддерживаются только JPEG, PNG и WebP."); return; }
       var URLAPI = previewURLAPI;
-      if (!URLAPI || !URLAPI.createObjectURL) { showError(new Error("Этот браузер не поддерживает предварительный просмотр файла.")); return; }
+      if (!URLAPI || !URLAPI.createObjectURL) { text(el("groupAvatarError"), "Этот браузер не поддерживает предварительный просмотр файла."); return; }
       if (previewUrl && URLAPI.revokeObjectURL) URLAPI.revokeObjectURL(previewUrl);
       previewUrl = URLAPI.createObjectURL(file);
-      if (!imgNode) {
-        imgNode = document.createElement("div"); imgNode.className = "group-avatar-img";
-        avatarNode.insertBefore(imgNode, avatarNode.firstChild);
-      }
-      imgNode.style.backgroundImage = "url(" + previewUrl + ")";
-      text(avatarNode, "");
-      el("groupAvatarUploading").className = "avatar-uploading show";
+      pendingAvatarFile = file;
+      paintAvatar();
+    };
+    if (el("groupAvatarSave")) el("groupAvatarSave").onclick = function () {
+      var file = pendingAvatarFile;
+      if (!file || uploadingAvatar) return;
+      text(el("groupAvatarError"), "");
+      setAvatarUploading(true);
       uploadGroupAvatar(id, file, function (err, url) {
         if (err && err.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
-        if (!err && currentChat && currentChat.id === id) flash("Аватарка группы обновлена");
+        if (!err && currentChat && currentChat.id === id) {
+          clearGroupAvatar(id);
+          currentChat.avatarUrl = url;
+          refreshLists();
+          syncTitle();
+        }
         if (modalSerial !== settingsSerial || modalView !== "groupSettings" || !currentChat || currentChat.id !== id) return;
-        el("groupAvatarUploading").className = "avatar-uploading";
+        setAvatarUploading(false);
         if (err) {
-          paintAvatar();
-          showError(err);
+          text(el("groupAvatarError"), err.message || "Не удалось загрузить аватарку.");
           return;
         }
-        avatarUrl = url; currentChat.avatarUrl = url; paintAvatar(); refreshLists(); syncTitle();
+        avatarUrl = url;
+        pendingAvatarFile = null;
+        if (previewUrl && previewURLAPI && previewURLAPI.revokeObjectURL) previewURLAPI.revokeObjectURL(previewUrl);
+        previewUrl = null;
+        paintAvatar();
+        flash("Аватарка группы обновлена");
       });
     };
     if (el("groupTransferOpen")) el("groupTransferOpen").onclick = function () { closeModal(); openTransferOwnershipModal(id); };
