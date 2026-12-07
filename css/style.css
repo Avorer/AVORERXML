@@ -740,15 +740,20 @@ body.theme-synth .attach-menu { background: #200a35; border-color: #3d1a5e; }
 .att-viewer-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; max-width: 100%; max-height: 100%; margin: auto; }
 .att-viewer-note { position: absolute; top: 50%; left: 0; width: 100%; color: #fff; font-size: 15px; text-align: center; }
 .att-viewer-note:empty { display: none; }
-.att-viewer-close { position: absolute; top: 12px; right: 12px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(255, 255, 255, .12); border-radius: 50%; background: rgba(35, 35, 35, .72); color: #fff; font-size: 27px; line-height: 1; font-weight: 400; -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, .22); box-shadow: 0 2px 8px rgba(0, 0, 0, .22); }
-.att-viewer-close:hover { background: rgba(65, 65, 65, .9); }
-.att-viewer-close:active { background: rgba(90, 90, 90, .95); }
-.att-viewer-nav { position: absolute; top: 50%; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 48px; height: 56px; margin-top: -28px; padding: 0; border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; background: rgba(48, 48, 48, .76); color: #fff; font-size: 34px; line-height: 1; font-weight: 400; -webkit-box-shadow: 0 3px 12px rgba(0, 0, 0, .22); box-shadow: 0 3px 12px rgba(0, 0, 0, .22); cursor: pointer; }
-.att-viewer-nav:hover { background: rgba(75, 75, 75, .92); }
-.att-viewer-nav:active { background: rgba(95, 95, 95, .96); }
+/* Кнопки просмотра: одинаковые круги 44px, значки нарисованы линиями (не текстом), поэтому всегда ровно по центру */
+.att-viewer-close, .att-viewer-nav { position: absolute; display: block; width: 44px; height: 44px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%; background: rgba(35, 35, 35, .78); color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, .25); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.att-viewer-close:hover, .att-viewer-nav:hover { background: rgba(70, 70, 70, .92); }
+.att-viewer-close:active, .att-viewer-nav:active { background: rgba(95, 95, 95, .96); }
+.att-viewer-close { top: 12px; right: 12px; }
+.att-viewer-close:before, .att-viewer-close:after { content: ""; position: absolute; top: 50%; left: 50%; width: 18px; height: 2px; margin: -1px 0 0 -9px; border-radius: 1px; background: #fff; }
+.att-viewer-close:before { -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+.att-viewer-close:after { -webkit-transform: rotate(-45deg); transform: rotate(-45deg); }
+.att-viewer-nav { top: 50%; margin-top: -22px; }
+.att-viewer-nav:before { content: ""; position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; margin-top: -5px; border-top: 2px solid #fff; border-right: 2px solid #fff; -webkit-box-sizing: border-box; box-sizing: border-box; }
 .att-viewer-prev { left: 18px; }
+.att-viewer-prev:before { margin-left: -2px; -webkit-transform: rotate(-135deg); transform: rotate(-135deg); }
 .att-viewer-next { right: 18px; }
+.att-viewer-next:before { margin-left: -9px; -webkit-transform: rotate(45deg); transform: rotate(45deg); }
 .att-viewer-touch .att-viewer-nav { display: none; }
-.att-viewer-touch .att-viewer-close { top: 12px; right: 12px; }
 .att-viewer-count { position: absolute; left: 0; bottom: 14px; width: 100%; color: #fff; font-size: 14px; text-align: center; }
 .att-viewer-count:empty { display: none; }
