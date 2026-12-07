@@ -24,6 +24,13 @@
   if (window.AvorerPush) window.AvorerPush.init({ request: request }); // Web Push: свой код в js/push.js, использует тот же request()
   var avatars = window.AvorerAvatars; // js/avatars.js: HTTP-запросы с тем же токеном сеанса
   avatars.init({ api: API, token: function () { return token; } });
+  // js/media.js: фото и видео в сообщениях; загрузка идёт по HTTP с тем же токеном сеанса, не через WebSocket
+  if (window.AvorerMedia) window.AvorerMedia.init({
+    api: API, token: function () { return token; },
+    notify: function (message) { showError(new Error(message)); },
+    layout: function () { fitInput(); },
+    onAuth: function () { signOut("Сессия завершена. Войдите снова."); }
+  });
 
   function text(node, value) { node.textContent = value == null ? "" : String(value); }
   function show(node) { node.className = node.className.replace(/\bhidden\b/g, "").replace(/^\s+|\s+$/g, ""); }
@@ -228,6 +235,7 @@
     }
     if (!item || !message) return;
     preview = String(message.text || "").replace(/\s+/g, " ");
+    if (!preview && message.attachments && message.attachments.length) preview = "Вложение";
     if (preview.length > 120) preview = preview.slice(0, 120);
     item.lastMessage = preview; item.unread = 0;
     item.lastMessageId = Number(message.id) || top + 1;
@@ -245,7 +253,7 @@
     }
     return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + '>' +
       '<div class="avatar"' + (item.type === "user" ? avatarAttr(item.name) + '>' + avatars.html(item.name) : '>') + (system ? icon(item.type === "info" ? "megaphone" : "bookmark", 30) : escapeHtml(item.name.charAt(0).toUpperCase())) + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div><div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
-      escapeHtml(item.lastMessage || (item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
+      escapeHtml(item.lastMessage || (item.lastMessageId > 0 ? "Вложение" : item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
       '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
   }
   function renderChatList() {
@@ -321,6 +329,7 @@
   function resetHistory() {
     chatVersion += 1; receiptRun += 1;
     closeMessageMenu(); cancelPress();
+    if (window.AvorerMedia) window.AvorerMedia.reset();
     myRead = readSent = 0;
     history = []; knownIds = {}; deletedIds = {}; oldestMessageId = null;
     syncAfter = null; syncRun += 1; window.clearTimeout(syncTimer);
@@ -353,6 +362,7 @@
     else el("messages").innerHTML = htmlFor(history);
     syncDays();
     scheduleRead();
+    if (window.AvorerMedia) window.AvorerMedia.scanSoon();
     return fresh.length;
   }
   // Единственное место, где сообщения исчезают с экрана: убирает их из history, knownIds и разметки без заглушек.
@@ -565,19 +575,20 @@
   }
   function messageHtml(m) {
     var mine = isMine(m), receipt = mine && !(currentChat && currentChat.type === "favorites");
-    var d = new Date(m.time), time = "";
+    var d = new Date(m.time), time = "", media = !!(window.AvorerMedia && window.AvorerMedia.has(m));
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
-    return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + '" data-id="' + Number(m.id) + '">' +
+    return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (media ? ' has-media' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + '</div>' : '') +
-      forwardedHtml(m) + '<div>' + linkify(m.text) + '</div><div class="message-time">' + time +
+      forwardedHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (m.text || !media ? '<div>' + linkify(m.text) + '</div>' : '') + '<div class="message-time">' + time +
       (receipt ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
   }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
   function scrollBottom() { el("messageArea").scrollTop = el("messageArea").scrollHeight; }
   function sendMessage(event) {
     if (event && event.preventDefault) event.preventDefault();
-    var input = el("messageInput"), value = input.value.replace(/^\s+|\s+$/g, "");
-    if (!value || !currentChat || !canSendToChat(currentChat)) return false;
+    var input = el("messageInput"), value = input.value.replace(/^\s+|\s+$/g, ""), media = window.AvorerMedia, files = media ? media.count() : 0;
+    if ((!value && !files) || !currentChat || !canSendToChat(currentChat)) return false;
+    if (media && media.busy()) return false; // файлы ещё загружаются
     var chatId = currentChat.id;
     input.value = "";
     if (window.AvorerEmoji) {
@@ -587,11 +598,28 @@
       } catch (e) {}
     }
     fitInput();
-    request("send", { chatId: chatId, text: value }).then(function (result) {
+    function sent(result) {
       if (currentChat && currentChat.id === chatId && result.message) { addMessages([result.message]); scrollBottom(); scheduleRead(); }
       previewSent(chatId, result.message || { text: value });
       refreshLists();
-    }).catch(function (e) { showError(e); input.value = value; fitInput(); });
+    }
+    if (!files) {
+      request("send", { chatId: chatId, text: value }).then(sent).catch(function (e) { showError(e); input.value = value; fitInput(); });
+      return false;
+    }
+    // с вложениями: сначала файлы по HTTP, потом обычное «send» со списком attachmentIds
+    function failed(e) {
+      if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
+      // текст возвращаем в поле, только если пользователь всё ещё в том же чате и ничего не успел написать
+      if (currentChat && currentChat.id === chatId && !input.value) { input.value = value; fitInput(); }
+      showError(e);
+    }
+    media.upload(function (err, ids, release) {
+      if (err) { failed(err); return; }
+      request("send", { chatId: chatId, text: value, attachmentIds: ids }).then(function (result) {
+        release(true); sent(result);
+      }).catch(function (e) { release(false); failed(e); });
+    });
     return false;
   }
   function loadOlder() {
@@ -1017,8 +1045,12 @@
   // будущие действия («Закрепить», «Переслать», «Удалить») добавляются сюда:
   // { label: "…", danger: false, available: function (message) {…}, run: function (message) {…} }
   var MESSAGE_ACTIONS = [
-    { label: "Скопировать", run: function (message) { copyMessage(message.text); },
-      runMany: function (messages) { var texts = [], i; for (i = 0; i < messages.length; i++) texts.push(messages[i].text); copyMessage(texts.join("\n")); } },
+    { label: "Скопировать", available: function (message) { return !!message.text; }, run: function (message) { copyMessage(message.text); },
+      runMany: function (messages) {
+        var texts = [], i;
+        for (i = 0; i < messages.length; i++) if (messages[i].text) texts.push(messages[i].text); // сообщения только с фото и видео пропускаются
+        if (texts.length) copyMessage(texts.join("\n")); else flash("В выбранных сообщениях нет текста");
+      } },
     // из Инфо канала пересылать нельзя; для нескольких выбранных сообщений порядок сохраняется (selectedMessages идёт по id)
     { label: "Переслать", available: function () { return canForwardFromCurrent(); }, manyAvailable: function () { return canForwardFromCurrent(); },
       run: function (message) { forwardMessages([message]); }, runMany: function (messages) { forwardMessages(messages); } },
@@ -2206,10 +2238,11 @@
   }
   // поле растёт вместе с числом строк, не больше четырёх видимых
   function fitInput() {
-    var extra = (Math.min(4, el("messageInput").value.split("\n").length) - 1) * 21;
+    var rows = (Math.min(4, el("messageInput").value.split("\n").length) - 1) * 21;
+    var extra = rows + (window.AvorerMedia ? window.AvorerMedia.stripHeight() : 0); // полоса с выбранными фото и видео над полем
     var stick = nearBottom(), panel = 0;
     if (window.AvorerEmoji) { try { panel = window.AvorerEmoji.height(); window.AvorerEmoji.layout(62 + extra); } catch (e) { panel = 0; } }
-    el("messageInput").style.height = (45 + extra) + "px";
+    el("messageInput").style.height = (45 + rows) + "px";
     el("sendForm").style.height = (62 + extra) + "px";
     el("messageArea").style.bottom = el("sendForm").className.indexOf("hidden") >= 0 ? "0px" : (62 + extra + panel) + "px";
     if (stick) scrollBottom();
