@@ -435,22 +435,59 @@
     box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Просмотр фото");
     box.innerHTML = '<div class="att-viewer-stage"><img class="att-viewer-img" alt=""><div class="att-viewer-note"></div></div>' +
       '<button type="button" class="att-viewer-close" data-act="close" aria-label="Закрыть">×</button>' +
-      '<button type="button" class="att-viewer-nav att-viewer-prev" data-act="prev" aria-label="Предыдущее фото">‹</button>' +
-      '<button type="button" class="att-viewer-nav att-viewer-next" data-act="next" aria-label="Следующее фото">›</button>' +
       '<div class="att-viewer-count"></div>';
     box.onclick = function (event) {
       var node = event.target, act = "";
       while (node && node !== box) { act = node.getAttribute ? node.getAttribute("data-act") : ""; if (act) break; node = node.parentNode; }
-      if (act === "prev") step(-1); else if (act === "next") step(1); else closeViewer();
+      if (!act && new Date().getTime() - swipedAt < 400) return;   // click после свайпа не должен закрывать просмотр
+      closeViewer();
     };
+    bindSwipe(box);
     document.body.appendChild(box);
     viewer = box;
     return box;
   }
+  // Листание свайпом: пальцем на сенсорном экране, зажатой мышью на компьютере. Touch-события есть и в iOS 9.
+  var SWIPE_MIN = 40, swipedAt = 0;
+  function shift(img, x) { img.style.webkitTransform = img.style.transform = x ? "translate(" + x + "px, 0)" : ""; }
+  function bindSwipe(box) {
+    var drag = null, img = box.getElementsByClassName("att-viewer-img")[0];
+    function start(x, y) { drag = viewerState && viewerState.ids.length > 1 ? { x: x, y: y, dx: 0, dy: 0 } : null; }
+    function move(x, y) {
+      if (!drag) return;
+      drag.dx = x - drag.x; drag.dy = y - drag.y;
+      shift(img, Math.abs(drag.dx) > Math.abs(drag.dy) ? drag.dx : 0);   // фото едет за пальцем
+    }
+    function end() {
+      var d = drag;
+      drag = null; shift(img, 0);
+      if (!d || (Math.abs(d.dx) < 10 && Math.abs(d.dy) < 10)) return;    // обычное нажатие
+      swipedAt = new Date().getTime();
+      if (Math.abs(d.dx) >= SWIPE_MIN && Math.abs(d.dx) > Math.abs(d.dy)) step(d.dx < 0 ? 1 : -1);
+    }
+    function cancel() { drag = null; shift(img, 0); }
+    box.addEventListener("touchstart", function (e) {
+      if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY); else cancel();
+    }, false);
+    box.addEventListener("touchmove", function (e) {
+      e.preventDefault();                                                // чтобы не прокручивалась страница под просмотром
+      if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY);
+    }, false);
+    box.addEventListener("touchend", end, false);
+    box.addEventListener("touchcancel", cancel, false);
+    box.addEventListener("mousedown", function (e) {
+      if (e.button) return;
+      e.preventDefault();                                                // не даём браузеру «потащить» саму картинку
+      start(e.clientX, e.clientY);
+    }, false);
+    box.addEventListener("mousemove", function (e) { move(e.clientX, e.clientY); }, false);
+    box.addEventListener("mouseup", end, false);
+    box.addEventListener("mouseleave", cancel, false);
+  }
   function openViewer(ids, index) {
     var box = ensureViewer();
     viewerState = { ids: ids, index: index };
-    box.className = "att-viewer" + (ids.length > 1 ? " multi" : "");
+    box.className = "att-viewer";
     showImage();
   }
   function showImage() {

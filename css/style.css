@@ -741,9 +741,5 @@ body.theme-synth .attach-menu { background: #200a35; border-color: #3d1a5e; }
 .att-viewer-note { position: absolute; top: 50%; left: 0; width: 100%; color: #fff; font-size: 15px; text-align: center; }
 .att-viewer-note:empty { display: none; }
 .att-viewer-close { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .2); color: #fff; font-size: 30px; line-height: 40px; }
-.att-viewer-nav { display: none; position: absolute; top: 50%; width: 48px; height: 52px; margin-top: -26px; padding: 0; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .2); color: #fff; font-size: 34px; line-height: 46px; }
-.att-viewer.multi .att-viewer-nav { display: block; }
-.att-viewer-prev { left: 8px; }
-.att-viewer-next { right: 8px; }
 .att-viewer-count { position: absolute; left: 0; bottom: 14px; width: 100%; color: #fff; font-size: 14px; text-align: center; }
 .att-viewer-count:empty { display: none; }
