@@ -439,9 +439,9 @@
     box.id = "attViewer"; box.className = "att-viewer hidden" + (desktopViewer ? "" : " att-viewer-touch");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Просмотр фото");
     box.innerHTML = '<div class="att-viewer-stage"><img class="att-viewer-img" alt=""><div class="att-viewer-note"></div></div>' +
-      '<button type="button" class="att-viewer-nav att-viewer-prev" data-act="prev" aria-label="Предыдущее фото">‹</button>' +
-      '<button type="button" class="att-viewer-nav att-viewer-next" data-act="next" aria-label="Следующее фото">›</button>' +
-      '<button type="button" class="att-viewer-close" data-act="close" aria-label="Закрыть">×</button>' +
+      '<button type="button" class="att-viewer-nav att-viewer-prev" data-act="prev" aria-label="Предыдущее фото"></button>' +
+      '<button type="button" class="att-viewer-nav att-viewer-next" data-act="next" aria-label="Следующее фото"></button>' +
+      '<button type="button" class="att-viewer-close" data-act="close" aria-label="Закрыть"></button>' +
       '<div class="att-viewer-count"></div>';
     box.onclick = function (event) {
       var node = event.target, act = "";
