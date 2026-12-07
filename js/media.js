@@ -212,6 +212,11 @@
     var menu = el("attachMenu"), button = el("attachButton");
     if (!menu || !button) return;
     menuOpen = !!on;
+    // Глобальный touchstart на iOS включает :active у всех элементов, и список чатов начинает подсвечиваться при прокрутке.
+    // Поэтому слушаем нажатия мимо меню только пока оно открыто.
+    document.removeEventListener("touchstart", onOutside, false);
+    document.removeEventListener("mousedown", onOutside, false);
+    if (menuOpen) { document.addEventListener("touchstart", onOutside, false); document.addEventListener("mousedown", onOutside, false); }
     menu.className = "attach-menu" + (menuOpen ? "" : " hidden");
     button.setAttribute("aria-expanded", menuOpen ? "true" : "false");
     button.className = "attach-button" + (menuOpen ? " active" : "") + (busy() ? " attach-disabled" : "");
@@ -646,8 +651,6 @@
         setMenu(!menuOpen);
       };
     }
-    document.addEventListener("touchstart", onOutside, false);
-    document.addEventListener("mousedown", onOutside, false);
     if (strip) strip.onclick = onStripClick;
     if (messages) { messages.addEventListener("click", onMessagesClick, false); messages.addEventListener("keydown", onMessagesKey, false); }
     if (area) area.addEventListener("scroll", function () { scanSoon(150); }, false);
