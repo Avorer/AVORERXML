@@ -244,7 +244,8 @@
   }
   function loadGroupAvatar(chatId, path) {
     var key = String(chatId), cached = groupAvatars[key];
-    if (!path || cached && cached.path === path && (cached.url || cached.busy)) return;
+    // после неудачи (404, обрыв связи) не долбим сервер при каждой перерисовке списка: повтор не раньше чем через минуту
+    if (!path || cached && cached.path === path && (cached.url || cached.busy || cached.failedAt && new Date().getTime() - cached.failedAt < 60000)) return;
     if (cached && cached.url) {
       var URLAPI = window.URL || window.webkitURL;
       if (URLAPI && URLAPI.revokeObjectURL) URLAPI.revokeObjectURL(cached.url);
@@ -264,6 +265,7 @@
     var xhr = new XMLHttpRequest(), URLAPI = window.URL || window.webkitURL, run = item.epoch;
     if (!URLAPI || !URLAPI.createObjectURL) {
       groupAvatars[item.key].busy = false;
+      groupAvatars[item.key].failedAt = new Date().getTime();
       return;
     }
     groupAvatarActive += 1;
@@ -281,6 +283,7 @@
       if (run !== groupAvatarEpoch || !entry || entry.path !== item.path) return;
       entry.busy = false;
       if (xhr.status === 401) { signOut("Сессия завершена. Войдите снова."); return; }
+      if (xhr.status !== 200 || !xhr.response) entry.failedAt = new Date().getTime();
       if (xhr.status === 200 && xhr.response) {
         url = URLAPI.createObjectURL(xhr.response);
         entry.url = url;
@@ -294,7 +297,10 @@
     };
     xhr.onerror = function () {
       finished();
-      if (run === groupAvatarEpoch && groupAvatars[item.key] && groupAvatars[item.key].path === item.path) groupAvatars[item.key].busy = false;
+      if (run === groupAvatarEpoch && groupAvatars[item.key] && groupAvatars[item.key].path === item.path) {
+        groupAvatars[item.key].busy = false;
+        groupAvatars[item.key].failedAt = new Date().getTime();
+      }
     };
     xhr.ontimeout = xhr.onerror;
     xhr.send();
@@ -812,6 +818,7 @@
           if (modalView === "groupSettings") groupSettingsModal();
           updateComposerAccess();
         } else {
+          if (data.chat.avatarUrl !== undefined) clearGroupAvatar(data.chat.id); // аватар другой группы мог смениться: старый blob из кэша убираем
           refreshLists();
           syncTitle();
         }
@@ -933,7 +940,7 @@
           closeModal();
           closeChat();
           refreshLists();
-        }).catch(function (e) { if (modalView === "groupSettings") showError(e); });
+        }).catch(showError);
       };
     }
   }
@@ -1102,7 +1109,7 @@
     if (!id) return;
     if (!window.confirm("Передать права владельца группе «" + currentChat.name + "» участнику " + login + "?")) return;
     request("transferGroupOwnership", { chatId: id, login: login }).then(function () {
-      flash("Владелец группы: " + escapeHtml(login));
+      flash("Владелец группы: " + login);
       if ((modalView === "members" || modalView === "groupSettings") && membersChatId === id) loadMembers();
       refreshLists();
       syncTitle();
@@ -1119,6 +1126,8 @@
     var myRole = currentChat.role || "member", adminsOnly = !!currentChat.adminsOnly, avatarUrl = currentChat.avatarUrl || null;
     var groupCropper = null, avatarPick = 0, uploadingAvatar = false;
     var settingsSerial;
+    // окно перерисовывается при событиях сервера: не теряем название, которое человек уже печатает
+    var nameDraft = modalView === "groupSettings" && el("groupNameInput") ? el("groupNameInput").value : null;
     var canManage = myRole === "owner" || myRole === "admin";
     var canChangeAvatar = myRole === "owner" || myRole === "admin";
     var html = '<div class="profile group-settings-heading"><h3 id="groupSettingsName">' + escapeHtml(name) + '</h3>' +
@@ -1215,22 +1224,9 @@
     }
     groupSettingsPainter = paintAvatar;
     paintAdminsOnlyButton();
-    request("open", { chatId: id }).then(function (result) {
-      if (modalSerial !== settingsSerial || modalView !== "groupSettings" || !currentChat || currentChat.id !== id || !result.chat) return;
-      if (result.chat.role && result.chat.role !== currentChat.role) {
-        currentChat.role = result.chat.role;
-        updateComposerAccess();
-        groupSettingsModal();
-        return;
-      }
-      avatarUrl = result.chat.avatarUrl || null;
-      currentChat.avatarUrl = avatarUrl;
-      if (result.chat.adminsOnly !== undefined) {
-        adminsOnly = result.chat.adminsOnly; currentChat.adminsOnly = adminsOnly;
-        paintAdminsOnlyButton();
-      }
-      paintAvatar();
-    }).catch(function (e) { if (modalSerial === settingsSerial && modalView === "groupSettings") showError(e); });
+    if (nameDraft !== null && el("groupNameInput")) el("groupNameInput").value = nameDraft;
+    // роль, аватар и режим отправки уже есть в currentChat (их обновляют «open» и событие group_updated); историю чата заново не качаем
+    paintAvatar();
     el("groupSettingsClose").onclick = closeModal;
     membersChatId = id;
     membersList = [];
@@ -1389,39 +1385,6 @@
     };
     xhr.onerror = function () { cb(new Error("Не удалось загрузить аватарку. Проверьте соединение.")); };
     xhr.send(blob);
-  }
-  function openTransferOwnershipModal(chatId) {
-    request("members", { chatId: chatId }).then(function (result) {
-      var members = result.members || [], html = '<h3>Передать права владельца</h3><div class="member-list">', i, m;
-      for (i = 0; i < members.length; i++) {
-        m = members[i];
-        if (m.login.toLowerCase() === myLogin.toLowerCase()) continue;
-        html += '<div class="member-line"><div class="avatar"' + avatarAttr(m.login) + '>' + avatars.html(m.login) + escapeHtml(m.login.charAt(0).toUpperCase()) + '</div>' +
-          '<div class="member-text"><div class="member-name">' + escapeHtml(m.login) + '</div><div class="member-status">' + (roleLabel(m.role) || "Участник") + '</div></div>' +
-          '<button class="member-chat" type="button" data-login="' + escapeHtml(m.login) + '" title="Выбрать">' + icon("user", 20) + '</button></div>';
-      }
-      html += '</div><div id="transferError" class="error-text"></div><button id="transferCancel" class="plain-button full" type="button">Отмена</button>';
-      openModal(html);
-      var buttons = el("modalContent").getElementsByClassName("member-chat");
-      for (i = 0; i < buttons.length; i++) buttons[i].onclick = function () {
-        var login = this.getAttribute("data-login");
-        if (!window.confirm("Передать права владельца участнику " + login + "?")) return;
-        request("transferGroupOwnership", { chatId: chatId, login: login }).then(function () {
-          flash("Владелец группы: " + escapeHtml(login));
-          closeModal();
-          if (modalView === "members" && membersChatId === chatId) loadMembers();
-          refreshLists();
-          syncTitle();
-        }).catch(function (e) {
-          if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
-          text(el("transferError"), e.message || "Не удалось передать права владельца.");
-        });
-      };
-      el("transferCancel").onclick = closeModal;
-      avatars.refresh(el("modalContent"));
-    }).catch(function (e) {
-      showError(e);
-    });
   }
 
   /* ---------- прочтение сообщений ---------- */
