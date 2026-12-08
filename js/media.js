@@ -11,7 +11,7 @@
   var TILE_SIDE = 360, STRIP_SIDE = 128, THUMB_LONG = 1280;
   var PARALLEL = 2;                 // одновременных загрузок фото в ленту: старые устройства не тянут больше
   var IMAGE_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
-  var VIDEO_TYPES = { "video/mp4": 1, "video/webm": 1 };
+  var VIDEO_TYPES = { "video/mp4": 1, "video/webm": 1, "video/quicktime": 1 };   // quicktime — видео .mov с iPhone и Mac
   var URLS = window.URL || window.webkitURL;
 
   var options = null;
@@ -53,7 +53,7 @@
     if (VIDEO_TYPES.hasOwnProperty(type)) return "video";
     if (!type) {
       if (/\.(jpe?g|png|webp)$/i.test(name)) return "image";
-      if (/\.(mp4|webm)$/i.test(name)) return "video";
+      if (/\.(mp4|webm|mov)$/i.test(name)) return "video";
     }
     return null;
   }
@@ -143,7 +143,7 @@
       file = files[i];
       if (items.length >= FILES_MAX) { problems.push("В одном сообщении можно отправить не больше " + FILES_MAX + " файлов."); break; }
       kind = kindOf(file);
-      if (!kind) { problems.push("«" + shortName(file.name) + "»: формат не поддерживается. Подходят фото JPEG, PNG, WebP и видео MP4, WebM."); continue; }
+      if (!kind) { problems.push("«" + shortName(file.name) + "»: формат не поддерживается. Подходят фото JPEG, PNG, WebP и видео MP4, MOV, WebM."); continue; }
       if (!file.size) { problems.push("«" + shortName(file.name) + "»: файл пустой."); continue; }
       limit = kind === "image" ? IMAGE_MAX : VIDEO_MAX;
       if (file.size > limit) { problems.push("«" + shortName(file.name) + "»: " + (kind === "image" ? "фото больше 20 МБ." : "видео больше 90 МБ.")); continue; }
