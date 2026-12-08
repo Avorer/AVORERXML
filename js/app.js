@@ -1780,7 +1780,7 @@
     if (!readers.length) return html + '<div class="mm-empty">Пока никто не просмотрел</div>';
     html += '<div class="mm-readers">';
     for (i = 0; i < readers.length; i++) {
-      html += '<div class="mm-reader"><div class="avatar">' + escapeHtml(String(readers[i]).charAt(0).toUpperCase()) + '</div><div class="mm-name">' + escapeHtml(readers[i]) + '</div>' +
+      html += '<div class="mm-reader"><div class="avatar"' + avatarAttr(readers[i]) + '>' + avatars.html(readers[i]) + escapeHtml(String(readers[i]).charAt(0).toUpperCase()) + '</div><div class="mm-name">' + escapeHtml(readers[i]) + '</div>' +
         '<button class="mm-chat" type="button" data-login="' + escapeHtml(readers[i]) + '" title="Открыть личный чат" aria-label="Открыть личный чат с ' + escapeHtml(readers[i]) + '">' + icon("chat") + '</button></div>';
     }
     return html + '</div>';
@@ -1808,6 +1808,7 @@
     for (i = 0; i < actions.length; i++) html += '<button class="mm-action' + (many ? ' first' : '') + (actions[i].danger ? ' danger' : '') + '" type="button" role="menuitem">' +
       escapeHtml(actions[i].label) + (many ? ' (' + list.length + ')' : '') + '</button>';
     menu.innerHTML = html;
+    avatars.refresh(menu); // аватарки просмотревших: из кэша сразу, остальные подгрузятся
     var buttons = menu.getElementsByClassName("mm-action");
     for (i = 0; i < buttons.length; i++) buttons[i].onclick = (function (action, items) {
       return function () { closeMessageMenu(); if (items.length > 1) action.runMany(items); else action.run(items[0]); };
