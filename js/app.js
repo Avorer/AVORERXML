@@ -1007,7 +1007,7 @@
         if (canManage && m.role !== "owner") {
           if (m.role === "admin") {
             if (myRole === "owner") menuItems.push(
-              '<button class="member-action-menu-item mm-action" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Снять роль администратора</button>' +
+              '<button class="member-action-menu-item mm-action" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Снять роль админа</button>' +
               '<button class="member-action-menu-item mm-action" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить модератором</button>');
           } else if (m.role === "moderator") {
             menuItems.push('<button class="member-action-menu-item mm-action" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Снять роль модератора</button>');
@@ -1158,7 +1158,7 @@
       '<div class="fact"><span class="fact-name">Ваша роль</span><span class="fact-value">' + (roleLabel(myRole) || "Участник") + '</span></div>' +
       (canManage ? '' : '<div class="group-role-note">Управлять настройками могут владелец и администраторы группы.</div>') +
       '</div>' +
-      '<div class="group-actions"><button id="groupSettingsClose" class="plain-button full" type="button">Закрыть</button></div>';
+      '<div class="group-actions"><button id="groupSettingsClose" class="notify-btn notify-on system-info-close" type="button">Закрыть</button></div>';
     openModal(html);
     modalView = "groupSettings";
     settingsSerial = modalSerial;
