@@ -186,8 +186,7 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 /* маленькая отметка в списке чатов */
 .chat-admin-badge { position: absolute; top: 9px; right: 9px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: rgba(51, 144, 236, .16); color: #3987c8; }
 .chat-admin-badge svg { display: block; fill: currentColor; stroke: currentColor; }
-.chat-item.selected .chat-admin-badge { width: 20px; height: 20px; border: 1px solid rgba(35, 104, 158, .28); background: #fff; color: #23689e; }
-.chat-item.selected .chat-admin-badge svg { width: 11px; height: 11px; }
+.chat-item.selected .chat-admin-badge { border: 1px solid rgba(35, 104, 158, .28); background: #fff; color: #23689e; }
 /* ---------- действия с участником ---------- */
 .member-menu-wrap { position: relative; -webkit-flex: 0 0 40px; flex: 0 0 40px; margin-left: 6px; }
 .member-menu-button { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(127, 127, 127, .13); color: inherit; font-size: 24px; line-height: 1; }
