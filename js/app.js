@@ -208,7 +208,7 @@
         next.push({
           id: groups[i].id, chatId: groups[i].id,
           type: "group", name: groups[i].name, count: groups[i].count,
-          role: groups[i].role, adminsOnly: groups[i].adminsOnly, avatarUrl: groups[i].avatarUrl,
+          role: groups[i].role, adminsOnly: groups[i].adminsOnly, membersCanInvite: groups[i].membersCanInvite, avatarUrl: groups[i].avatarUrl,
           unread: Number(groups[i].unread) || 0,
           lastMessageId: Number(groups[i].lastMessageId) || 0,
           lastMessageAt: Number(groups[i].lastMessageAt) || 0,
@@ -808,6 +808,7 @@
           if (data.chat.avatarUrl !== undefined && data.chat.avatarUrl !== currentChat.avatarUrl) clearGroupAvatar(data.chat.id);
           currentChat.name = data.chat.name || currentChat.name;
           currentChat.adminsOnly = data.chat.adminsOnly !== undefined ? data.chat.adminsOnly : currentChat.adminsOnly;
+          currentChat.membersCanInvite = data.chat.membersCanInvite !== undefined ? data.chat.membersCanInvite : currentChat.membersCanInvite;
           currentChat.avatarUrl = data.chat.avatarUrl !== undefined ? data.chat.avatarUrl : currentChat.avatarUrl;
           currentChat.role = data.chat.role !== undefined ? data.chat.role : currentChat.role;
           text(el("chatTitle"), currentChat.name);
@@ -816,6 +817,7 @@
           refreshLists();
           if (modalView === "members" && membersChatId === data.chat.id) loadMembers();
           if (modalView === "groupSettings") groupSettingsModal();
+          else if (modalView === "chatInfo") chatInfoModal(); // права могли измениться: кнопки окна пересчитываем
           updateComposerAccess();
         } else {
           if (data.chat.avatarUrl !== undefined) clearGroupAvatar(data.chat.id); // аватар другой группы мог смениться: старый blob из кэша убираем
@@ -908,6 +910,10 @@
     var label = roleLabel(role);
     return label ? '<span class="role-badge ' + escapeHtml(role) + '">' + roleIcon(role, 12) + '<span>' + label + '</span></span>' : "";
   }
+  // владелец, администратор и модератор управляют приглашениями всегда; обычный участник — только если это включено в настройках группы
+  function isGroupManager(chat) { var role = chat && chat.role; return role === "owner" || role === "admin" || role === "moderator"; }
+  function canInviteToGroup(chat) { return isGroupManager(chat) || !!(chat && chat.membersCanInvite); }
+  function canListInvites(chat) { var role = chat && chat.role; return role === "owner" || role === "admin"; } // список и отзыв ссылок сервер даёт только им
   function actionButton(id, className, iconName, label) {
     return '<button id="' + id + '" class="' + className + '" type="button">' + icon(iconName) + '<span>' + label + '</span></button>';
   }
@@ -923,22 +929,23 @@
       avatarContent + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
       '<div class="profile-type">' + (group ? 'Групповой чат' : 'Личный диалог') + '</div></div>';
     if (group) {
-      html += '<div class="action-list">' + actionButton("inviteMember", "modal-action", "invite", "Пригласить участника") +
+      html += '<div class="action-list">' + (canInviteToGroup(currentChat) ? actionButton("inviteMember", "modal-action", "invite", "Пригласить участника") : '') +
         actionButton("showMembers", "modal-action", "members", "Список участников") +
-        actionButton("groupSettings", "modal-action", "gear", "Управление группой") +
-        actionButton("showInvites", "modal-action", "link", "Ссылки-приглашения") + '</div>' +
+        (isGroupManager(currentChat) ? actionButton("groupSettings", "modal-action", "gear", "Управление группой") : '') +
+        (canInviteToGroup(currentChat) ? actionButton("showInvites", "modal-action", "link", "Ссылки-приглашения") : '') + '</div>' +
         actionButton("leaveGroup", "danger-button", "leave", "Покинуть группу");
     } else {
       html += actionButton("deleteDialog", "danger-button", "trash", "Удалить переписку у обоих") +
         '<div class="danger-note">Сообщения исчезнут у вас и у собеседника. Восстановить их нельзя.</div>';
     }
     openModal(html);
+    if (group) modalView = "chatInfo";
     avatars.refresh(el("modalContent"));
     if (group) {
-      el("inviteMember").onclick = inviteModal;
+      if (el("inviteMember")) el("inviteMember").onclick = inviteModal;
       el("showMembers").onclick = function () { membersModal(currentChat.id); };
-      el("groupSettings").onclick = function () { closeModal(); groupSettingsModal(); };
-      el("showInvites").onclick = function () { invitesModal(currentChat.id); };
+      if (el("groupSettings")) el("groupSettings").onclick = function () { closeModal(); groupSettingsModal(); };
+      if (el("showInvites")) el("showInvites").onclick = function () { invitesModal(currentChat.id); };
       el("leaveGroup").onclick = function () {
         if (!window.confirm("Покинуть эту группу?")) return;
         request("leave", { chatId: currentChat.id }).then(function () { closeModal(); closeChat(); refreshLists(); }).catch(showError);
@@ -1133,8 +1140,10 @@
   /* ---------- настройки группы ---------- */
   function groupSettingsModal() {
     if (!currentChat || currentChat.type !== "group") return;
+    // обычному участнику настроек не показываем: вместо них окно группы (оно же открывается по нажатию на шапку чата)
+    if (!isGroupManager(currentChat)) { chatInfoModal(); return; }
     var id = currentChat.id, name = currentChat.name || "";
-    var myRole = currentChat.role || "member", adminsOnly = !!currentChat.adminsOnly, avatarUrl = currentChat.avatarUrl || null;
+    var myRole = currentChat.role || "member", adminsOnly = !!currentChat.adminsOnly, membersCanInvite = !!currentChat.membersCanInvite, avatarUrl = currentChat.avatarUrl || null;
     var groupCropper = null, avatarPick = 0, uploadingAvatar = false;
     var settingsSerial;
     // окно перерисовывается при событиях сервера: не теряем название, которое человек уже печатает
@@ -1173,10 +1182,18 @@
       '<div id="adminsOnlyHint" class="admins-only-hint">' + (adminsOnly ? 'Участники не смогут отправлять сообщения.' : 'Сейчас писать могут все участники.') + '</div>' +
       '</div>' : '') +
       '<div class="group-section">' +
+      '<div class="group-section-title">Приглашения</div>' +
+      '<div class="group-actions">' +
+      '<button id="membersInviteToggle" class="outline-button full admins-only-toggle' + (membersCanInvite ? ' active' : '') + '" type="button" aria-pressed="' + (membersCanInvite ? 'true' : 'false') + '">' +
+      '<span>Обычные участники могут приглашать</span><span id="membersInviteState" class="admins-only-state">' + (membersCanInvite ? 'Включено' : 'Выключено') + '</span></button>' +
+      '</div>' +
+      '<div id="membersInviteHint" class="admins-only-hint">' + (membersCanInvite ? 'Все участники могут создавать ссылки-приглашения и добавлять людей по нику.' : 'Приглашать могут только владелец, администраторы и модераторы.') + '</div>' +
+      '</div>' +
+      '<div class="group-section">' +
       '<div class="group-section-title">Участники</div>' +
       '<div class="fact"><span class="fact-name">В группе</span><span class="fact-value" id="groupMembersCount">' + (Number(currentChat.count) || 0) + '</span></div>' +
       '<div class="fact"><span class="fact-name">Ваша роль</span><span class="fact-value">' + (roleLabel(myRole) || "Участник") + '</span></div>' +
-      (canManage ? '' : '<div class="group-role-note">Управлять настройками могут владелец и администраторы группы.</div>') +
+      (canManage ? '' : '<div class="group-role-note">Название, аватар и права на отправку меняют владелец и администраторы группы.</div>') +
       '</div>' +
       '<div class="group-actions"><button id="groupSettingsClose" class="notify-btn notify-on system-info-close" type="button">Закрыть</button></div>';
     openModal(html);
@@ -1219,6 +1236,14 @@
       button.setAttribute("aria-pressed", adminsOnly ? "true" : "false");
       text(el("adminsOnlyState"), adminsOnly ? "Включено" : "Выключено");
       text(el("adminsOnlyHint"), adminsOnly ? "Участники не смогут отправлять сообщения." : "Сейчас писать могут все участники.");
+    }
+    function paintMembersInviteButton() {
+      var button = el("membersInviteToggle");
+      if (!button) return;
+      button.className = "outline-button full admins-only-toggle" + (membersCanInvite ? " active" : "");
+      button.setAttribute("aria-pressed", membersCanInvite ? "true" : "false");
+      text(el("membersInviteState"), membersCanInvite ? "Включено" : "Выключено");
+      text(el("membersInviteHint"), membersCanInvite ? "Все участники могут создавать ссылки-приглашения и добавлять людей по нику." : "Приглашать могут только владелец, администраторы и модераторы.");
     }
     function setAvatarUploading(value) {
       uploadingAvatar = value;
@@ -1280,6 +1305,27 @@
           paintAdminsOnlyButton();
         }
         flash(nextValue ? "Режим ограниченной отправки включён" : "Режим ограниченной отправки выключен");
+      }).catch(function (e) {
+        if (modalSerial !== settingsSerial || modalView !== "groupSettings") return;
+        button.disabled = false;
+        if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
+        showError(e);
+      });
+    };
+    if (el("membersInviteToggle")) el("membersInviteToggle").onclick = function () {
+      var button = this, nextValue = !membersCanInvite;
+      if (button.disabled) return;
+      button.disabled = true;
+      request("updateGroupSettings", { chatId: id, membersCanInvite: nextValue }).then(function () {
+        if (!currentChat || currentChat.id !== id) return;
+        membersCanInvite = nextValue;
+        currentChat.membersCanInvite = nextValue;
+        refreshLists();
+        if (modalSerial === settingsSerial && modalView === "groupSettings") {
+          button.disabled = false;
+          paintMembersInviteButton();
+        }
+        flash(nextValue ? "Обычные участники теперь могут приглашать" : "Приглашать могут только владелец, администраторы и модераторы");
       }).catch(function (e) {
         if (modalSerial !== settingsSerial || modalView !== "groupSettings") return;
         button.disabled = false;
@@ -2054,6 +2100,7 @@
     if (modalView.indexOf("invite") === 0 && invitesChatId === chatId) closeModal();
   }
   function invitesModal(chatId) {
+    if (currentChat && currentChat.id === chatId && !canListInvites(currentChat)) { invitesCreateOnlyModal(chatId); return; }
     openModal('<h3>Ссылки-приглашения</h3><button id="createInviteOpen" class="primary-button full" type="button">Создать ссылку</button>' +
       '<div id="inviteListError" class="error-text" aria-live="polite"></div><div id="inviteList"><div class="invite-empty">Загрузка…</div></div>' +
       '<button id="invitesBack" class="plain-button" type="button">Назад</button>');
@@ -2061,6 +2108,15 @@
     el("createInviteOpen").onclick = function () { createInviteModal(chatId); };
     el("invitesBack").onclick = function () { backToGroup(chatId); };
     loadInvites(chatId);
+  }
+  // модератор или обычный участник (когда ему разрешили приглашать) может создать ссылку, но не видит список и не отзывает ссылки
+  function invitesCreateOnlyModal(chatId) {
+    openModal('<h3>Ссылки-приглашения</h3><button id="createInviteOpen" class="primary-button full" type="button">Создать ссылку</button>' +
+      '<div class="account-hint">Созданную ссылку можно отправить любому человеку. Список ссылок и их отзыв доступны владельцу и администраторам.</div>' +
+      '<button id="invitesBack" class="plain-button" type="button">Назад</button>');
+    modalView = "invites-basic"; invitesChatId = chatId;
+    el("createInviteOpen").onclick = function () { createInviteModal(chatId); };
+    el("invitesBack").onclick = function () { backToGroup(chatId); };
   }
   function loadInvites(chatId) {
     var serial = modalSerial;
@@ -2147,7 +2203,7 @@
   }
   function createdInviteModal(chatId, invite) {
     openModal('<h3>Ссылка готова</h3>' + linkBlock("New") + '<div class="invite-card">' + fact("Создана", formatDate(invite.createdAt)) + limitFacts(invite) + '</div>' +
-      '<button id="createdDone" class="plain-button" type="button">К списку ссылок</button>');
+      '<button id="createdDone" class="plain-button" type="button">' + (currentChat && currentChat.id === chatId && !canListInvites(currentChat) ? 'Готово' : 'К списку ссылок') + '</button>');
     modalView = "invite-created"; invitesChatId = chatId;
     bindLink("New", invite.url);
     el("createdDone").onclick = function () { invitesModal(chatId); };
