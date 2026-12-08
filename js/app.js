@@ -382,7 +382,7 @@
     } else if (system) avatarHtml = '>' + icon(item.type === "info" ? "megaphone" : "bookmark", 30);
     else avatarHtml = '>' + escapeHtml(item.name.charAt(0).toUpperCase());
     var adminRole = item.type === "group" && (item.role === "owner" || item.role === "admin" || item.role === "moderator") ? roleLabel(item.role) : "";
-    var adminBadge = adminRole ? '<span class="chat-admin-badge" title="Ваша роль: ' + adminRole + '" aria-label="Ваша роль: ' + adminRole + '" role="img">' + icon("star", 9) + '</span>' : "";
+    var adminBadge = adminRole ? '<span class="chat-admin-badge ' + item.role + '" title="Ваша роль: ' + adminRole + '" aria-label="Ваша роль: ' + adminRole + '" role="img">' + roleIcon(item.role, 12) + '</span>' : "";
     return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + '>' +
       '<div class="avatar' + avatarClass + '"' + avatarHtml + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div>' + adminBadge + '<div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
       escapeHtml(item.lastMessage || (item.lastMessageId > 0 ? "Вложение" : item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
@@ -721,7 +721,7 @@
     var role = currentChat && currentChat.type === "group" ? roleLabel(m.senderRole) : "";
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
     return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (media ? ' has-media' : '') + '" data-id="' + Number(m.id) + '">' +
-      (!mine && currentChat && currentChat.type === "group" || mine && role ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + (role ? '<span class="role-badge ' + escapeHtml(m.senderRole) + '">' + role + '</span>' : '') + '</div>' : '') +
+      (!mine && currentChat && currentChat.type === "group" || mine && role ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + (role ? roleBadgeHtml(m.senderRole) : '') + '</div>': '') +
       forwardedHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (m.text || !media ? '<div>' + linkify(m.text) + '</div>' : '') + '<div class="message-time">' + time +
       (receipt ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
   }
@@ -890,12 +890,23 @@
     info: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01",
     bookmark: "M6 4h12v17l-6-4-6 4z",
     megaphone: "M3 11v2a2 2 0 002 2h2l2 5h3l-2-5M7 11l11-5v12L7 13zM18 8a3 3 0 010 6",
+    crown: "M3 8l4.6 4.2L12 5l4.4 7.2L21 8l-1.8 10.2H4.8z M5.5 21h13",
+    shield: "M12 3l7.5 3v5.4c0 4.4-3.1 8-7.5 9.6-4.4-1.6-7.5-5.2-7.5-9.6V6z",
+    shieldCheck: "M12 3l7.5 3v5.4c0 4.4-3.1 8-7.5 9.6-4.4-1.6-7.5-5.2-7.5-9.6V6z M8.8 12l2.4 2.4 4-4.6",
     star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
     forward: "M15 14l5-5-5-5M20 9H9a5 5 0 00-5 5v6"
   };
   function icon(name, size) {
     size = size || 22;
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></svg>';
+  }
+  // значок роли: у владельца корона, у администратора щит, у модератора щит с галочкой
+  function roleIcon(role, size) {
+    return icon(role === "owner" ? "crown" : role === "admin" ? "shield" : "shieldCheck", size);
+  }
+  function roleBadgeHtml(role) {
+    var label = roleLabel(role);
+    return label ? '<span class="role-badge ' + escapeHtml(role) + '">' + roleIcon(role, 12) + '<span>' + label + '</span></span>' : "";
   }
   function actionButton(id, className, iconName, label) {
     return '<button id="' + id + '" class="' + className + '" type="button">' + icon(iconName) + '<span>' + label + '</span></button>';
@@ -1005,7 +1016,7 @@
       status = m.lastSeen === undefined && !m.online ? "не в сети" : presenceText(m);
       var isMe = m.login.toLowerCase() === myLogin.toLowerCase();
       var label = roleLabel(m.role);
-      var roleBadge = label ? '<span class="role-badge ' + escapeHtml(m.role) + '">' + label + '</span>' : "";
+      var roleBadge = label ? roleBadgeHtml(m.role) : "";
       var actions = "", menuItems = [];
       if (!isMe) {
         var canManage = myRole === "owner" || myRole === "admin";
