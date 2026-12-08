@@ -293,6 +293,7 @@
           paintChatInfoAvatar();
         }
         if (modalView === "groupSettings") paintGroupSettingsAvatar();
+        if (modalView === "join") paintJoinAvatar(item.key);
       }
     };
     xhr.onerror = function () {
@@ -304,6 +305,12 @@
     };
     xhr.ontimeout = xhr.onerror;
     xhr.send();
+  }
+  // окно приглашения открылось раньше, чем пришла картинка: подставляем её, когда загрузилась
+  function paintJoinAvatar(key) {
+    var node = el("joinAvatar"), entry = groupAvatars[key];
+    if (!node || node.getAttribute("data-chat") !== key || !entry || !entry.url) return;
+    node.innerHTML = '<div class="group-avatar-img" style="background-image:url(' + entry.url + ')"></div>';
   }
   function clearGroupAvatars() {
     var key, URLAPI = window.URL || window.webkitURL;
@@ -2240,7 +2247,10 @@
     });
   }
   function groupProfile(chat, subtitle) {
-    return '<div class="profile"><div class="avatar profile-avatar group">' + escapeHtml(String(chat.name || "X").charAt(0).toUpperCase()) + '</div><h3>' +
+    // аватарку группы отдаёт сервер по действующей ссылке-приглашению (путь с ?invite=…), поэтому она видна ещё до вступления
+    var initial = escapeHtml(String(chat.name || "X").charAt(0).toUpperCase());
+    return '<div class="profile"><div id="joinAvatar" class="avatar profile-avatar group profile-group-avatar" data-chat="' + Number(chat.id) + '">' +
+      (groupAvatarMarkup(chat.id, chat.avatarUrl) || initial) + '</div><h3>' +
       escapeHtml(chat.name) + '</h3><div class="profile-type">' + escapeHtml(subtitle) + '</div></div>';
   }
   function showInviteInfo(invite, info) {
