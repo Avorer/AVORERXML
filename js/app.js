@@ -1150,7 +1150,7 @@
       '<button id="adminsOnlyToggle" class="outline-button full admins-only-toggle' + (adminsOnly ? ' active' : '') + '" type="button" aria-pressed="' + (adminsOnly ? 'true' : 'false') + '">' +
       '<span>Писать могут только администраторы и модераторы</span><span id="adminsOnlyState" class="admins-only-state">' + (adminsOnly ? 'Включено' : 'Выключено') + '</span></button>' +
       '</div>' +
-      '<div id="adminsOnlyHint" class="admins-only-hint">' + (adminsOnly ? 'Обычные участники не смогут отправлять сообщения.' : 'Сейчас писать могут все участники.') + '</div>' +
+      '<div id="adminsOnlyHint" class="admins-only-hint">' + (adminsOnly ? 'Участники не смогут отправлять сообщения.' : 'Сейчас писать могут все участники.') + '</div>' +
       '</div>' : '') +
       '<div class="group-section">' +
       '<div class="group-section-title">Участники</div>' +
@@ -1198,7 +1198,7 @@
       button.className = "outline-button full admins-only-toggle" + (adminsOnly ? " active" : "");
       button.setAttribute("aria-pressed", adminsOnly ? "true" : "false");
       text(el("adminsOnlyState"), adminsOnly ? "Включено" : "Выключено");
-      text(el("adminsOnlyHint"), adminsOnly ? "Обычные участники не смогут отправлять сообщения." : "Сейчас писать могут все участники.");
+      text(el("adminsOnlyHint"), adminsOnly ? "Участники не смогут отправлять сообщения." : "Сейчас писать могут все участники.");
     }
     function setAvatarUploading(value) {
       uploadingAvatar = value;
