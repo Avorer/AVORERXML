@@ -2103,7 +2103,7 @@
     if (currentChat && currentChat.id === chatId && !canListInvites(currentChat)) { invitesCreateOnlyModal(chatId); return; }
     openModal('<h3>Ссылки-приглашения</h3><button id="createInviteOpen" class="primary-button full" type="button">Создать ссылку</button>' +
       '<div id="inviteListError" class="error-text" aria-live="polite"></div><div id="inviteList"><div class="invite-empty">Загрузка…</div></div>' +
-      '<button id="invitesBack" class="plain-button" type="button">Назад</button>');
+      '<button id="invitesBack" class="notify-btn notify-on system-info-close" type="button">Назад</button>');
     modalView = "invites"; invitesChatId = chatId;
     el("createInviteOpen").onclick = function () { createInviteModal(chatId); };
     el("invitesBack").onclick = function () { backToGroup(chatId); };
@@ -2113,7 +2113,7 @@
   function invitesCreateOnlyModal(chatId) {
     openModal('<h3>Ссылки-приглашения</h3><button id="createInviteOpen" class="primary-button full" type="button">Создать ссылку</button>' +
       '<div class="account-hint">Созданную ссылку можно отправить любому человеку. Список ссылок и их отзыв доступны владельцу и администраторам.</div>' +
-      '<button id="invitesBack" class="plain-button" type="button">Назад</button>');
+      '<button id="invitesBack" class="notify-btn notify-on system-info-close" type="button">Назад</button>');
     modalView = "invites-basic"; invitesChatId = chatId;
     el("createInviteOpen").onclick = function () { createInviteModal(chatId); };
     el("invitesBack").onclick = function () { backToGroup(chatId); };
@@ -2184,7 +2184,7 @@
       '<label for="inviteUses">Сколько раз можно вступить</label>' + selectHtml("inviteUses", USES_CHOICES) +
       '<button id="createInviteSubmit" class="primary-button full" type="button">Создать ссылку</button>' +
       '<div id="createInviteError" class="error-text" aria-live="polite"></div>' +
-      '<button id="createInviteBack" class="plain-button" type="button">Назад</button>');
+      '<button id="createInviteBack" class="notify-btn notify-on system-info-close" type="button">Назад</button>');
     modalView = "invite-create"; invitesChatId = chatId;
     el("createInviteBack").onclick = function () { invitesModal(chatId); };
     el("createInviteSubmit").onclick = function () {
@@ -2203,7 +2203,7 @@
   }
   function createdInviteModal(chatId, invite) {
     openModal('<h3>Ссылка готова</h3>' + linkBlock("New") + '<div class="invite-card">' + fact("Создана", formatDate(invite.createdAt)) + limitFacts(invite) + '</div>' +
-      '<button id="createdDone" class="plain-button" type="button">' + (currentChat && currentChat.id === chatId && !canListInvites(currentChat) ? 'Готово' : 'К списку ссылок') + '</button>');
+      '<button id="createdDone" class="notify-btn notify-on system-info-close" type="button">' + (currentChat && currentChat.id === chatId && !canListInvites(currentChat) ? 'Готово' : 'К списку ссылок') + '</button>');
     modalView = "invite-created"; invitesChatId = chatId;
     bindLink("New", invite.url);
     el("createdDone").onclick = function () { invitesModal(chatId); };
