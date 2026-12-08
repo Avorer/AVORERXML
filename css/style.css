@@ -111,6 +111,8 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 /* ---------- окна «⋮»: карточка чата и участники ---------- */
 .profile { margin-bottom: 16px; padding-top: 6px; text-align: center; }
 .profile .profile-avatar { float: none; width: 76px; height: 76px; line-height: 76px; margin: 0 auto 10px; font-size: 30px; }
+.profile .profile-group-avatar { overflow: hidden; }
+.profile .profile-group-avatar .group-avatar-img { width: 100%; height: 100%; border: 0; -webkit-box-shadow: none; box-shadow: none; }
 .avatar.group { background: #7b72e9; background: -webkit-linear-gradient(top, #a79bf5, #6c61df); background: linear-gradient(to bottom, #a79bf5, #6c61df); }
 .modal-card .profile h3 { margin: 0 12px 2px; }
 .profile-type { color: #8d969c; font-size: 14px; }
@@ -128,7 +130,7 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 .member-line { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 8px 6px; border-bottom: 1px solid #eceef0; }
 .member-line:last-child { border-bottom: 0; }
 .member-line .avatar { -webkit-flex-shrink: 0; flex-shrink: 0; }
-.member-text { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; }
+.member-text { -webkit-flex: 1 1 0%; flex: 1 1 0%; width: 0; min-width: 0; }
 .member-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .member-status { color: #8d969c; font-size: 13px; }
 .member-status.online { color: #2fa844; }
@@ -174,7 +176,7 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 .ping.poor i:nth-child(1) { background: #e53935; }
 
 /* ---------- статусы присутствия ---------- */
-.member-chat { -webkit-flex-shrink: 0; flex-shrink: 0; width: 40px; height: 40px; margin-left: 8px; padding: 0; border: 0; border-radius: 50%; background: rgba(51, 144, 236, .13); color: #3390ec; }
+.member-chat { -webkit-flex: 0 0 40px; flex: 0 0 40px; width: 40px; height: 40px; margin-left: 8px; padding: 0; border: 0; border-radius: 50%; background: rgba(51, 144, 236, .13); color: #3390ec; }
 .member-chat:active { background: rgba(51, 144, 236, .3); }
 .member-you { -webkit-flex-shrink: 0; flex-shrink: 0; width: 40px; margin-left: 8px; text-align: center; opacity: .55; font-size: 13px; }
 
@@ -188,8 +190,8 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 .chat-admin-badge svg { display: block; fill: currentColor; stroke: currentColor; }
 .chat-item.selected .chat-admin-badge { border: 1px solid rgba(35, 104, 158, .28); background: #fff; color: #23689e; }
 /* ---------- действия с участником ---------- */
-.member-menu-wrap { position: relative; -webkit-flex: 0 0 40px; flex: 0 0 40px; margin-left: 6px; }
-.member-menu-button { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(127, 127, 127, .13); color: inherit; font-size: 24px; line-height: 1; }
+.member-menu-wrap { position: relative; width: 40px; min-width: 40px; -webkit-flex: 0 0 40px; flex: 0 0 40px; margin-left: 6px; }
+.member-menu-button { display: block; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(127, 127, 127, .13); color: inherit; font-size: 24px; line-height: 40px; text-align: center; }
 .member-menu-button:active { background: rgba(127, 127, 127, .25); }
 .member-action-menu { position: absolute; z-index: 25; top: 42px; right: 0; max-height: 60vh; }
 .member-action-menu-item:first-child { border-top: 0; }
@@ -623,7 +625,7 @@ body.theme-synth .theme-toggle { border-color: #3d1a5e; }
 
 /* «Включить» и «Отключить» уведомления: одна геометрия, различается только цвет */
 /* два класса: иначе margin: 0 у .notify-btn ниже по файлу отменяет отступ */
-.notify-btn.system-info-close { margin-top: 14px; }
+.notify-btn.system-info-close { display: block; margin-top: 14px; line-height: 50px; text-align: center; }
 .notify-btn { -webkit-box-sizing: border-box; box-sizing: border-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 100%; height: 52px; margin: 0; padding: 0 14px; border: 1px solid; border-radius: 12px; font-family: inherit; font-size: 16px; font-weight: 700; line-height: 20px; text-align: center; cursor: pointer; }
 .notify-btn svg { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 22px; height: 22px; margin: 0 12px 0 0; }
 .notify-btn span { display: block; }

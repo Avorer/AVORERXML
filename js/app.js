@@ -285,7 +285,10 @@
         url = URLAPI.createObjectURL(xhr.response);
         entry.url = url;
         renderChatList();
-        if (currentChat && String(currentChat.id) === item.key) paintChatAvatar();
+        if (currentChat && String(currentChat.id) === item.key) {
+          paintChatAvatar();
+          paintChatInfoAvatar();
+        }
         if (modalView === "groupSettings") paintGroupSettingsAvatar();
       }
     };
@@ -319,6 +322,12 @@
   function groupAvatarMarkup(chatId, path) {
     var url = groupAvatarObjectUrl(chatId, path);
     return url ? '<div class="group-avatar-img" style="background-image:url(' + url + ')"></div>' : "";
+  }
+  function paintChatInfoAvatar() {
+    var node = el("chatInfoAvatar"), avatar;
+    if (!node || !currentChat || currentChat.type !== "group") return;
+    avatar = groupAvatarMarkup(currentChat.id, currentChat.avatarUrl);
+    node.innerHTML = avatar || escapeHtml(String(currentChat.name || "X").charAt(0).toUpperCase());
   }
   // Начальный порядок: Инфо канал, затем Избранные. Как только появилась переписка
   // в личном чате, группе или Избранных, системные чаты участвуют в общей сортировке наравне с остальными.
@@ -888,8 +897,12 @@
     if (!currentChat) return;
     if (isSystemChat(currentChat)) { systemInfoModal(); return; }
     var group = currentChat.type === "group";
-    var html = '<div class="profile"><div class="avatar profile-avatar' + (group ? ' group"' : '"' + avatarAttr(currentChat.name)) + '>' +
-      escapeHtml((currentChat.name || "X").charAt(0).toUpperCase()) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
+    var initial = escapeHtml((currentChat.name || "X").charAt(0).toUpperCase());
+    var avatarClass = 'avatar profile-avatar' + (group ? ' group profile-group-avatar' : '');
+    var avatarAttrs = group ? ' id="chatInfoAvatar"' : avatarAttr(currentChat.name);
+    var avatarContent = group ? groupAvatarMarkup(currentChat.id, currentChat.avatarUrl) || initial : initial;
+    var html = '<div class="profile"><div class="' + avatarClass + '"' + avatarAttrs + '>' +
+      avatarContent + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
       '<div class="profile-type">' + (group ? 'Групповой чат' : 'Личный диалог') + '</div></div>';
     if (group) {
       html += '<div class="action-list">' + actionButton("inviteMember", "modal-action", "invite", "Пригласить участника") +
@@ -998,9 +1011,9 @@
               '<button class="member-action-menu-item mm-action" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить модератором</button>');
           } else if (m.role === "moderator") {
             menuItems.push('<button class="member-action-menu-item mm-action" data-action="demote" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Снять роль модератора</button>');
-            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item mm-action" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить администратором</button>');
+            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item mm-action" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить админом</button>');
           } else {
-            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item mm-action" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить администратором</button>');
+            if (myRole === "owner") menuItems.push('<button class="member-action-menu-item mm-action" data-action="promote-admin" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить админом</button>');
             menuItems.push('<button class="member-action-menu-item mm-action" data-action="promote-moderator" data-login="' + escapeHtml(m.login) + '" type="button" role="menuitem">Назначить модератором</button>');
           }
         }
@@ -1995,6 +2008,11 @@
     if (e.code === "no_chat") return "Группа больше недоступна.";
     return e.message || "Не удалось выполнить действие.";
   }
+  function showInvitePermissionError(e) {
+    if (!e || e.code !== "forbidden") return false;
+    showError(new Error("Недостаточно прав для этого действия."));
+    return true;
+  }
   function formatDate(ms) {
     var d = new Date(ms);
     return pad(d.getDate()) + "." + pad(d.getMonth() + 1) + "." + d.getFullYear() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
@@ -2078,6 +2096,7 @@
       renderInvites(chatId, result.invites || []);
     }).catch(function (e) {
       if (serial !== modalSerial) return;
+      if (showInvitePermissionError(e)) return;
       text(el("inviteListError"), inviteErrorText(e));
       el("inviteList").innerHTML = '<button id="invitesRetry" class="outline-button" type="button">Повторить</button>';
       el("invitesRetry").onclick = function () { invitesModal(chatId); };
@@ -2117,6 +2136,7 @@
     }).catch(function (e) {
       if (serial !== modalSerial) return;
       button.disabled = false;
+      if (showInvitePermissionError(e)) return;
       // возможно, ссылку уже отозвал другой участник — перечитываем список и оставляем причину на экране
       request("listInvites", { chatId: chatId }).then(function (result) {
         if (serial === modalSerial) renderInvites(chatId, result.invites || []);
@@ -2146,6 +2166,7 @@
         if (serial === modalSerial) createdInviteModal(chatId, result);
       }).catch(function (e) {
         if (serial !== modalSerial) return;
+        if (showInvitePermissionError(e)) return;
         button.disabled = false; text(el("createInviteError"), inviteErrorText(e));
       });
     };
