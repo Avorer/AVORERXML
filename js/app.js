@@ -1108,7 +1108,6 @@
     var settingsSerial;
     var canManage = myRole === "owner" || myRole === "admin";
     var canChangeAvatar = myRole === "owner" || myRole === "admin";
-    var canTransfer = myRole === "owner";
     var html = '<div class="profile group-settings-heading"><h3 id="groupSettingsName">' + escapeHtml(name) + '</h3>' +
       '<div class="profile-type">Настройки группы</div></div>' +
       '<div class="group-section group-avatar-section">' +
@@ -1145,11 +1144,7 @@
       '<div class="fact"><span class="fact-name">В группе</span><span class="fact-value" id="groupMembersCount">' + (Number(currentChat.count) || 0) + '</span></div>' +
       '<div class="fact"><span class="fact-name">Ваша роль</span><span class="fact-value">' + (roleLabel(myRole) || "Участник") + '</span></div>' +
       (canManage ? '' : '<div class="group-role-note">Управлять настройками могут владелец и администраторы группы.</div>') +
-      '<div class="group-actions"><button id="groupMembersOpen" class="outline-button full group-members-open" type="button">' + (canManage ? 'Управлять участниками' : 'Список участников') + '</button></div>' +
       '</div>' +
-      (canTransfer ? '<div class="group-section group-actions">' +
-      '<button id="groupTransferOpen" class="outline-button full" type="button">Передать права владельца</button>' +
-      '</div>' : '') +
       '<div class="group-actions"><button id="groupSettingsClose" class="plain-button full" type="button">Закрыть</button></div>';
     openModal(html);
     modalView = "groupSettings";
@@ -1224,7 +1219,6 @@
       paintAvatar();
     }).catch(function (e) { if (modalSerial === settingsSerial && modalView === "groupSettings") showError(e); });
     el("groupSettingsClose").onclick = closeModal;
-    if (el("groupMembersOpen")) el("groupMembersOpen").onclick = function () { membersModal(id); };
     membersChatId = id;
     membersList = [];
     loadMembers();
@@ -1357,7 +1351,6 @@
         flash("Аватарка группы обновлена");
       });
     };
-    if (el("groupTransferOpen")) el("groupTransferOpen").onclick = function () { closeModal(); openTransferOwnershipModal(id); };
   }
   function paintGroupSettingsAvatar() {
     if (groupSettingsPainter) groupSettingsPainter();
