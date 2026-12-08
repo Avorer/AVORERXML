@@ -181,14 +181,28 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 .member-you { -webkit-flex-shrink: 0; flex-shrink: 0; width: 40px; margin-left: 8px; text-align: center; opacity: .55; font-size: 13px; }
 
 /* ---------- значки ролей ---------- */
-.role-badge { display: inline-block; min-height: 16px; padding: 1px 6px; border: 1px solid rgba(127, 127, 127, .22); border-radius: 8px; background: rgba(127, 127, 127, .1); color: inherit; font-size: 11px; font-weight: 500; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
-.role-badge.owner { border-color: rgba(229, 57, 53, .25); background: rgba(229, 57, 53, .1); }
-.role-badge.admin { border-color: rgba(51, 144, 236, .25); background: rgba(51, 144, 236, .1); }
-.role-badge.moderator { border-color: rgba(123, 114, 233, .25); background: rgba(123, 114, 233, .1); }
-/* маленькая отметка в списке чатов */
-.chat-admin-badge { position: absolute; top: 9px; right: 9px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: rgba(51, 144, 236, .16); color: #3987c8; }
-.chat-admin-badge svg { display: block; fill: currentColor; stroke: currentColor; }
-.chat-item.selected .chat-admin-badge { border: 1px solid rgba(35, 104, 158, .28); background: #fff; color: #23689e; }
+/* значки ролей: у каждой роли своя иконка и свой цвет (владелец — золото, администратор — синий, модератор — фиолетовый) */
+.role-badge { display: inline-block; margin-left: 6px; padding: 1px 7px 1px 5px; border: 1px solid rgba(127, 127, 127, .3); border-radius: 9px; background: rgba(127, 127, 127, .12); color: inherit; font-size: 11px; font-weight: 600; line-height: 14px; vertical-align: 1px; white-space: nowrap; }
+.role-badge svg { display: inline-block; width: 12px; height: 12px; margin: -2px 3px 0 0; vertical-align: middle; stroke-width: 2.2; }
+.role-badge span { vertical-align: middle; }
+.role-badge.owner { border-color: rgba(224, 160, 20, .5); background: rgba(240, 180, 40, .16); color: #c98a06; }
+.role-badge.admin { border-color: rgba(51, 144, 236, .45); background: rgba(51, 144, 236, .14); color: #3388e0; }
+.role-badge.moderator { border-color: rgba(138, 120, 240, .5); background: rgba(138, 120, 240, .16); color: #7d6ae8; }
+body.dark .role-badge.owner, body.theme-green .role-badge.owner, body.theme-amber .role-badge.owner, body.theme-white .role-badge.owner, body.theme-synth .role-badge.owner { color: #f2bd45; }
+body.dark .role-badge.admin, body.theme-green .role-badge.admin, body.theme-amber .role-badge.admin, body.theme-white .role-badge.admin, body.theme-synth .role-badge.admin { color: #6cb4f5; }
+body.dark .role-badge.moderator, body.theme-green .role-badge.moderator, body.theme-amber .role-badge.moderator, body.theme-white .role-badge.moderator, body.theme-synth .role-badge.moderator { color: #aa9cf7; }
+/* значок роли на строке чата в списке: круглая плашка с иконкой */
+.chat-admin-badge { position: absolute; top: 9px; right: 9px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 20px; height: 20px; border: 1px solid rgba(51, 144, 236, .4); border-radius: 50%; background: rgba(51, 144, 236, .15); color: #3388e0; }
+.chat-admin-badge svg { display: block; stroke-width: 2.2; }
+.chat-admin-badge.owner { border-color: rgba(224, 160, 20, .5); background: rgba(240, 180, 40, .2); color: #c98a06; }
+.chat-admin-badge.moderator { border-color: rgba(138, 120, 240, .5); background: rgba(138, 120, 240, .18); color: #7d6ae8; }
+body.dark .chat-admin-badge.owner, body.theme-green .chat-admin-badge.owner, body.theme-amber .chat-admin-badge.owner, body.theme-white .chat-admin-badge.owner, body.theme-synth .chat-admin-badge.owner { color: #f2bd45; }
+body.dark .chat-admin-badge.admin, body.theme-green .chat-admin-badge.admin, body.theme-amber .chat-admin-badge.admin, body.theme-white .chat-admin-badge.admin, body.theme-synth .chat-admin-badge.admin { color: #6cb4f5; }
+body.dark .chat-admin-badge.moderator, body.theme-green .chat-admin-badge.moderator, body.theme-amber .chat-admin-badge.moderator, body.theme-white .chat-admin-badge.moderator, body.theme-synth .chat-admin-badge.moderator { color: #aa9cf7; }
+.chat-item.selected .chat-admin-badge { border-color: rgba(255, 255, 255, .55); background: #fff; }
+.chat-item.selected .chat-admin-badge.admin { color: #23689e; }
+.chat-item.selected .chat-admin-badge.owner { color: #b07a05; }
+.chat-item.selected .chat-admin-badge.moderator { color: #5f4fd0; }
 /* ---------- действия с участником ---------- */
 .member-menu-wrap { position: relative; width: 40px; min-width: 40px; -webkit-flex: 0 0 40px; flex: 0 0 40px; margin-left: 6px; }
 .member-menu-button { display: block; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(127, 127, 127, .13); color: inherit; font-size: 24px; line-height: 40px; text-align: center; }
