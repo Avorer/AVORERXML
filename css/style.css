@@ -337,6 +337,7 @@ body.dark .chat-item.selected body.dark .receipt.read { color: #6ab3f3; }
 .ok-text { min-height: 20px; margin-top: 10px; text-align: center; color: #2e7d32; font-size: 14px; }
 .ok-text:empty { display: none; }
 .account-hint { margin: 10px 2px 0; color: #8d969c; font-size: 13px; line-height: 1.35; }
+.account-hint.ai-hint { text-align: center; margin: 10px 12px 0; }
 .swatch { display: inline-block; width: 20px; height: 20px; margin-right: 12px; vertical-align: -4px; border: 4px solid; border-radius: 50%; }
 .swatch-light { background: #3390ec; border-color: #fff; -webkit-box-shadow: 0 0 0 1px #c4c9cc; box-shadow: 0 0 0 1px #c4c9cc; }
 .swatch-dark { background: #3390ec; border-color: #17212b; -webkit-box-shadow: 0 0 0 1px #707579; box-shadow: 0 0 0 1px #707579; }

@@ -990,7 +990,7 @@
     if (ai) {
       openModal('<div class="profile"><div class="avatar profile-avatar system ai">' + icon("robot", 38) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
         '<div class="profile-type">ИИ-ассистент · личный чат</div></div>' +
-        '<div class="account-hint">Задавайте вопросы обычными сообщениями: ассистент отвечает прямо в этом чате.</div>' +
+        '<div class="account-hint ai-hint">Задавайте вопросы обычными сообщениями: ассистент отвечает прямо в этом чате.</div>' +
         '<button id="systemInfoOk" class="notify-btn notify-on system-info-close" type="button">Закрыть</button>');
       el("systemInfoOk").onclick = closeModal;
       return;
