@@ -3,7 +3,7 @@
    Ещё воркер принимает Web Push: показывает «Новое сообщение от …» (без текста сообщения) и по нажатию открывает нужный чат.
    Стратегия: сначала сеть, при её отсутствии — копия из кэша. Так обновления сайта приходят сразу.
    Написан без async/await, чтобы работать в старых Chrome/Android WebView. */
-var CACHE = "avorerxml-shell-v36";
+var CACHE = "avorerxml-shell-v37";
 var SHELL = ["./", "index.html", "css/style.css?v=57", "js/config.js", "js/push.js?v=1", "js/emoji.js?v=3", "js/avatars.js?v=2", "js/media.js?v=7", "js/app.js?v=62",
              "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
@@ -59,6 +59,7 @@ self.addEventListener("push", function (event) {
   if (!data || data.type !== "message" || data.chatId === undefined || data.chatId === null || data.chatId === "") return;
 
   var sender = typeof data.senderName === "string" && data.senderName ? data.senderName.slice(0, 64) : "пользователя";
+  if (sender.toLowerCase() === "axmlai") sender = "ИИ Асистент";   // служебный логин ассистента людям не показываем
   var icon = new URL("icons/icon-192.png", self.registration.scope).href;   // существующий значок проекта; отдельного монохромного badge в проекте нет
 
   event.waitUntil(
