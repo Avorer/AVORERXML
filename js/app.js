@@ -174,6 +174,11 @@
     if (listTimer) return;
     listTimer = window.setTimeout(function () { listTimer = null; if (token) refreshLists(); }, 300);
   }
+  // ИИ Асистент приходит обычным личным диалогом (isAiChat: true); старый сервер отдаёт его как «axmlai» без флага
+  var AI_LOGIN = "axmlai", AI_NAME = "ИИ Асистент";
+  function isAiDialog(d) {
+    return !!d && (d.isAiChat === true || String(d.login || d.name || "").toLowerCase() === AI_LOGIN);
+  }
   function refreshLists() {
     var run = ++listRun;
     var jobs = [request("dialogs", {}), request("groups", {})];
@@ -188,6 +193,18 @@
             id: "sys:" + dialogs[i].type, chatId: dialogs[i].id,
             type: dialogs[i].type, name: dialogs[i].type === "info" ? "Информационный канал" : (dialogs[i].name || "Избранные"),
             canForwardTo: dialogs[i].type === "favorites" && dialogs[i].canForwardTo !== false,
+            unread: Number(dialogs[i].unread) || 0,
+            lastMessageId: Number(dialogs[i].lastMessageId) || 0,
+            lastMessageAt: Number(dialogs[i].lastMessageAt) || 0,
+            lastMessage: dialogs[i].lastMessage || ""
+          });
+          continue;
+        }
+        if (isAiDialog(dialogs[i])) {
+          // обычный чат без закрепления: порядок задаёт chatOrder по активности, как у всех
+          next.push({
+            id: "user:" + AI_LOGIN, chatId: dialogs[i].id,
+            type: "user", name: AI_NAME, login: AI_LOGIN, isAi: true,
             unread: Number(dialogs[i].unread) || 0,
             lastMessageId: Number(dialogs[i].lastMessageId) || 0,
             lastMessageAt: Number(dialogs[i].lastMessageAt) || 0,
@@ -372,10 +389,12 @@
     if (currentChat) {
       if (system) current = currentChat.id === item.chatId;
       else if (item.type === "group") current = currentChat.id === item.id;
-      else current = currentChat.type === "dm" && currentChat.name === item.name;
+      else if (item.isAi) current = currentChat.type === "dm" && currentChat.isAi === true;
+      else current = currentChat.type === "dm" && !currentChat.isAi && currentChat.name === item.name;
     }
     var avatarHtml = "", avatarClass = "";
-    if (item.type === "user") avatarHtml = avatarAttr(item.name) + '>' + escapeHtml(item.name.charAt(0).toUpperCase()) + avatars.html(item.name);
+    if (item.isAi) { avatarHtml = '>' + icon("robot", 30); avatarClass = " system ai"; }
+    else if (item.type === "user") avatarHtml = avatarAttr(item.name) + '>' + escapeHtml(item.name.charAt(0).toUpperCase()) + avatars.html(item.name);
     else if (item.type === "group" && item.avatarUrl) {
       avatarClass = ' group-avatar-img-wrap';
       avatarHtml = '>' + (groupAvatarMarkup(item.id, item.avatarUrl) || escapeHtml(item.name.charAt(0).toUpperCase()));
@@ -383,8 +402,8 @@
     else avatarHtml = '>' + escapeHtml(item.name.charAt(0).toUpperCase());
     var adminRole = item.type === "group" && (item.role === "owner" || item.role === "admin" || item.role === "moderator") ? roleLabel(item.role) : "";
     var adminBadge = adminRole ? '<span class="chat-admin-badge ' + item.role + '" title="Ваша роль: ' + adminRole + '" aria-label="Ваша роль: ' + adminRole + '" role="img">' + roleIcon(item.role, 12) + '</span>' : "";
-    return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + '>' +
-      '<div class="avatar' + avatarClass + '"' + avatarHtml + (item.type === "user" ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div>' + adminBadge + '<div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
+    return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + (item.isAi ? ' data-login="' + AI_LOGIN + '"' : '') + '>' +
+      '<div class="avatar' + avatarClass + '"' + avatarHtml + (item.type === "user" && !item.isAi ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div>' + adminBadge + '<div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
       escapeHtml(item.lastMessage || (item.lastMessageId > 0 ? "Вложение" : item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
       '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
   }
@@ -410,7 +429,7 @@
     var type = this.getAttribute("data-type"), name = this.getAttribute("data-name"), id = this.getAttribute("data-id");
     if (type === "info" || type === "favorites") openSystemChat(Number(this.getAttribute("data-chat")));
     else if (type === "group") openGroup(id, name);
-    else openDm(name);
+    else openDm(this.getAttribute("data-login") || name);
   }
   function openDm(login) {
     request("openDm", { login: login }).then(function (result) { openChatResult(result); }).catch(showError);
@@ -429,6 +448,7 @@
     resetHistory();
     currentChat = result.chat; canLoadMore = !!result.more;
     if (currentChat.type === "info") currentChat.name = "Информационный канал";
+    if (currentChat.type === "dm" && isAiDialog(currentChat)) { currentChat.isAi = true; currentChat.login = AI_LOGIN; currentChat.name = AI_NAME; }
     text(el("chatTitle"), currentChat.name || "Чат");
     updateSubtitle();
     paintChatAvatar();
@@ -448,12 +468,13 @@
   function avatarAttr(login) { return ' data-avatar="' + escapeHtml(login) + '"'; }
   function paintChatAvatar() {
     var node = el("chatAvatar");
-    if (isSystemChat(currentChat)) node.innerHTML = icon(currentChat.type === "info" ? "megaphone" : "bookmark", 28);
+    if (currentChat.isAi) node.innerHTML = icon("robot", 28);
+    else if (isSystemChat(currentChat)) node.innerHTML = icon(currentChat.type === "info" ? "megaphone" : "bookmark", 28);
     else if (currentChat.type === "group" && currentChat.avatarUrl) {
       node.innerHTML = groupAvatarMarkup(currentChat.id, currentChat.avatarUrl) || escapeHtml((currentChat.name || "X").charAt(0).toUpperCase());
     } else text(node, (currentChat.name || "X").charAt(0).toUpperCase());
-    node.className = "avatar" + (isSystemChat(currentChat) ? " system " + currentChat.type : (currentChat.type === "group" ? " group-avatar-img-wrap chat-avatar-clickable" : ""));
-    if (currentChat.type === "dm") {
+    node.className = "avatar" + (currentChat.isAi ? " system ai" : isSystemChat(currentChat) ? " system " + currentChat.type : (currentChat.type === "group" ? " group-avatar-img-wrap chat-avatar-clickable" : ""));
+    if (currentChat.type === "dm" && !currentChat.isAi) {
       node.setAttribute("data-avatar", currentChat.name);
       node.insertAdjacentHTML("afterbegin", avatars.html(currentChat.name));
       avatars.load(currentChat.name, 60000); // открыли чат: проверяем, не сменил ли собеседник фото
@@ -891,6 +912,7 @@
     bell: "M18 16v-5a6 6 0 10-12 0v5l-2 2h16zM10 21h4",
     info: "M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-5M12 8h.01",
     bookmark: "M6 4h12v17l-6-4-6 4z",
+    robot: "M5 9h14a1 1 0 011 1v8a1 1 0 01-1 1H5a1 1 0 01-1-1v-8a1 1 0 011-1zM12 9V5M12 3.5h.01M9 13.5h.01M15 13.5h.01M9 16.5h6M2 13v3M22 13v3",
     megaphone: "M3 11v2a2 2 0 002 2h2l2 5h3l-2-5M7 11l11-5v12L7 13zM18 8a3 3 0 010 6",
     crown: "M3 8l4.6 4.2L12 5l4.4 7.2L21 8l-1.8 10.2H4.8z M5.5 21h13",
     shield: "M12 3l7.5 3v5.4c0 4.4-3.1 8-7.5 9.6-4.4-1.6-7.5-5.2-7.5-9.6V6z",
@@ -919,7 +941,7 @@
   }
   function chatInfoModal() {
     if (!currentChat) return;
-    if (isSystemChat(currentChat)) { systemInfoModal(); return; }
+    if (isSystemChat(currentChat) || currentChat.isAi) { systemInfoModal(); return; }
     var group = currentChat.type === "group";
     var initial = escapeHtml((currentChat.name || "X").charAt(0).toUpperCase());
     var avatarClass = 'avatar profile-avatar' + (group ? ' group profile-group-avatar' : '');
@@ -964,7 +986,15 @@
   }
   // у системных чатов нет ни участников, ни удаления переписки — только пояснение
   function systemInfoModal() {
-    var info = currentChat.type === "info";
+    var info = currentChat.type === "info", ai = !!currentChat.isAi;
+    if (ai) {
+      openModal('<div class="profile"><div class="avatar profile-avatar system ai">' + icon("robot", 38) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
+        '<div class="profile-type">ИИ-ассистент · личный чат</div></div>' +
+        '<div class="account-hint">Задавайте вопросы обычными сообщениями: ассистент отвечает прямо в этом чате.</div>' +
+        '<button id="systemInfoOk" class="notify-btn notify-on system-info-close" type="button">Закрыть</button>');
+      el("systemInfoOk").onclick = closeModal;
+      return;
+    }
     openModal('<div class="profile"><div class="avatar profile-avatar system ' + currentChat.type + '">' + icon(info ? "megaphone" : "bookmark", 38) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
       '<div class="profile-type">' + (info ? 'Общий канал · только чтение' : 'Личный чат · виден только вам') + '</div></div>' +
       '<div class="account-hint">' + (info ? 'Здесь публикуются новости и обновления AVORERXML. Писать и удалять сообщения в канале нельзя, уведомления о нём не приходят.' :
@@ -1557,7 +1587,7 @@
     var i, name, key, asked = presenceAsked;
     for (i = 0; i < chats.length; i++) {
       name = chats[i].name; key = "~" + name.toLowerCase();
-      if (chats[i].type !== "user" || presenceOf(name) || asked[key]) continue;
+      if (chats[i].type !== "user" || chats[i].isAi || presenceOf(name) || asked[key]) continue;
       asked[key] = true; presenceBusy = true;
       request("users", { query: name }).then(function (result) {
         if (asked !== presenceAsked) return;
@@ -1607,13 +1637,14 @@
       dot = nodes[i].getElementsByClassName("presence-dot")[0];
       if (dot) dot.className = dotClass(presenceOf(nodes[i].getAttribute("data-name")));
     }
-    if (head) head.className = currentChat && currentChat.type !== "group" && !isSystemChat(currentChat) ? dotClass(presenceOf(currentChat.name)) : "presence-dot hidden";
+    if (head) head.className = currentChat && currentChat.type !== "group" && !isSystemChat(currentChat) && !currentChat.isAi ? dotClass(presenceOf(currentChat.name)) : "presence-dot hidden";
   }
   function updateSubtitle() {
     paintDots();
     if (!currentChat) return;
-    var node = el("chatSubtitle"), seen = currentChat.type === "group" || isSystemChat(currentChat) ? null : presenceOf(currentChat.name);
+    var node = el("chatSubtitle"), seen = currentChat.type === "group" || isSystemChat(currentChat) || currentChat.isAi ? null : presenceOf(currentChat.name);
     if (isSystemChat(currentChat)) { text(node, currentChat.type === "info" ? "Новости AVORERXML" : "Только для вас"); return; }
+    if (currentChat.isAi) { text(node, "ИИ-ассистент"); return; }
     if (seen) text(node, presenceText(seen));
     else text(node, currentChat.type === "group" ? "Групповой чат" : "личные сообщения");
   }
@@ -1713,8 +1744,8 @@
         t = targets[i];
         if (q && t.name.toLowerCase().indexOf(q) < 0) continue;
         kind = t.type === "group" ? "Группа" : t.type === "favorites" ? "Только для вас" : "Личный чат";
-        row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + '"' + (t.type === "user" ? avatarAttr(t.name) : '') + '>' +
-          (t.type === "favorites" ? icon("bookmark", 26) : escapeHtml(t.name.charAt(0).toUpperCase()) + (t.type === "user" ? avatars.html(t.name) : '')) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
+        row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + (t.isAi ? ' system ai' : '') + '"' + (t.type === "user" && !t.isAi ? avatarAttr(t.name) : '') + '>' +
+          (t.isAi ? icon("robot", 26) : t.type === "favorites" ? icon("bookmark", 26) : escapeHtml(t.name.charAt(0).toUpperCase()) + (t.type === "user" ? avatars.html(t.name) : '')) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
         if (t.type === "favorites") first += row; else html += row; // Избранные всегда первыми
       }
       box.innerHTML = first + html || '<div class="invite-empty">Нет подходящих чатов</div>';
