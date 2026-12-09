@@ -2928,9 +2928,17 @@
     if (stick) scrollBottom();
     scheduleRead();
   }
+  // телефон или планшет: основной указатель — палец (ноутбук с сенсорным экраном остаётся «компьютером»)
+  function isTouchDevice() {
+    var ua = window.navigator.userAgent || "";
+    if (/iPad|iPhone|iPod|Android|Mobile/.test(ua)) return true;
+    if (/Macintosh/.test(ua) && window.navigator.maxTouchPoints > 1) return true; // iPadOS в режиме «сайт для компьютера»
+    return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+  }
   function onMessageKey(event) {
-    // Enter отправляет, Shift+Enter переносит строку; во время набора через IME не вмешиваемся
-    if (event.keyCode !== 13 || event.shiftKey || event.isComposing) return;
+    // На компьютере Enter отправляет, Shift+Enter переносит строку; на телефоне Enter всегда переносит строку, отправляет кнопка.
+    // Во время набора через IME не вмешиваемся.
+    if (event.keyCode !== 13 || event.shiftKey || event.isComposing || isTouchDevice()) return;
     event.preventDefault();
     sendMessage();
   }
