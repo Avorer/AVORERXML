@@ -149,7 +149,20 @@
     retryTimer = window.setTimeout(function () { retryTimer = null; connect(); }, retryDelay);
     retryDelay = Math.min(15000, retryDelay * 2);
   }
+  // Серверу сообщаем, какой чат сейчас виден и в фокусе: по нему он не шлёт системный пуш (сообщение и так приходит по сокету).
+  // Старый сервер ответит ошибкой на неизвестное действие — это не мешает работе.
+  var viewSent = "x";
+  function syncViewing(force) {
+    var id = currentChat && token && socket && socket.readyState === 1 && !document.hidden && (!document.hasFocus || document.hasFocus()) ? currentChat.id : null;
+    if (!force && id === viewSent) return;
+    viewSent = id;
+    request("viewChat", { chatId: id }).catch(function () { viewSent = "x"; });
+  }
+  window.setInterval(function () { if (viewSent !== null && viewSent !== "x") syncViewing(true); }, 60000);
+  window.addEventListener("focus", function () { syncViewing(); });
+  window.addEventListener("blur", function () { syncViewing(); });
   function afterLogin() {
+    viewSent = "x"; syncViewing();
     hide(el("loginScreen")); show(el("messenger"));
     pinging = 0; measurePing();
     loadPresence();
@@ -461,6 +474,7 @@
     myRead = readSent = history.length ? history[history.length - 1].id : 0;
     if (canLoadMore) show(el("loadOlderButton")); else hide(el("loadOlderButton"));
     el("messenger").className = "messenger chat-open";
+    syncViewing();
     renderChatList();
     scrollBottom();
     refreshLists();
@@ -866,7 +880,7 @@
   }
   function closeChat() {
     if (window.AvorerEmoji) { try { window.AvorerEmoji.close(); } catch (e) {} }
-    resetHistory(); currentChat = null;
+    resetHistory(); currentChat = null; syncViewing();
     el("messenger").className = el("messenger").className.indexOf("hidden") >= 0 ? "messenger hidden" : "messenger";
     hide(el("messageArea")); hide(el("sendForm")); hide(el("readOnlyNotice")); show(el("emptyState")); renderChatList();
   }
@@ -3146,6 +3160,7 @@
     this.className = "tab active"; activeTab = this.getAttribute("data-tab"); renderChatList();
   };
   document.addEventListener("visibilitychange", function () {
+    syncViewing();
     if (document.hidden) { cancelPress(); return; }
     scheduleRead(); renderPresence();
     if (!socket) {
