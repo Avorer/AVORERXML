@@ -825,9 +825,11 @@ body.theme-synth .attach-menu { background: #200a35; border-color: #3d1a5e; }
 .att-viewer-count:empty { display: none; }
 .has-token #loginScreen { display: none; }
 /* Фон открытого чата: вертикальная картинка для телефонов и узких окон, горизонтальная для ПК.
-   Без открытого чата («Выберите чат или начните новый») фона нет. Селектор с body перекрывает цвета тем. */
-body .chat-panel.has-chat {
-  background-color: #050d1a;
+   Без открытого чата («Выберите чат или начните новый») фона нет. Селектор с body перекрывает цвета тем.
+   Картинка лежит на подложке ::before, чтобы перекрашивать её фильтром под цвет выбранной темы (светлая и тёмная — исходный синий). */
+body .chat-panel.has-chat { background: #050d1a; }
+body .chat-panel.has-chat:before {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   background-image: url(../img/chat-bg-desktop.jpg);
   background-position: center center;
   background-repeat: no-repeat;
@@ -835,5 +837,13 @@ body .chat-panel.has-chat {
   background-size: cover;
 }
 @media (orientation: portrait) {
-  body .chat-panel.has-chat { background-image: url(../img/chat-bg-mobile.jpg); }
+  body .chat-panel.has-chat:before { background-image: url(../img/chat-bg-mobile.jpg); }
 }
+body.theme-green .chat-panel.has-chat { background: #040f08; }
+body.theme-amber .chat-panel.has-chat { background: #120a02; }
+body.theme-white .chat-panel.has-chat { background: #0a0a0b; }
+body.theme-synth .chat-panel.has-chat { background: #12041f; }
+body.theme-green .chat-panel.has-chat:before { -webkit-filter: hue-rotate(-70deg) brightness(1.35); filter: hue-rotate(-70deg) brightness(1.35); }
+body.theme-amber .chat-panel.has-chat:before { -webkit-filter: hue-rotate(-175deg) brightness(1.5); filter: hue-rotate(-175deg) brightness(1.5); }
+body.theme-white .chat-panel.has-chat:before { -webkit-filter: grayscale(1) brightness(1.9); filter: grayscale(1) brightness(1.9); }
+body.theme-synth .chat-panel.has-chat:before { -webkit-filter: hue-rotate(100deg) brightness(1.35); filter: hue-rotate(100deg) brightness(1.35); }
