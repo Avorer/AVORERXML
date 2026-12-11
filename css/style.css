@@ -888,3 +888,5 @@ body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
 .message.media-only.mine .message-time { color: #fff; }
 .message.has-media .att-videos .att-tile { margin-bottom: 0; }
 .att-videos .att-tile + .att-tile { margin-top: 2px; }
+.att-preview { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; -o-object-fit: cover; object-fit: cover; pointer-events: none; }
+.att-video .att-play, .att-video .att-spin, .att-video .att-meta, .att-video .att-note { z-index: 1; }
