@@ -850,3 +850,23 @@ body.theme-synth .chat-panel.has-chat:before { -webkit-filter: hue-rotate(100deg
 /* светлая тема: фон светлый (картинка инвертируется, синий оттенок сохраняется) */
 body:not(.dark) .chat-panel.has-chat { background: #e6edf7; }
 body:not(.dark) .chat-panel.has-chat:before { -webkit-filter: invert(1) hue-rotate(180deg) brightness(.97); filter: invert(1) hue-rotate(180deg) brightness(.97); }
+/* Сообщения на фоне-картинке: плотнее и светлее, с тонкой рамкой и тенью, чтобы не терялись */
+body .chat-panel.has-chat .message:not(.menu-target) { -webkit-box-shadow: 0 1px 4px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .13); box-shadow: 0 1px 4px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .13); }
+body:not(.dark) .chat-panel.has-chat .message:not(.menu-target) { -webkit-box-shadow: 0 1px 4px rgba(16, 35, 47, .3); box-shadow: 0 1px 4px rgba(16, 35, 47, .3); }
+body:not(.dark) .chat-panel.has-chat .message.mine { background: #dcf6c6; }
+body.dark .chat-panel.has-chat .message { background: #213448; }
+body.dark .chat-panel.has-chat .message.mine { background: #2f6194; }
+body.theme-green .chat-panel.has-chat .message { background: #1f2d24; }
+body.theme-green .chat-panel.has-chat .message.mine { background: #1f5c38; }
+body.theme-amber .chat-panel.has-chat .message { background: #33240f; }
+body.theme-amber .chat-panel.has-chat .message.mine { background: #6b4a06; }
+body.theme-white .chat-panel.has-chat .message { background: #2a2d31; }
+body.theme-white .chat-panel.has-chat .message.mine { background: #5c5c5f; }
+body.theme-synth .chat-panel.has-chat .message { background: #36104f; }
+body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
+/* ПК: сообщения растягиваются на всю ширину чата — чужие слева, свои справа, а не кучей в центре */
+.messages { max-width: none; }
+@media (min-width: 1200px) {
+  .message, .message.has-media { max-width: 620px; }
+  .message-area { padding-left: 28px; padding-right: 28px; }
+}
