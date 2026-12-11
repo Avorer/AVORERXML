@@ -892,3 +892,6 @@ body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
 .att-video .att-play, .att-video .att-spin, .att-video .att-meta, .att-video .att-note { z-index: 1; }
 /* без полей у пузыря фото/видео не шире самого пузыря (иначе правый край обрезается) */
 .message.media-only .att-grid { max-width: 100%; }
+/* превью видео показываем только когда плитка уже нужного размера — без обрезанного кадра в заглушке 16:9 */
+.att-preview { opacity: 0; }
+.att-video[data-probe="done"] .att-preview, .att-video[data-state="playing"] .att-preview { opacity: 1; }
