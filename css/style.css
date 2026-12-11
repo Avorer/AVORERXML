@@ -867,3 +867,22 @@ body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
   .message, .message.has-media { max-width: 620px; }
   .message-area { padding-left: 28px; padding-right: 28px; }
 }
+/* Фото и видео в чате: свои пропорции, без больших рамок; кружок загрузки как в Telegram/WhatsApp */
+.att-spin { display: none; position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(0, 0, 0, .5); }
+.att-spin:before { content: ""; position: absolute; top: 9px; left: 9px; width: 30px; height: 30px; -webkit-box-sizing: border-box; box-sizing: border-box; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #fff; border-radius: 50%; -webkit-animation: att-rotate .9s linear infinite; animation: att-rotate .9s linear infinite; }
+@-webkit-keyframes att-rotate { from { -webkit-transform: rotate(0deg); } to { -webkit-transform: rotate(360deg); } }
+@keyframes att-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.att-image[data-state="idle"] .att-spin, .att-image[data-state="loading"] .att-spin, .att-video[data-state="loading"] .att-spin { display: block; }
+.att-tile[data-state="loading"] .att-note { display: none; }
+.message.has-media { overflow: hidden; }
+.message.has-media .att-one, .message.has-media .att-videos { margin-left: -11px; margin-right: -11px; max-width: -webkit-calc(100% + 22px); max-width: calc(100% + 22px); }
+.message.media-flush .att-one:first-child, .message.media-flush .att-videos:first-child { margin-top: -7px; }
+.message.has-media .att-one .att-tile, .message.has-media .att-videos .att-tile { border-radius: 0; }
+.message.media-only { padding: 0; }
+.message.media-only .att-grid { margin: 0; }
+.message.media-only .att-grid + .att-grid { margin-top: 2px; }
+.message.media-only .message-author, .message.media-only .fwd { margin-left: 8px; margin-right: 8px; }
+.message.media-only .message-author { margin-top: 5px; }
+.message.media-only .fwd { margin-top: 5px; }
+.message.media-only .message-time { position: absolute; right: 8px; bottom: 8px; margin: 0; padding: 1px 7px; border-radius: 10px; background: rgba(0, 0, 0, .5); color: #fff; }
+.message.media-only.mine .message-time { color: #fff; }

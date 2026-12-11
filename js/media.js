@@ -8,7 +8,7 @@
 
   var IMAGE_MAX = 20 * 1024 * 1024, VIDEO_MAX = 90 * 1024 * 1024, FILES_MAX = 10;
   var STRIP_H = 76;                 // высота полосы предпросмотра над полем ввода (учитывается в app.js → fitInput)
-  var TILE_SIDE = 360, STRIP_SIDE = 128, THUMB_LONG = 1280;
+  var TILE_SIDE = 640, STRIP_SIDE = 128, THUMB_LONG = 1280;
   var PARALLEL = 2;                 // одновременных загрузок фото в ленту: старые устройства не тянут больше
   var IMAGE_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
   var VIDEO_TYPES = { "video/mp4": 1, "video/webm": 1, "video/quicktime": 1 };   // quicktime — видео .mov с iPhone и Mac
@@ -20,6 +20,7 @@
   var seq = 0, epoch = 0;           // epoch растёт при смене чата: запоздавшие ответы отбрасываются
   var cache = {}, queue = [], active = 0, running = [];
   var thumbQueue = [], thumbBusy = false, scanTimer = null;
+  var ONE_MAX_W = 340, ONE_MAX_H = 420, ONE_MIN_W = 200;   // размер одиночного фото в чате: пропорции снимка сохраняются
   var viewer = null, viewerState = null, viewToken = 0;
 
   function el(id) { return document.getElementById(id); }
@@ -104,10 +105,10 @@
     if (thumbBusy || !thumbQueue.length) return;
     var task = thumbQueue.shift(), img = new Image(), settled = false;
     thumbBusy = true;
-    function finish(data, bad) {
+    function finish(data, bad, nw, nh) {
       if (settled) return;
       settled = true; img.onload = img.onerror = null; thumbBusy = false;
-      try { task.cb(data, bad); } catch (e) {}
+      try { task.cb(data, bad, nw, nh); } catch (e) {}
       nextThumb();
     }
     img.onload = function () {
@@ -124,7 +125,7 @@
         canvas.width = canvas.height = 1;
         if (data.indexOf("data:image") !== 0) data = "";
       } catch (e) { data = ""; }
-      finish(data, false);
+      finish(data, false, w, h);
     };
     img.onerror = function () { finish("", true); };
     img.src = task.url;
@@ -317,28 +318,46 @@
   /* ---------- вложения в сообщении ---------- */
   function has(m) { return !!(m && m.attachments && m.attachments.length); }
   function html(m) {
-    var list = m && m.attachments, i, a, id, images = "", videos = "", count = 0, out = "";
+    var list = m && m.attachments, i, a, id, images = "", videos = "", count = 0, out = "", last = null, fit = null;
     if (!list || !list.length) return "";
     for (i = 0; i < list.length; i++) {
       a = list[i] || {}; id = Number(a.id);
       if (!(id > 0)) continue;
       if (a.mediaType === "video") {
         videos += '<div class="att-tile att-video" data-media="' + id + '" data-state="idle" role="button" tabindex="0" aria-label="Воспроизвести видео">' +
-          '<span class="att-play"></span><span class="att-meta">Видео' + (a.sizeBytes ? ' · ' + fmtSize(a.sizeBytes) : '') + '</span><span class="att-note"></span></div>';
+          '<span class="att-play"></span><span class="att-spin"></span><span class="att-meta">Видео' + (a.sizeBytes ? ' · ' + fmtSize(a.sizeBytes) : '') + '</span><span class="att-note"></span></div>';
       } else {
-        images += '<div class="att-tile att-image" data-media="' + id + '" data-state="idle" role="button" tabindex="0" aria-label="Открыть фото"><span class="att-note"></span></div>';
-        count += 1;
+        images += '<div class="att-tile att-image" data-media="' + id + '" data-state="idle" role="button" tabindex="0" aria-label="Открыть фото"><span class="att-spin"></span><span class="att-note"></span></div>';
+        count += 1; last = a;
       }
     }
-    if (images) out += '<div class="att-grid att-images ' + (count === 1 ? 'att-one' : 'att-many') + '">' + images + '</div>';
+    if (count === 1 && last && Number(last.width) > 0 && Number(last.height) > 0) fit = oneSize(Number(last.width), Number(last.height));
+    if (fit) images = images.replace('class="att-tile att-image"', 'class="att-tile att-image" style="padding-top:' + fit.pad + '%"');
+    if (images) out += '<div class="att-grid att-images ' + (count === 1 ? 'att-one' : 'att-many') + '"' + (fit ? ' style="width:' + fit.w + 'px"' : '') + '>' + images + '</div>';
     if (videos) out += '<div class="att-grid att-videos">' + videos + '</div>';
     return out;
+  }
+  // Размер одиночного фото: ширина до ONE_MAX_W, высота до ONE_MAX_H, пропорции снимка сохраняются (без обрезки и рамок)
+  function oneSize(nw, nh) {
+    var ratio = nh / nw, w = Math.min(ONE_MAX_W, Math.max(nw, ONE_MIN_W)), h = w * ratio;
+    if (h > ONE_MAX_H) { h = ONE_MAX_H; w = h / ratio; }
+    return { w: Math.round(w), pad: Math.round(ratio * 10000) / 100 };
+  }
+  function fitOne(tile, e) {
+    var grid = tile.parentNode, area = el("messageArea"), atBottom, size;
+    if (!hasClass(grid, "att-one") || !e.w || !e.h) return;
+    size = oneSize(e.w, e.h);
+    if (grid.style.width === size.w + "px" && tile.style.paddingTop === size.pad + "%") return;
+    atBottom = !!area && area.scrollHeight - area.scrollTop - area.clientHeight < 140;
+    grid.style.width = size.w + "px"; tile.style.paddingTop = size.pad + "%";
+    if (atBottom) area.scrollTop = area.scrollHeight;   // чат был прокручен вниз — остаёмся внизу после смены высоты
   }
   function setNote(tile, message) {
     var node = tile.getElementsByClassName("att-note")[0];
     if (node) node.textContent = message || "";
   }
   function paintTile(tile, e) {
+    fitOne(tile, e);
     tile.style.backgroundImage = 'url("' + (e.thumb || e.url) + '")';
     tile.setAttribute("data-state", "ready"); setNote(tile, "");
   }
@@ -388,9 +407,10 @@
   function startThumb(id, e) {
     var ep = epoch;
     e.thumbing = true;
-    makeThumb(e.url, TILE_SIDE, function (data, bad) {
+    makeThumb(e.url, TILE_SIDE, function (data, bad, nw, nh) {
       var waits, k;
       if (ep !== epoch || cache[id] !== e) return;
+      if (nw && nh) { e.w = nw; e.h = nh; }
       e.thumb = data; e.bad = !!bad; e.thumbDone = true; e.thumbing = false;
       waits = e.thumbWait; e.thumbWait = [];
       for (k = 0; k < waits.length; k++) waits[k](null, e);
@@ -414,7 +434,7 @@
         if (box.bottom < rect.top - 400 || box.top > rect.bottom + 400) continue;
       }
       if (!canView()) { tile.setAttribute("data-state", "error"); setNote(tile, "Фото нельзя показать в этом браузере."); continue; }
-      tile.setAttribute("data-state", "loading"); setNote(tile, "Загрузка…");
+      tile.setAttribute("data-state", "loading"); setNote(tile, "");   // вместо текста — кружок загрузки
       wantImage(id, true, bindTile(tile));
     }
   }
@@ -565,7 +585,7 @@
   function startVideo(tile) {
     var state = tile.getAttribute("data-state"), id = Number(tile.getAttribute("data-media")), ep = epoch;
     if (state === "loading" || state === "playing") return;
-    tile.setAttribute("data-state", "loading"); setNote(tile, "Загрузка…");
+    tile.setAttribute("data-state", "loading"); setNote(tile, "");
     fetchAccess(id, function (err, url) {
       var video;
       if (ep !== epoch || !document.body.contains(tile)) return;
