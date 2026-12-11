@@ -847,3 +847,6 @@ body.theme-green .chat-panel.has-chat:before { -webkit-filter: hue-rotate(-70deg
 body.theme-amber .chat-panel.has-chat:before { -webkit-filter: hue-rotate(-175deg) brightness(1.5); filter: hue-rotate(-175deg) brightness(1.5); }
 body.theme-white .chat-panel.has-chat:before { -webkit-filter: grayscale(1) brightness(1.9); filter: grayscale(1) brightness(1.9); }
 body.theme-synth .chat-panel.has-chat:before { -webkit-filter: hue-rotate(100deg) brightness(1.35); filter: hue-rotate(100deg) brightness(1.35); }
+/* светлая тема: фон светлый (картинка инвертируется, синий оттенок сохраняется) */
+body:not(.dark) .chat-panel.has-chat { background: #e6edf7; }
+body:not(.dark) .chat-panel.has-chat:before { -webkit-filter: invert(1) hue-rotate(180deg) brightness(.97); filter: invert(1) hue-rotate(180deg) brightness(.97); }
