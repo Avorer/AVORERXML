@@ -345,12 +345,20 @@
     return { w: Math.round(w), pad: Math.round(ratio * 10000) / 100 };
   }
   function applySize(grid, tile, size) {
-    var area = el("messageArea"), atBottom, width = size.w;
+    var area = el("messageArea"), bubble = up(grid, "message", area), width = size.w, before, rect, gone, bubbleRect;
     if (hasClass(grid, "att-videos") && parseInt(grid.style.width, 10) > width) width = parseInt(grid.style.width, 10);   // в одной сетке несколько видео: берём самое широкое
+    // пузырь не шире фото/видео: длинная подпись не растягивает его и не оставляет пустоты справа
+    if (bubble && hasClass(grid, "att-one") || bubble && hasClass(grid, "att-videos")) bubble.style.maxWidth = Math.min(width, Math.floor((bubble.parentNode.clientWidth || width) * 0.88)) + "px";
     if (grid.style.width === width + "px" && tile.style.paddingTop === size.pad + "%") return;
-    atBottom = !!area && area.scrollHeight - area.scrollTop - area.clientHeight < 140;
+    bubbleRect = bubble ? bubble.getBoundingClientRect() : null;
+    before = bubbleRect ? bubbleRect.height : 0;
+    rect = area ? area.getBoundingClientRect() : null;
+    gone = !!bubbleRect && bubbleRect.bottom <= rect.top;   // сообщение выше видимой области
+    var atBottom = !!area && area.scrollHeight - area.scrollTop - area.clientHeight < 140;
     grid.style.width = width + "px"; tile.style.paddingTop = size.pad + "%";
-    if (atBottom) area.scrollTop = area.scrollHeight;   // чат был прокручен вниз — остаёмся внизу после смены высоты
+    if (!area) return;
+    if (atBottom) area.scrollTop = area.scrollHeight;                                  // чат внизу — остаёмся внизу
+    else if (gone && bubble) area.scrollTop += bubble.getBoundingClientRect().height - before;   // выше экрана — компенсируем, чтобы картинка под глазами не уезжала
   }
   function fitOne(tile, e) {
     var grid = tile.parentNode;
@@ -404,7 +412,6 @@
         timer = window.setTimeout(function () { finish(false); }, 15000);
         tile.insertBefore(v, tile.firstChild);
         previews.push(v);
-        while (previews.length > PREVIEW_MAX) dropPreview(previews[0]);
         v.src = url + "#t=0.1";
       } catch (e) { finish(false); }
     });
@@ -475,31 +482,41 @@
   }
 
   // Подгружаем только то, что рядом с видимой областью: у сервера нет миниатюр, а файлы бывают до 20 МБ.
+  var PREFETCH = 1800;   // за сколько пикселей до видимой области начинаем грузить фото и превью видео
   function scan() {
-    var area = el("messageArea"), nodes, vnodes, rect, i, tile, box, id, state;
+    var area = el("messageArea"), nodes, rect, i, tile, box, id, state, list = [], vlist = [];
     scanTimer = null;
     if (!area || !options) return;
     rect = area.getBoundingClientRect();
-    vnodes = area.getElementsByClassName("att-video");
-    for (i = 0; i < vnodes.length; i++) {
-      if (vnodes[i].getAttribute("data-probe") === "wait" || vnodes[i].getAttribute("data-state") === "playing" || vnodes[i].getElementsByClassName("att-preview").length) continue;
-      box = vnodes[i].getBoundingClientRect();
-      if (box.bottom < rect.top - 400 || box.top > rect.bottom + 400) continue;
-      probeVideo(vnodes[i]);
+    // видео: размеры из кэша применяем сразу, превью держим только рядом с экраном, ближние — первыми
+    nodes = area.getElementsByClassName("att-video");
+    for (i = 0; i < nodes.length; i++) {
+      tile = nodes[i]; id = Number(tile.getAttribute("data-media")); box = tile.getBoundingClientRect();
+      if (vsize[id] && !tile.getAttribute("data-fit")) { tile.setAttribute("data-fit", "1"); fitVideo(tile, vsize[id].w, vsize[id].h); }
+      if (box.bottom < rect.top - PREFETCH || box.top > rect.bottom + PREFETCH) {
+        var far = tile.getElementsByClassName("att-preview");
+        if (far.length && tile.getAttribute("data-state") !== "playing") { dropPreview(far[0]); tile.removeAttribute("data-probe"); }
+        continue;
+      }
+      if (tile.getAttribute("data-probe") || tile.getAttribute("data-state") === "playing") continue;
+      vlist.push({ tile: tile, dist: Math.max(rect.top - box.bottom, box.top - rect.bottom, 0) });
     }
+    vlist.sort(function (a, b) { return a.dist - b.dist; });
+    for (i = 0; i < vlist.length && previews.length < PREVIEW_MAX; i++) probeVideo(vlist[i].tile);
     nodes = area.getElementsByClassName("att-image");
-    if (!nodes.length) return;
     for (i = 0; i < nodes.length; i++) {
       tile = nodes[i]; state = tile.getAttribute("data-state");
       if (state === "ready" || state === "loading" || state === "error") continue;
-      id = Number(tile.getAttribute("data-media"));
-      if (!(cache[id] && cache[id].thumbDone)) {
-        box = tile.getBoundingClientRect();
-        if (box.bottom < rect.top - 400 || box.top > rect.bottom + 400) continue;
-      }
+      id = Number(tile.getAttribute("data-media")); box = tile.getBoundingClientRect();
+      if (!(cache[id] && cache[id].thumbDone) && (box.bottom < rect.top - PREFETCH || box.top > rect.bottom + PREFETCH)) continue;
+      list.push({ tile: tile, id: id, dist: Math.max(rect.top - box.bottom, box.top - rect.bottom, 0) });
+    }
+    list.sort(function (a, b) { return a.dist - b.dist; });   // сначала ближние к экрану
+    for (i = 0; i < list.length; i++) {
+      tile = list[i].tile;
       if (!canView()) { tile.setAttribute("data-state", "error"); setNote(tile, "Фото нельзя показать в этом браузере."); continue; }
       tile.setAttribute("data-state", "loading"); setNote(tile, "");   // вместо текста — кружок загрузки
-      wantImage(id, true, bindTile(tile));
+      wantImage(list[i].id, true, bindTile(tile));
     }
   }
   function bindTile(tile) {
