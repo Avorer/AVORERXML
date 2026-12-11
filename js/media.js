@@ -19,7 +19,8 @@
   var job = null;                   // идущая отправка: { items, attached, released }
   var seq = 0, epoch = 0;           // epoch растёт при смене чата: запоздавшие ответы отбрасываются
   var cache = {}, queue = [], active = 0, running = [];
-  var thumbQueue = [], thumbBusy = false, scanTimer = null, vsize = {};   // vsize — размеры видео по id (из метаданных)
+  var thumbQueue = [], thumbBusy = false, scanTimer = null, vsize = {}, previews = [];   // vsize — размеры видео по id (из метаданных)
+  var PREVIEW_MAX = 6;   // сколько превью видео держим живыми одновременно
   var ONE_MAX_W = 340, ONE_MAX_H = 420, ONE_MIN_W = 200;   // размер одиночного фото в чате: пропорции снимка сохраняются
   var viewer = null, viewerState = null, viewToken = 0;
 
@@ -362,28 +363,50 @@
     if (!(w > 0 && h > 0) || !grid) return;
     applySize(grid, tile, oneSize(w, h));
   }
+  // Превью видео: тот же скрытый от касаний <video> показывает первый кадр (preload=metadata + #t=0.1 для iOS).
+  // Держим не больше PREVIEW_MAX штук рядом с экраном — старые убираем, чтобы не копить память на iPad 2.
+  function dropPreview(video) {
+    var at = previews.indexOf(video);
+    if (at >= 0) previews.splice(at, 1);
+    video.onloadedmetadata = video.onerror = null;
+    try { video.removeAttribute("src"); video.load(); } catch (e) {}
+    if (video.parentNode) video.parentNode.removeChild(video);
+  }
   function probeVideo(tile) {
     var id = Number(tile.getAttribute("data-media")), ep = epoch, v, timer, done = false, known = vsize[id];
-    if (known) { tile.setAttribute("data-probe", "done"); fitVideo(tile, known.w, known.h); return; }
+    if (known) fitVideo(tile, known.w, known.h);
+    if (tile.getElementsByClassName("att-preview").length) return;
     tile.setAttribute("data-probe", "wait");
-    function finish(w, h) {
+    function finish(ok) {
       if (done) return;
       done = true; window.clearTimeout(timer);
-      if (v) { v.onloadedmetadata = v.onerror = null; try { v.removeAttribute("src"); v.load(); } catch (e) {} }
-      if (ep !== epoch) return;
-      if (w > 0 && h > 0) { vsize[id] = { w: w, h: h }; if (document.body.contains(tile)) { tile.setAttribute("data-probe", "done"); fitVideo(tile, w, h); } }
-      else tile.removeAttribute("data-probe");
+      if (ep !== epoch || !document.body.contains(tile) || tile.getAttribute("data-state") === "playing") { if (v) dropPreview(v); return; }
+      if (ok && v.videoWidth > 0 && v.videoHeight > 0) {
+        vsize[id] = { w: v.videoWidth, h: v.videoHeight };
+        fitVideo(tile, v.videoWidth, v.videoHeight);
+        tile.setAttribute("data-probe", "done");
+      } else {
+        if (v) dropPreview(v);
+        tile.setAttribute("data-probe", known ? "done" : "");
+        if (!known) tile.removeAttribute("data-probe");
+      }
     }
     fetchAccess(id, function (err, url) {
-      if (err || ep !== epoch) { finish(0, 0); return; }
+      if (err || ep !== epoch) { finish(false); return; }
       try {
         v = document.createElement("video");
-        v.preload = "metadata"; v.muted = true;
-        v.onloadedmetadata = function () { finish(v.videoWidth, v.videoHeight); };
-        v.onerror = function () { finish(0, 0); };
-        timer = window.setTimeout(function () { finish(0, 0); }, 15000);
-        v.src = url;
-      } catch (e) { finish(0, 0); }
+        v.className = "att-preview";
+        v.setAttribute("muted", "muted"); v.muted = true;
+        v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+        v.setAttribute("preload", "metadata");
+        v.onloadedmetadata = function () { finish(true); };
+        v.onerror = function () { finish(false); };
+        timer = window.setTimeout(function () { finish(false); }, 15000);
+        tile.insertBefore(v, tile.firstChild);
+        previews.push(v);
+        while (previews.length > PREVIEW_MAX) dropPreview(previews[0]);
+        v.src = url + "#t=0.1";
+      } catch (e) { finish(false); }
     });
   }
   function setNote(tile, message) {
@@ -459,9 +482,9 @@
     rect = area.getBoundingClientRect();
     vnodes = area.getElementsByClassName("att-video");
     for (i = 0; i < vnodes.length; i++) {
-      if (vnodes[i].getAttribute("data-probe") || vnodes[i].getAttribute("data-state") === "playing") continue;
+      if (vnodes[i].getAttribute("data-probe") === "wait" || vnodes[i].getAttribute("data-state") === "playing" || vnodes[i].getElementsByClassName("att-preview").length) continue;
       box = vnodes[i].getBoundingClientRect();
-      if (!vsize[Number(vnodes[i].getAttribute("data-media"))] && (box.bottom < rect.top - 400 || box.top > rect.bottom + 400)) continue;
+      if (box.bottom < rect.top - 400 || box.top > rect.bottom + 400) continue;
       probeVideo(vnodes[i]);
     }
     nodes = area.getElementsByClassName("att-image");
@@ -637,7 +660,13 @@
       video.setAttribute("playsinline", ""); video.setAttribute("webkit-playsinline", "");
       video.setAttribute("preload", "metadata");
       video.onerror = function () { recoverVideo(tile, video, id); };
-      if (video.addEventListener) video.addEventListener("loadedmetadata", function () { fitVideo(tile, video.videoWidth, video.videoHeight); });
+      if (video.addEventListener) {
+        video.addEventListener("loadedmetadata", function () { fitVideo(tile, video.videoWidth, video.videoHeight); });
+        video.addEventListener("loadeddata", function () {
+          var old = tile.getElementsByClassName("att-preview"), n;
+          for (n = old.length - 1; n >= 0; n--) dropPreview(old[n]);
+        });
+      }
       video.src = url;
       tile.appendChild(video);
       tile.setAttribute("data-state", "playing"); setNote(tile, "");
@@ -694,7 +723,7 @@
     setMenu(false);
     for (i = 0; i < snapshot.length; i++) { if (snapshot[i] && !snapshot[i].isUpload) snapshot[i].abort(); }
     for (i in cache) if (cache.hasOwnProperty(i)) { freeUrl(cache[i].url); }
-    cache = {}; queue = []; thumbQueue = []; vsize = {};
+    cache = {}; queue = []; thumbQueue = []; vsize = {}; while (previews.length) dropPreview(previews[0]);
     if (busy()) { job.attached = false; items = []; }
     else { freeItems(items); items = []; }
     renderStrip();
