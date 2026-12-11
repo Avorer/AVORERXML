@@ -824,3 +824,16 @@ body.theme-synth .attach-menu { background: #200a35; border-color: #3d1a5e; }
 .att-viewer-count { position: absolute; left: 0; bottom: 14px; width: 100%; color: #fff; font-size: 14px; text-align: center; }
 .att-viewer-count:empty { display: none; }
 .has-token #loginScreen { display: none; }
+/* Фон открытого чата: вертикальная картинка для телефонов и узких окон, горизонтальная для ПК.
+   Без открытого чата («Выберите чат или начните новый») фона нет. Селектор с body перекрывает цвета тем. */
+body .chat-panel.has-chat {
+  background-color: #050d1a;
+  background-image: url(../img/chat-bg-desktop.jpg);
+  background-position: center center;
+  background-repeat: no-repeat;
+  -webkit-background-size: cover;
+  background-size: cover;
+}
+@media (orientation: portrait) {
+  body .chat-panel.has-chat { background-image: url(../img/chat-bg-mobile.jpg); }
+}

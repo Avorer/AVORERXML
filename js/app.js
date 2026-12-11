@@ -466,7 +466,7 @@
     updateSubtitle();
     paintChatAvatar();
     // подсказка о режиме отправки только для администраторов и модераторов
-    hide(el("emptyState")); show(el("messageArea"));
+    hide(el("emptyState")); show(el("messageArea")); el("chatPanel").className = "chat-panel has-chat";
     updateComposerAccess();
     fitInput();
     addMessages(result.messages || []);
@@ -882,7 +882,7 @@
     if (window.AvorerEmoji) { try { window.AvorerEmoji.close(); } catch (e) {} }
     resetHistory(); currentChat = null; syncViewing();
     el("messenger").className = el("messenger").className.indexOf("hidden") >= 0 ? "messenger hidden" : "messenger";
-    hide(el("messageArea")); hide(el("sendForm")); hide(el("readOnlyNotice")); show(el("emptyState")); renderChatList();
+    el("chatPanel").className = "chat-panel"; hide(el("messageArea")); hide(el("sendForm")); hide(el("readOnlyNotice")); show(el("emptyState")); renderChatList();
   }
   function showError(error) {
     var msg = error && error.message ? error.message : "Не удалось выполнить действие";
