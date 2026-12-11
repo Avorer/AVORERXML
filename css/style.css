@@ -886,3 +886,5 @@ body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
 .message.media-only .fwd { margin-top: 5px; }
 .message.media-only .message-time { position: absolute; right: 8px; bottom: 8px; margin: 0; padding: 1px 7px; border-radius: 10px; background: rgba(0, 0, 0, .5); color: #fff; }
 .message.media-only.mine .message-time { color: #fff; }
+.message.has-media .att-videos .att-tile { margin-bottom: 0; }
+.att-videos .att-tile + .att-tile { margin-top: 2px; }

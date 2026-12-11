@@ -19,7 +19,7 @@
   var job = null;                   // идущая отправка: { items, attached, released }
   var seq = 0, epoch = 0;           // epoch растёт при смене чата: запоздавшие ответы отбрасываются
   var cache = {}, queue = [], active = 0, running = [];
-  var thumbQueue = [], thumbBusy = false, scanTimer = null;
+  var thumbQueue = [], thumbBusy = false, scanTimer = null, vsize = {};   // vsize — размеры видео по id (из метаданных)
   var ONE_MAX_W = 340, ONE_MAX_H = 420, ONE_MIN_W = 200;   // размер одиночного фото в чате: пропорции снимка сохраняются
   var viewer = null, viewerState = null, viewToken = 0;
 
@@ -343,14 +343,48 @@
     if (h > ONE_MAX_H) { h = ONE_MAX_H; w = h / ratio; }
     return { w: Math.round(w), pad: Math.round(ratio * 10000) / 100 };
   }
-  function fitOne(tile, e) {
-    var grid = tile.parentNode, area = el("messageArea"), atBottom, size;
-    if (!hasClass(grid, "att-one") || !e.w || !e.h) return;
-    size = oneSize(e.w, e.h);
-    if (grid.style.width === size.w + "px" && tile.style.paddingTop === size.pad + "%") return;
+  function applySize(grid, tile, size) {
+    var area = el("messageArea"), atBottom, width = size.w;
+    if (hasClass(grid, "att-videos") && parseInt(grid.style.width, 10) > width) width = parseInt(grid.style.width, 10);   // в одной сетке несколько видео: берём самое широкое
+    if (grid.style.width === width + "px" && tile.style.paddingTop === size.pad + "%") return;
     atBottom = !!area && area.scrollHeight - area.scrollTop - area.clientHeight < 140;
-    grid.style.width = size.w + "px"; tile.style.paddingTop = size.pad + "%";
+    grid.style.width = width + "px"; tile.style.paddingTop = size.pad + "%";
     if (atBottom) area.scrollTop = area.scrollHeight;   // чат был прокручен вниз — остаёмся внизу после смены высоты
+  }
+  function fitOne(tile, e) {
+    var grid = tile.parentNode;
+    if (!hasClass(grid, "att-one") || !e.w || !e.h) return;
+    applySize(grid, tile, oneSize(e.w, e.h));
+  }
+  // Видео: размер известен только из метаданных. Подгружаем их заранее (без самого ролика), чтобы плитка сразу была нужных пропорций
+  function fitVideo(tile, w, h) {
+    var grid = tile.parentNode;
+    if (!(w > 0 && h > 0) || !grid) return;
+    applySize(grid, tile, oneSize(w, h));
+  }
+  function probeVideo(tile) {
+    var id = Number(tile.getAttribute("data-media")), ep = epoch, v, timer, done = false, known = vsize[id];
+    if (known) { tile.setAttribute("data-probe", "done"); fitVideo(tile, known.w, known.h); return; }
+    tile.setAttribute("data-probe", "wait");
+    function finish(w, h) {
+      if (done) return;
+      done = true; window.clearTimeout(timer);
+      if (v) { v.onloadedmetadata = v.onerror = null; try { v.removeAttribute("src"); v.load(); } catch (e) {} }
+      if (ep !== epoch) return;
+      if (w > 0 && h > 0) { vsize[id] = { w: w, h: h }; if (document.body.contains(tile)) { tile.setAttribute("data-probe", "done"); fitVideo(tile, w, h); } }
+      else tile.removeAttribute("data-probe");
+    }
+    fetchAccess(id, function (err, url) {
+      if (err || ep !== epoch) { finish(0, 0); return; }
+      try {
+        v = document.createElement("video");
+        v.preload = "metadata"; v.muted = true;
+        v.onloadedmetadata = function () { finish(v.videoWidth, v.videoHeight); };
+        v.onerror = function () { finish(0, 0); };
+        timer = window.setTimeout(function () { finish(0, 0); }, 15000);
+        v.src = url;
+      } catch (e) { finish(0, 0); }
+    });
   }
   function setNote(tile, message) {
     var node = tile.getElementsByClassName("att-note")[0];
@@ -419,12 +453,19 @@
 
   // Подгружаем только то, что рядом с видимой областью: у сервера нет миниатюр, а файлы бывают до 20 МБ.
   function scan() {
-    var area = el("messageArea"), nodes, rect, i, tile, box, id, state;
+    var area = el("messageArea"), nodes, vnodes, rect, i, tile, box, id, state;
     scanTimer = null;
     if (!area || !options) return;
+    rect = area.getBoundingClientRect();
+    vnodes = area.getElementsByClassName("att-video");
+    for (i = 0; i < vnodes.length; i++) {
+      if (vnodes[i].getAttribute("data-probe") || vnodes[i].getAttribute("data-state") === "playing") continue;
+      box = vnodes[i].getBoundingClientRect();
+      if (!vsize[Number(vnodes[i].getAttribute("data-media"))] && (box.bottom < rect.top - 400 || box.top > rect.bottom + 400)) continue;
+      probeVideo(vnodes[i]);
+    }
     nodes = area.getElementsByClassName("att-image");
     if (!nodes.length) return;
-    rect = area.getBoundingClientRect();
     for (i = 0; i < nodes.length; i++) {
       tile = nodes[i]; state = tile.getAttribute("data-state");
       if (state === "ready" || state === "loading" || state === "error") continue;
@@ -596,6 +637,7 @@
       video.setAttribute("playsinline", ""); video.setAttribute("webkit-playsinline", "");
       video.setAttribute("preload", "metadata");
       video.onerror = function () { recoverVideo(tile, video, id); };
+      if (video.addEventListener) video.addEventListener("loadedmetadata", function () { fitVideo(tile, video.videoWidth, video.videoHeight); });
       video.src = url;
       tile.appendChild(video);
       tile.setAttribute("data-state", "playing"); setNote(tile, "");
@@ -652,7 +694,7 @@
     setMenu(false);
     for (i = 0; i < snapshot.length; i++) { if (snapshot[i] && !snapshot[i].isUpload) snapshot[i].abort(); }
     for (i in cache) if (cache.hasOwnProperty(i)) { freeUrl(cache[i].url); }
-    cache = {}; queue = []; thumbQueue = [];
+    cache = {}; queue = []; thumbQueue = []; vsize = {};
     if (busy()) { job.attached = false; items = []; }
     else { freeItems(items); items = []; }
     renderStrip();
