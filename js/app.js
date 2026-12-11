@@ -755,7 +755,7 @@
     var d = new Date(m.time), time = "", media = !!(window.AvorerMedia && window.AvorerMedia.has(m));
     var role = currentChat && currentChat.type === "group" ? roleLabel(m.senderRole) : "";
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
-    return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (media ? ' has-media' : '') + '" data-id="' + Number(m.id) + '">' +
+    return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (media ? ' has-media' : '') + (media && !m.text ? ' media-only' : '') + (media && !(!mine && currentChat && currentChat.type === "group" || mine && role) && !m.forwardedFrom ? ' media-flush' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" || mine && role ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + (role ? roleBadgeHtml(m.senderRole) : '') + '</div>': '') +
       forwardedHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (m.text || !media ? '<div>' + linkify(m.text) + '</div>' : '') + '<div class="message-time">' + time +
       (receipt ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
