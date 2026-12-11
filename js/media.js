@@ -19,7 +19,7 @@
   var job = null;                   // идущая отправка: { items, attached, released }
   var seq = 0, epoch = 0;           // epoch растёт при смене чата: запоздавшие ответы отбрасываются
   var cache = {}, queue = [], active = 0, running = [];
-  var thumbQueue = [], thumbBusy = false, scanTimer = null, vsize = {}, previews = [];   // vsize — размеры видео по id (из метаданных)
+  var thumbQueue = [], thumbBusy = false, scanTimer = null, vsize = {}, previews = [], dimSaveTimer = null;   // vsize — размеры видео по id (из метаданных)
   var PREVIEW_MAX = 6;   // сколько превью видео держим живыми одновременно
   var ONE_MAX_W = 340, ONE_MAX_H = 420, ONE_MIN_W = 200;   // размер одиночного фото в чате: пропорции снимка сохраняются
   var viewer = null, viewerState = null, viewToken = 0;
@@ -319,26 +319,55 @@
   /* ---------- вложения в сообщении ---------- */
   function has(m) { return !!(m && m.attachments && m.attachments.length); }
   function html(m) {
-    var list = m && m.attachments, i, a, id, images = "", videos = "", count = 0, out = "", last = null, fit = null;
+    var list = m && m.attachments, i, a, id, images = "", videos = "", count = 0, vcount = 0, out = "", last = null, fit = null, d, vsz, vwidth = 0, style;
     if (!list || !list.length) return "";
     for (i = 0; i < list.length; i++) {
       a = list[i] || {}; id = Number(a.id);
       if (!(id > 0)) continue;
       if (a.mediaType === "video") {
-        videos += '<div class="att-tile att-video" data-media="' + id + '" data-state="idle" role="button" tabindex="0" aria-label="Воспроизвести видео">' +
+        d = dimOf(a); vsz = d ? oneSize(d.w, d.h) : null;
+        if (vsz && vsz.w > vwidth) vwidth = vsz.w;
+        vcount += 1;
+        videos += '<div class="att-tile att-video" data-media="' + id + '" data-state="idle"' + (vsz ? ' data-fit="1" style="padding-top:' + vsz.pad + '%"' : '') + ' role="button" tabindex="0" aria-label="Воспроизвести видео">' +
           '<span class="att-play"></span><span class="att-spin"></span><span class="att-meta">Видео' + (a.sizeBytes ? ' · ' + fmtSize(a.sizeBytes) : '') + '</span><span class="att-note"></span></div>';
       } else {
         images += '<div class="att-tile att-image" data-media="' + id + '" data-state="idle" role="button" tabindex="0" aria-label="Открыть фото"><span class="att-spin"></span><span class="att-note"></span></div>';
         count += 1; last = a;
       }
     }
-    if (count === 1 && last && Number(last.width) > 0 && Number(last.height) > 0) fit = oneSize(Number(last.width), Number(last.height));
+    d = count === 1 ? dimOf(last) : null;
+    if (d) fit = oneSize(d.w, d.h);
     if (fit) images = images.replace('class="att-tile att-image"', 'class="att-tile att-image" style="padding-top:' + fit.pad + '%"');
     if (images) out += '<div class="att-grid att-images ' + (count === 1 ? 'att-one' : 'att-many') + '"' + (fit ? ' style="width:' + fit.w + 'px"' : '') + '>' + images + '</div>';
-    if (videos) out += '<div class="att-grid att-videos">' + videos + '</div>';
+    if (videos) out += '<div class="att-grid att-videos"' + (vwidth ? ' style="width:' + vwidth + 'px"' : '') + '>' + videos + '</div>';
     return out;
   }
   // Размер одиночного фото: ширина до ONE_MAX_W, высота до ONE_MAX_H, пропорции снимка сохраняются (без обрезки и рамок)
+  // Размеры фото и видео по id запоминаем (в памяти и в localStorage): при повторном входе в чат плитки сразу нужной формы, без прыжков
+  var DIM_KEY = "avorerxml-media-dims", DIM_MAX = 800;
+  function loadDims() {
+    var raw, data, k;
+    try { raw = window.localStorage.getItem(DIM_KEY); data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+    if (data && typeof data === "object") for (k in data) { if (data.hasOwnProperty(k) && data[k] && data[k][0] > 0 && data[k][1] > 0) vsize[k] = { w: data[k][0], h: data[k][1] }; }
+  }
+  function setDim(id, w, h) {
+    if (!(w > 0 && h > 0)) return;
+    vsize[id] = { w: w, h: h };
+    if (dimSaveTimer) return;
+    dimSaveTimer = window.setTimeout(function () {
+      var out = {}, keys = [], k, i;
+      dimSaveTimer = null;
+      for (k in vsize) if (vsize.hasOwnProperty(k)) keys.push(k);
+      keys = keys.slice(-DIM_MAX);
+      for (i = 0; i < keys.length; i++) out[keys[i]] = [vsize[keys[i]].w, vsize[keys[i]].h];
+      try { window.localStorage.setItem(DIM_KEY, JSON.stringify(out)); } catch (e) {}
+    }, 1500);
+  }
+  function dimOf(a) {
+    var id = Number(a && a.id), w = Number(a && a.width), h = Number(a && a.height);
+    if (w > 0 && h > 0) return { w: w, h: h };
+    return vsize[id] || null;
+  }
   function oneSize(nw, nh) {
     var ratio = nh / nw, w = Math.min(ONE_MAX_W, Math.max(nw, ONE_MIN_W)), h = w * ratio;
     if (h > ONE_MAX_H) { h = ONE_MAX_H; w = h / ratio; }
@@ -390,7 +419,7 @@
       done = true; window.clearTimeout(timer);
       if (ep !== epoch || !document.body.contains(tile) || tile.getAttribute("data-state") === "playing") { if (v) dropPreview(v); return; }
       if (ok && v.videoWidth > 0 && v.videoHeight > 0) {
-        vsize[id] = { w: v.videoWidth, h: v.videoHeight };
+        setDim(id, v.videoWidth, v.videoHeight);
         fitVideo(tile, v.videoWidth, v.videoHeight);
         tile.setAttribute("data-probe", "done");
       } else {
@@ -474,7 +503,7 @@
     makeThumb(e.url, TILE_SIDE, function (data, bad, nw, nh) {
       var waits, k;
       if (ep !== epoch || cache[id] !== e) return;
-      if (nw && nh) { e.w = nw; e.h = nh; }
+      if (nw && nh) { e.w = nw; e.h = nh; setDim(id, nw, nh); }
       e.thumb = data; e.bad = !!bad; e.thumbDone = true; e.thumbing = false;
       waits = e.thumbWait; e.thumbWait = [];
       for (k = 0; k < waits.length; k++) waits[k](null, e);
@@ -492,7 +521,7 @@
     nodes = area.getElementsByClassName("att-video");
     for (i = 0; i < nodes.length; i++) {
       tile = nodes[i]; id = Number(tile.getAttribute("data-media")); box = tile.getBoundingClientRect();
-      if (vsize[id] && !tile.getAttribute("data-fit")) { tile.setAttribute("data-fit", "1"); fitVideo(tile, vsize[id].w, vsize[id].h); }
+      if (vsize[id]) fitVideo(tile, vsize[id].w, vsize[id].h);
       if (box.bottom < rect.top - PREFETCH || box.top > rect.bottom + PREFETCH) {
         var far = tile.getElementsByClassName("att-preview");
         if (far.length && tile.getAttribute("data-state") !== "playing") { dropPreview(far[0]); tile.removeAttribute("data-probe"); }
@@ -740,7 +769,7 @@
     setMenu(false);
     for (i = 0; i < snapshot.length; i++) { if (snapshot[i] && !snapshot[i].isUpload) snapshot[i].abort(); }
     for (i in cache) if (cache.hasOwnProperty(i)) { freeUrl(cache[i].url); }
-    cache = {}; queue = []; thumbQueue = []; vsize = {}; while (previews.length) dropPreview(previews[0]);
+    cache = {}; queue = []; thumbQueue = []; while (previews.length) dropPreview(previews[0]);
     if (busy()) { job.attached = false; items = []; }
     else { freeItems(items); items = []; }
     renderStrip();
@@ -763,6 +792,7 @@
     }
     if (strip) strip.onclick = onStripClick;
     if (messages) { messages.addEventListener("click", onMessagesClick, false); messages.addEventListener("keydown", onMessagesKey, false); }
+    loadDims();
     if (area) area.addEventListener("scroll", function () { scanSoon(150); }, false);
     window.addEventListener("resize", function () { scanSoon(150); }, false);
     document.addEventListener("keydown", function (event) {
