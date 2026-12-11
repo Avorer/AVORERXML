@@ -20,6 +20,8 @@
   var seq = 0, epoch = 0;           // epoch растёт при смене чата: запоздавшие ответы отбрасываются
   var cache = {}, queue = [], active = 0, running = [];
   var thumbQueue = [], thumbBusy = false, scanTimer = null, vsize = {}, previews = [], dimSaveTimer = null;   // vsize — размеры видео по id (из метаданных)
+  var NATIVE_ANCHOR = false;   // браузер сам удерживает позицию при смене высоты выше экрана (Chrome/Firefox) — вручную тогда не дёргаем прокрутку
+  try { NATIVE_ANCHOR = "overflowAnchor" in document.documentElement.style; } catch (e) {}
   var PREVIEW_MAX = 6;   // сколько превью видео держим живыми одновременно
   var ONE_MAX_W = 340, ONE_MAX_H = 420, ONE_MIN_W = 200;   // размер одиночного фото в чате: пропорции снимка сохраняются
   var viewer = null, viewerState = null, viewToken = 0;
@@ -80,6 +82,7 @@
       x.open(method, api(path));
       x.setRequestHeader("Authorization", "Bearer " + options.token());
       if (cfg.contentType) x.setRequestHeader("Content-Type", cfg.contentType);
+      if (cfg.headers) { for (var hk in cfg.headers) if (cfg.headers.hasOwnProperty(hk)) x.setRequestHeader(hk, cfg.headers[hk]); }
       if (cfg.responseType) x.responseType = cfg.responseType;
     } catch (e) { window.setTimeout(function () { finished = true; cfg.done(0, null, ""); }, 0); return null; }
     x.onload = x.onerror = x.onabort = x.ontimeout = end;
@@ -368,6 +371,71 @@
     if (w > 0 && h > 0) return { w: w, h: h };
     return vsize[id] || null;
   }
+  // Размер снимка из первых байт файла (JPEG с поворотом EXIF, PNG, WebP, GIF) — чтобы плитка была нужной формы ещё до загрузки фото
+  function imageSize(buf) {
+    var b = new Uint8Array(buf), n = b.length, i, m, len, w, h, o, le, orient = 1, k, cnt, ifd, e;
+    function r16(at, little) { return little ? b[at] | (b[at + 1] << 8) : (b[at] << 8) | b[at + 1]; }
+    function r32(at, little) { return little ? (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16) | (b[at + 3] << 24)) >>> 0 : ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0; }
+    if (n > 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { w: r32(16), h: r32(20) };
+    if (n > 10 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return { w: r16(6, true), h: r16(8, true) };
+    if (n > 30 && b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45) {
+      if (b[12] === 0x56 && b[13] === 0x50 && b[14] === 0x38 && b[15] === 0x58) return { w: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), h: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) };
+      if (b[15] === 0x4c) return { w: 1 + (((b[22] & 0x3f) << 8) | b[21]), h: 1 + (((b[24] & 0x0f) << 10) | (b[23] << 2) | ((b[22] & 0xc0) >> 6)) };
+      if (b[15] === 0x20) return { w: (b[26] | (b[27] << 8)) & 0x3fff, h: (b[28] | (b[29] << 8)) & 0x3fff };
+      return null;
+    }
+    if (n < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
+    i = 2;
+    while (i + 9 < n) {
+      if (b[i] !== 0xff) { i++; continue; }
+      m = b[i + 1];
+      if (m === 0xff) { i++; continue; }
+      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+      len = (b[i + 2] << 8) | b[i + 3];
+      if (m === 0xe1 && len >= 14 && b[i + 4] === 0x45 && b[i + 5] === 0x78 && b[i + 6] === 0x69 && b[i + 7] === 0x66) {
+        o = i + 10; le = b[o] === 0x49;
+        if (o + 12 < n) {
+          ifd = o + r32(o + 4, le);
+          if (ifd + 2 < n) { cnt = r16(ifd, le); for (k = 0; k < cnt && ifd + 2 + 12 * k + 10 < n; k++) { e = ifd + 2 + 12 * k; if (r16(e, le) === 0x0112) { orient = r16(e + 8, le); break; } } }
+        }
+      }
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
+        h = (b[i + 5] << 8) | b[i + 6]; w = (b[i + 7] << 8) | b[i + 8];
+        return orient >= 5 && orient <= 8 ? { w: h, h: w } : { w: w, h: h };
+      }
+      i += 2 + len;
+    }
+    return null;
+  }
+  var probeQueue = [], probing = {}, probeFailed = {}, probeActive = 0, PROBE_PARALLEL = 3, PROBE_BYTES = 196608;
+  function applyDims(id) {
+    var area = el("messageArea"), nodes, i, tile, d = vsize[id];
+    if (!area || !d) return;
+    nodes = area.getElementsByClassName("att-image");
+    for (i = 0; i < nodes.length; i++) {
+      tile = nodes[i];
+      if (Number(tile.getAttribute("data-media")) === id && hasClass(tile.parentNode, "att-one")) applySize(tile.parentNode, tile, oneSize(d.w, d.h));
+    }
+  }
+  function probePump() {
+    while (probeActive < PROBE_PARALLEL && probeQueue.length) probeStart(probeQueue.shift());
+  }
+  function probeStart(id) {
+    var ep = epoch;
+    probeActive += 1;
+    http("GET", "/media/file/" + id, { responseType: "arraybuffer", headers: { Range: "bytes=0-" + (PROBE_BYTES - 1) }, timeout: 20000, done: function (status, body) {
+      var size = null;
+      probeActive -= 1; delete probing[id];
+      if ((status === 206 || status === 200) && body) { try { size = imageSize(body); } catch (e) { size = null; } }
+      if (size && size.w > 0 && size.h > 0 && size.w < 20000 && size.h < 20000) { setDim(id, size.w, size.h); if (ep === epoch) applyDims(id); }
+      else probeFailed[id] = true;
+      probePump();
+    } });
+  }
+  function wantDims(id) {
+    if (vsize[id] || probing[id] || probeFailed[id] || (cache[id] && cache[id].w)) return;
+    probing[id] = true; probeQueue.push(id); probePump();
+  }
   function oneSize(nw, nh) {
     var ratio = nh / nw, w = Math.min(ONE_MAX_W, Math.max(nw, ONE_MIN_W)), h = w * ratio;
     if (h > ONE_MAX_H) { h = ONE_MAX_H; w = h / ratio; }
@@ -387,7 +455,7 @@
     grid.style.width = width + "px"; tile.style.paddingTop = size.pad + "%";
     if (!area) return;
     if (atBottom) area.scrollTop = area.scrollHeight;                                  // чат внизу — остаёмся внизу
-    else if (gone && bubble) area.scrollTop += bubble.getBoundingClientRect().height - before;   // выше экрана — компенсируем, чтобы картинка под глазами не уезжала
+    else if (gone && bubble && !NATIVE_ANCHOR) area.scrollTop += bubble.getBoundingClientRect().height - before;   // выше экрана — компенсируем, чтобы картинка под глазами не уезжала
   }
   function fitOne(tile, e) {
     var grid = tile.parentNode;
@@ -540,6 +608,16 @@
       if (!(cache[id] && cache[id].thumbDone) && (box.bottom < rect.top - PREFETCH || box.top > rect.bottom + PREFETCH)) continue;
       list.push({ tile: tile, id: id, dist: Math.max(rect.top - box.bottom, box.top - rect.bottom, 0) });
     }
+    // размеры всех одиночных фото без известной формы читаем заранее (первые байты файла), до загрузки самих картинок
+    var dimNodes = area.getElementsByClassName("att-image"), dimList = [];
+    for (i = 0; i < dimNodes.length; i++) {
+      tile = dimNodes[i];
+      if (!hasClass(tile.parentNode, "att-one") || vsize[Number(tile.getAttribute("data-media"))]) continue;
+      box = tile.getBoundingClientRect();
+      dimList.push({ id: Number(tile.getAttribute("data-media")), dist: Math.max(rect.top - box.bottom, box.top - rect.bottom, 0) });
+    }
+    dimList.sort(function (a, b) { return a.dist - b.dist; });
+    for (i = 0; i < dimList.length; i++) wantDims(dimList[i].id);
     list.sort(function (a, b) { return a.dist - b.dist; });   // сначала ближние к экрану
     for (i = 0; i < list.length; i++) {
       tile = list[i].tile;
@@ -769,7 +847,7 @@
     setMenu(false);
     for (i = 0; i < snapshot.length; i++) { if (snapshot[i] && !snapshot[i].isUpload) snapshot[i].abort(); }
     for (i in cache) if (cache.hasOwnProperty(i)) { freeUrl(cache[i].url); }
-    cache = {}; queue = []; thumbQueue = []; while (previews.length) dropPreview(previews[0]);
+    cache = {}; queue = []; thumbQueue = []; while (previews.length) dropPreview(previews[0]); probeQueue = []; probing = {};
     if (busy()) { job.attached = false; items = []; }
     else { freeItems(items); items = []; }
     renderStrip();
