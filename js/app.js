@@ -798,9 +798,31 @@
     replyTo = null; hide(el("replyBar")); fitInput();
   }
   // переход к исходному сообщению; если оно в более старой, ещё не загруженной части, подсказываем
+  // исходное сообщение в ещё не загруженной части истории: подгружаем страницы, пока оно не найдётся
+  var seeking = 0;
+  function seekMessage(id) {
+    var version = chatVersion, tries = 0;
+    if (seeking) return;
+    if (!canLoadMore || !oldestMessageId || id >= oldestMessageId) { flash("Исходное сообщение не найдено"); return; }
+    seeking = version;
+    flash("Ищу сообщение…");
+    function finish(found) {
+      seeking = 0;
+      if (version !== chatVersion) return;
+      if (found) jumpToMessage(id); else flash("Исходное сообщение не найдено");
+    }
+    (function step() {
+      loadOlder(function (ok) {
+        if (version !== chatVersion) { seeking = 0; return; }
+        if (el("msg-" + id)) { finish(true); return; }
+        if (ok && canLoadMore && oldestMessageId && id < oldestMessageId && ++tries < 100) { step(); return; }
+        finish(false);
+      });
+    }());
+  }
   function jumpToMessage(id) {
     var node = el("msg-" + id), area = el("messageArea");
-    if (!node) { flash("Сообщение в более ранней истории: прокрутите вверх и загрузите её"); return; }
+    if (!node) { seekMessage(id); return; }
     area.scrollTop = Math.max(0, node.offsetTop - Math.round((area.clientHeight - node.offsetHeight) / 2));
     node.className += " flash-hit";
     window.setTimeout(function () { node.className = node.className.replace(/\s*flash-hit/g, ""); }, 1400);
@@ -857,8 +879,10 @@
     });
     return false;
   }
-  function loadOlder() {
-    if (!currentChat || !oldestMessageId || el("loadOlderButton").disabled) return;
+  // done(true) — страница старой истории загружена, done(false) — не удалось или история кончилась
+  function loadOlder(done) {
+    if (typeof done !== "function") done = null;   // при нажатии на кнопку сюда приходит событие
+    if (!currentChat || !oldestMessageId || el("loadOlderButton").disabled) { if (done) done(false); return; }
     var version = chatVersion;
     el("loadOlderButton").disabled = true;
     request("history", { chatId: currentChat.id, before: oldestMessageId }).then(function (result) {
@@ -869,9 +893,11 @@
       addMessages(result.messages || []);
       area.scrollTop = area.scrollHeight - fromBottom;
       el("loadOlderButton").disabled = false; scheduleRead();
+      if (done) done(true);
     }).catch(function (e) {
       if (version !== chatVersion) return;
       el("loadOlderButton").disabled = false; showError(e);
+      if (done) done(false);
     });
   }
   function handleEvent(data) {
