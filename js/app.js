@@ -517,6 +517,7 @@
     closeMessageMenu(); cancelPress();
     if (window.AvorerMedia) window.AvorerMedia.reset();
     myRead = readSent = 0;
+    replyTo = null; hide(el("replyBar"));
     history = []; knownIds = {}; deletedIds = {}; oldestMessageId = null;
     syncAfter = null; syncRun += 1; window.clearTimeout(syncTimer);
     el("messages").innerHTML = "";
@@ -759,6 +760,18 @@
     return '<div class="fwd"><div class="fwd-from">Переслано от <b>' + escapeHtml(f.login) + '</b></div>' +
       (f.chatName ? '<div class="fwd-chat">Из: ' + escapeHtml(f.chatName) + '</div>' : '') + '</div>';
   }
+  // цитата сообщения, на которое ответили (поля сервера только через escapeHtml)
+  function quoteSnippet(r) {
+    if (r.text) return r.text;
+    return r.mediaType === "video" ? "Видео" : r.mediaType === "image" ? "Фото" : "";
+  }
+  function replyHtml(m) {
+    var r = m.replyTo;
+    if (!r || !r.id) return '';
+    if (r.deleted) return '<div class="reply-quote deleted" data-reply="' + Number(r.id) + '"><div class="reply-quote-snippet">Сообщение удалено</div></div>';
+    return '<div class="reply-quote" data-reply="' + Number(r.id) + '" role="button" tabindex="0"><div class="reply-quote-name">' +
+      escapeHtml(String(r.from || "").toLowerCase() === myLogin.toLowerCase() ? "Вы" : (r.from || "AVORERXML")) + '</div><div class="reply-quote-snippet">' + escapeHtml(quoteSnippet(r)) + '</div></div>';
+  }
   function messageHtml(m) {
     var mine = isMine(m), receipt = mine && !(currentChat && currentChat.type === "favorites");
     var d = new Date(m.time), time = "", media = !!(window.AvorerMedia && window.AvorerMedia.has(m));
@@ -766,8 +779,32 @@
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
     return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (media ? ' has-media' : '') + (media && !m.text ? ' media-only' : '') + (media && !(!mine && currentChat && currentChat.type === "group" || mine && role) && !m.forwardedFrom ? ' media-flush' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" || mine && role ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + (role ? roleBadgeHtml(m.senderRole) : '') + '</div>': '') +
-      forwardedHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (m.text || !media ? '<div>' + linkify(m.text) + '</div>' : '') + '<div class="message-time">' + time +
+      forwardedHtml(m) + replyHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (m.text || !media ? '<div>' + linkify(m.text) + '</div>' : '') + '<div class="message-time">' + time +
       (receipt ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
+  }
+  /* ---------- ответ на сообщение ---------- */
+  var replyTo = null, REPLY_H = 46;   // REPLY_H — высота плашки над полем ввода
+  function replyHeight() { return replyTo ? REPLY_H : 0; }
+  function setReply(m) {
+    if (!m || !currentChat || !canSendToChat(currentChat)) return;
+    replyTo = { chatId: currentChat.id, id: m.id, from: m.from || "AVORERXML", text: m.text || "", mediaType: m.attachments && m.attachments.length ? m.attachments[0].mediaType : "" };
+    text(el("replyBarName"), "Ответ · " + (isMine(m) ? "Вы" : replyTo.from));
+    text(el("replyBarSnippet"), quoteSnippet(replyTo));
+    show(el("replyBar")); fitInput();
+    try { el("messageInput").focus(); } catch (e) {}
+  }
+  function clearReply() {
+    if (!replyTo) return;
+    replyTo = null; hide(el("replyBar")); fitInput();
+  }
+  // переход к исходному сообщению; если оно в более старой, ещё не загруженной части, подсказываем
+  function jumpToMessage(id) {
+    var node = el("msg-" + id), area = el("messageArea");
+    if (!node) { flash("Сообщение в более ранней истории: прокрутите вверх и загрузите её"); return; }
+    area.scrollTop = Math.max(0, node.offsetTop - Math.round((area.clientHeight - node.offsetHeight) / 2));
+    node.className += " flash-hit";
+    window.setTimeout(function () { node.className = node.className.replace(/\s*flash-hit/g, ""); }, 1400);
+    updateScrollDown();
   }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
   function scrollBottom() { el("messageArea").scrollTop = el("messageArea").scrollHeight; }
@@ -783,8 +820,11 @@
     var input = el("messageInput"), value = input.value.replace(/^\s+|\s+$/g, ""), media = window.AvorerMedia, files = media ? media.count() : 0;
     if ((!value && !files) || !currentChat || !canSendToChat(currentChat)) return false;
     if (media && media.busy()) return false; // файлы ещё загружаются
-    var chatId = currentChat.id;
+    var chatId = currentChat.id, quoted = replyTo && replyTo.chatId === chatId ? replyTo : null;
+    function withReply(payload) { if (quoted) payload.replyTo = quoted.id; return payload; }
+    function restoreReply() { if (quoted && !replyTo && currentChat && currentChat.id === chatId) { replyTo = quoted; text(el("replyBarName"), "Ответ · " + (String(quoted.from).toLowerCase() === myLogin.toLowerCase() ? "Вы" : quoted.from)); text(el("replyBarSnippet"), quoteSnippet(quoted)); show(el("replyBar")); fitInput(); } }
     input.value = "";
+    if (quoted) { replyTo = null; hide(el("replyBar")); }
     if (window.AvorerEmoji) {
       try {
         window.AvorerEmoji.close();                                              // панель смайлов после отправки закрывается
@@ -798,7 +838,7 @@
       refreshLists();
     }
     if (!files) {
-      request("send", { chatId: chatId, text: value }).then(sent).catch(function (e) { showError(e); input.value = value; fitInput(); });
+      request("send", withReply({ chatId: chatId, text: value })).then(sent).catch(function (e) { showError(e); input.value = value; restoreReply(); fitInput(); });
       return false;
     }
     // с вложениями: сначала файлы по HTTP, потом обычное «send» со списком attachmentIds
@@ -806,11 +846,12 @@
       if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
       // текст возвращаем в поле, только если пользователь всё ещё в том же чате и ничего не успел написать
       if (currentChat && currentChat.id === chatId && !input.value) { input.value = value; fitInput(); }
+      restoreReply();
       showError(e);
     }
     media.upload(function (err, ids, release) {
       if (err) { failed(err); return; }
-      request("send", { chatId: chatId, text: value, attachmentIds: ids }).then(function (result) {
+      request("send", withReply({ chatId: chatId, text: value, attachmentIds: ids })).then(function (result) {
         release(true); sent(result);
       }).catch(function (e) { release(false); failed(e); });
     });
@@ -1723,6 +1764,7 @@
   // будущие действия («Закрепить», «Переслать», «Удалить») добавляются сюда:
   // { label: "…", danger: false, available: function (message) {…}, run: function (message) {…} }
   var MESSAGE_ACTIONS = [
+    { label: "Ответить", available: function () { return !!currentChat && canSendToChat(currentChat); }, run: function (message) { setReply(message); } },
     { label: "Скопировать", available: function (message) { return !!message.text; }, run: function (message) { copyMessage(message.text); },
       runMany: function (messages) {
         var texts = [], i;
@@ -2958,7 +3000,7 @@
   // поле растёт вместе с числом строк, не больше четырёх видимых
   function fitInput() {
     var rows = (Math.min(4, el("messageInput").value.split("\n").length) - 1) * 21;
-    var extra = rows + (window.AvorerMedia ? window.AvorerMedia.stripHeight() : 0); // полоса с выбранными фото и видео над полем
+    var extra = rows + replyHeight() + (window.AvorerMedia ? window.AvorerMedia.stripHeight() : 0); // полоса с выбранными фото и видео над полем
     var stick = nearBottom(), panel = 0;
     if (window.AvorerEmoji) { try { panel = window.AvorerEmoji.height(); window.AvorerEmoji.layout(62 + extra); } catch (e) { panel = 0; } }
     el("messageInput").style.height = (45 + rows) + "px";
@@ -3200,6 +3242,13 @@
   document.addEventListener("mousemove", onMouseMove, true);
   document.addEventListener("mouseup", onMouseUp, true);
   el("messageArea").addEventListener("scroll", function () { cancelPress(); scheduleRead(); updateScrollDown(); });
+  el("replyBarClose").onclick = clearReply;
+  el("messages").addEventListener("click", function (event) {
+    var node = event.target;
+    while (node && node !== this && !(node.getAttribute && node.getAttribute("data-reply"))) node = node.parentNode;
+    if (node && node !== this && !hasClassName(node, "deleted")) jumpToMessage(Number(node.getAttribute("data-reply")));
+  });
+  function hasClassName(node, name) { return (" " + node.className + " ").indexOf(" " + name + " ") >= 0; }
   el("scrollDownButton").onclick = function () { scrollBottom(); updateScrollDown(); scheduleRead(); };
   window.addEventListener("resize", function () { closeMessageMenu(); scheduleRead(); });
   window.setInterval(measurePing, 10000);

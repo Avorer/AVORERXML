@@ -918,3 +918,25 @@ body.dark .save-sheet-card, body.theme-green .save-sheet-card, body.theme-amber 
 .save-sheet-go, .save-sheet-cancel { display: block; width: 100%; margin: 0; padding: 13px 10px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 600; -webkit-appearance: none; appearance: none; }
 .save-sheet-go { background: #3390ec; color: #fff; }
 .save-sheet-cancel { margin-top: 8px; background: rgba(127, 127, 127, .16); color: inherit; }
+
+/* Ответ на сообщение: плашка над полем ввода и цитата в пузыре */
+.reply-bar { position: relative; max-width: 740px; height: 46px; margin: 0 auto; padding: 4px 38px 4px 10px; overflow: hidden; border-left: 3px solid #3390ec; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.reply-bar-name { overflow: hidden; color: #3390ec; font-size: 13px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.reply-bar-snippet { overflow: hidden; font-size: 14px; line-height: 20px; opacity: .8; text-overflow: ellipsis; white-space: nowrap; }
+.reply-bar-close { position: absolute; top: 6px; right: 2px; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.reply-bar-close:before, .reply-bar-close:after { content: ""; position: absolute; top: 50%; left: 50%; width: 14px; height: 2px; margin: -1px 0 0 -7px; border-radius: 1px; background: currentColor; opacity: .6; }
+.reply-bar-close:before { -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+.reply-bar-close:after { -webkit-transform: rotate(-45deg); transform: rotate(-45deg); }
+.reply-quote { margin: 0 0 4px; padding: 3px 8px; overflow: hidden; border-left: 3px solid #3390ec; border-radius: 4px; background: rgba(51, 144, 236, .12); cursor: pointer; }
+.message.mine .reply-quote { border-left-color: #4fae4e; background: rgba(79, 174, 78, .16); }
+.reply-quote.deleted { cursor: default; border-left-color: rgba(127, 127, 127, .6); background: rgba(127, 127, 127, .12); }
+.reply-quote-name { overflow: hidden; color: #3390ec; font-size: 13px; font-weight: 600; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.message.mine .reply-quote-name { color: #3d9a3c; }
+.reply-quote-snippet { overflow: hidden; font-size: 13px; line-height: 18px; opacity: .85; text-overflow: ellipsis; white-space: nowrap; }
+.reply-quote.deleted .reply-quote-snippet { font-style: italic; opacity: .65; }
+.message.media-only .reply-quote { margin-left: 8px; margin-right: 8px; margin-top: 5px; }
+.message.flash-hit { -webkit-animation: flash-hit 1.4s ease-out; animation: flash-hit 1.4s ease-out; }
+@-webkit-keyframes flash-hit { 0% { -webkit-filter: brightness(1.35); } 100% { -webkit-filter: none; } }
+@keyframes flash-hit { 0% { filter: brightness(1.35); } 100% { filter: none; } }
+body.dark .reply-quote-name, body.theme-green .reply-quote-name, body.theme-amber .reply-quote-name, body.theme-white .reply-quote-name, body.theme-synth .reply-quote-name, body.dark .reply-bar-name, body.theme-green .reply-bar-name, body.theme-amber .reply-bar-name, body.theme-white .reply-bar-name, body.theme-synth .reply-bar-name { color: #6cb4f5; }
+body.dark .message.mine .reply-quote-name, body.theme-green .message.mine .reply-quote-name, body.theme-amber .message.mine .reply-quote-name, body.theme-white .message.mine .reply-quote-name, body.theme-synth .message.mine .reply-quote-name { color: #8fd68c; }
