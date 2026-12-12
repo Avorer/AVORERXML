@@ -182,8 +182,8 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 
 /* ---------- значки ролей ---------- */
 /* значки ролей: у каждой роли своя иконка и свой цвет (владелец — золото, администратор — синий, модератор — фиолетовый) */
-.role-badge { display: inline-block; width: 18px; height: 18px; margin-left: 6px; border: 1px solid rgba(127, 127, 127, .3); border-radius: 50%; background: rgba(127, 127, 127, .12); color: inherit; font-size: 0; line-height: 0; text-align: center; vertical-align: -3px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-flex-shrink: 0; flex-shrink: 0; }
-.role-badge svg { display: block; width: 12px; height: 12px; margin: 2px auto 0; stroke-width: 2.2; }
+.role-badge { display: -webkit-inline-flex; display: inline-flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 20px; height: 20px; margin-left: 6px; border: 1px solid rgba(127, 127, 127, .3); border-radius: 50%; background: rgba(127, 127, 127, .12); color: inherit; font-size: 0; line-height: 0; vertical-align: -5px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.role-badge svg { display: block; width: 13px; height: 13px; margin: 0; stroke-width: 2.2; }
 .role-badge.owner { border-color: rgba(224, 160, 20, .5); background: rgba(240, 180, 40, .16); color: #c98a06; }
 .role-badge.admin { border-color: rgba(51, 144, 236, .45); background: rgba(51, 144, 236, .14); color: #3388e0; }
 .role-badge.moderator { border-color: rgba(138, 120, 240, .5); background: rgba(138, 120, 240, .16); color: #7d6ae8; }
