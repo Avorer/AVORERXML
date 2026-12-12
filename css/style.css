@@ -909,3 +909,12 @@ body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
 .mm-when { display: block; font-size: 12px; font-weight: 400; opacity: .6; }
 .mm-read { padding-top: 0; }
 .member-line .avatar.forward-group-avatar { margin-right: 11px; }
+
+/* Окно «Сохранить в галерею» (телефон) */
+.save-sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; background: rgba(0, 0, 0, .55); }
+.save-sheet-card { position: absolute; right: 12px; bottom: 12px; left: 12px; padding: 16px; border-radius: 16px; background: #fff; color: #17212b; text-align: center; -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, .35); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+body.dark .save-sheet-card, body.theme-green .save-sheet-card, body.theme-amber .save-sheet-card, body.theme-white .save-sheet-card, body.theme-synth .save-sheet-card { background: #1c2430; color: #e6edf5; }
+.save-sheet-text { margin-bottom: 14px; font-size: 15px; line-height: 20px; }
+.save-sheet-go, .save-sheet-cancel { display: block; width: 100%; margin: 0; padding: 13px 10px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 600; -webkit-appearance: none; appearance: none; }
+.save-sheet-go { background: #3390ec; color: #fff; }
+.save-sheet-cancel { margin-top: 8px; background: rgba(127, 127, 127, .16); color: inherit; }

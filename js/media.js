@@ -788,14 +788,47 @@
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
     } else window.open(url, "_blank");   // iOS 9 не умеет скачивать: открываем файл, дальше «Сохранить» из меню браузера
   }
+  // Телефон: меню «Поделиться» с пунктом «Сохранить изображение/видео» — единственный способ положить файл в галерею из браузера.
+  // Если нажатие уже «просрочено» (файл грузился долго), показываем кнопку «Сохранить в галерею»: её нажатие даёт новое разрешение.
+  function canShareFiles(file) {
+    try { return !desktopViewer && !!window.File && !!navigator.share && !!navigator.canShare && navigator.canShare({ files: [file] }); } catch (e) { return false; }
+  }
+  function shareFile(file, done) {
+    var box, button, close;
+    function attempt() {
+      return navigator.share({ files: [file] });
+    }
+    attempt().then(function () { done(true); }, function (err) {
+      if (err && err.name === "AbortError") { done(true); return; }   // человек закрыл меню — это не ошибка
+      box = document.createElement("div"); box.className = "save-sheet";
+      box.innerHTML = '<div class="save-sheet-card"><div class="save-sheet-text">Файл готов. Нажмите кнопку и выберите «Сохранить» — он попадёт в галерею.</div><button type="button" class="save-sheet-go">Сохранить в галерею</button><button type="button" class="save-sheet-cancel">Отмена</button></div>';
+      button = box.getElementsByClassName("save-sheet-go")[0]; close = box.getElementsByClassName("save-sheet-cancel")[0];
+      function gone() { if (box.parentNode) box.parentNode.removeChild(box); }
+      button.onclick = function () { attempt().then(gone, gone); };
+      close.onclick = gone;
+      document.body.appendChild(box);
+      done(true);
+    });
+  }
+  function saveFile(blob, name, url, revoke) {
+    var file = null, done = function () {};
+    try { file = new File([blob], name, { type: blob.type || "" }); } catch (e) { file = null; }
+    if (file && canShareFiles(file)) { shareFile(file, done); return; }
+    saveBlob(url, name);
+    if (revoke) window.setTimeout(function () { try { revoke(); } catch (e) {} }, 120000);
+  }
   function say(text) { try { if (options.info) options.info(text); } catch (e) {} }
+  function blobOf(url, cb) {
+    var x;
+    try { x = new XMLHttpRequest(); x.open("GET", url); x.responseType = "blob"; x.onload = function () { cb(x.status === 200 ? x.response : null); }; x.onerror = function () { cb(null); }; x.send(); } catch (e) { cb(null); }
+  }
   function downloadOne(att, done) {
     var id = Number(att.id), isVideo = att.mediaType === "video", ep = epoch;
     function name(mime) { return (isVideo ? "video-" : "photo-") + id + (EXT[mime] || EXT[att.mimeType] || (isVideo ? ".mp4" : ".jpg")); }
     if (!isVideo) {
       wantImage(id, false, function (err, e) {
         if (err) { done(err); return; }
-        saveBlob(e.url, name("")); done(null);
+        blobOf(e.url, function (blob) { if (blob) saveFile(blob, name(blob.type), e.url, null); else saveBlob(e.url, name("")); done(null); });
       });
       return;
     }
@@ -804,8 +837,7 @@
       if (status === 401) { try { options.onAuth(); } catch (e) {} done(fail("Сессия завершена. Войдите снова.", "auth")); return; }
       if (status !== 200 || !body || !URLAPI) { done(fail(status === 404 ? "Видео недоступно." : "Не удалось скачать видео.")); return; }
       url = URLAPI.createObjectURL(body);
-      saveBlob(url, name(body.type));
-      window.setTimeout(function () { try { URLAPI.revokeObjectURL(url); } catch (e) {} }, 120000);
+      saveFile(body, name(body.type), url, function () { URLAPI.revokeObjectURL(url); });
       done(null);
     } });
   }
