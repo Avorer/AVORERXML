@@ -141,9 +141,30 @@
   function relayout() { try { options.layout(); } catch (e) {} }
 
   function onPick() {
-    var input = this, files = input.files, problems = [], added = 0, i, file, kind, limit, item;
+    var input = this;
     setMenu(false);
-    if (!files || !files.length || busy()) { clearInput(input); return; }
+    addFiles(input.files);
+    clearInput(input);
+  }
+  // Ctrl+V / «Вставить» в поле ввода: фото и видео из буфера (скриншот, скопированный файл) добавляются во вложения; обычный текст вставляется как раньше
+  function onPaste(event) {
+    var data = event.clipboardData, files = [], i, file, hasText = false;
+    if (!data) return;
+    if (data.items && data.items.length) {
+      for (i = 0; i < data.items.length; i++) {
+        if (data.items[i].kind === "file") { try { file = data.items[i].getAsFile(); } catch (e) { file = null; } if (file && kindOf(file)) files.push(file); }
+        else if (data.items[i].type === "text/plain") hasText = true;
+      }
+    } else if (data.files && data.files.length) {
+      for (i = 0; i < data.files.length; i++) if (kindOf(data.files[i])) files.push(data.files[i]);
+    }
+    if (!files.length || hasText) return;   // с текстом (например, из Word) вставляется текст
+    if (event.preventDefault) event.preventDefault();
+    addFiles(files);
+  }
+  function addFiles(files) {
+    var problems = [], added = 0, i, file, kind, limit, item;
+    if (!files || !files.length || busy()) return;
     for (i = 0; i < files.length; i++) {
       file = files[i];
       if (items.length >= FILES_MAX) { problems.push("В одном сообщении можно отправить не больше " + FILES_MAX + " файлов."); break; }
@@ -156,7 +177,6 @@
       items.push(item); added += 1;
       if (kind === "image") startItemThumb(item);
     }
-    clearInput(input);
     if (added) renderStrip();
     if (problems.length) { try { options.notify(problems.join(" ")); } catch (e) {} }
   }
@@ -907,6 +927,7 @@
     try { desktopViewer = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches); } catch (e) { desktopViewer = false; }
     if (!desktopViewer) desktopViewer = !(("ontouchstart" in window) || (window.navigator && window.navigator.maxTouchPoints > 0));
     for (i = 0; i < INPUTS.length; i++) { input = el(INPUTS[i]); if (input) input.onchange = onPick; }
+    if (el("messageInput") && el("messageInput").addEventListener) el("messageInput").addEventListener("paste", onPaste, false);
     if (button) {
       // на компьютере нажатие по скрепке не забирает фокус у поля ввода
       button.onmousedown = function (event) { event.preventDefault(); };
