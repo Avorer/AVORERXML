@@ -354,14 +354,13 @@
         videos += '<div class="att-tile att-video" data-media="' + id + '" data-state="idle"' + (vsz ? ' data-fit="1" style="padding-top:' + vsz.pad + '%"' : '') + ' role="button" tabindex="0" aria-label="Воспроизвести видео">' +
           '<span class="att-play"></span><span class="att-spin"></span><span class="att-meta">Видео' + (a.sizeBytes ? ' · ' + fmtSize(a.sizeBytes) : '') + '</span><span class="att-note"></span></div>';
       } else {
-        images += '<div class="att-tile att-image" data-media="' + id + '" data-state="idle" role="button" tabindex="0" aria-label="Открыть фото"><span class="att-spin"></span><span class="att-note"></span></div>';
+        // каждое фото — отдельная сетка в своих пропорциях, друг под другом (а не мозаика из квадратов в половину ширины)
+        d = dimOf(a); fit = d ? oneSize(d.w, d.h) : null;
+        images += '<div class="att-grid att-images att-one"' + (fit ? ' style="width:' + fit.w + 'px"' : '') + '><div class="att-tile att-image" data-media="' + id + '" data-state="idle"' + (fit ? ' style="padding-top:' + fit.pad + '%"' : '') + ' role="button" tabindex="0" aria-label="Открыть фото"><span class="att-spin"></span><span class="att-note"></span></div></div>';
         count += 1; last = a;
       }
     }
-    d = count === 1 ? dimOf(last) : null;
-    if (d) fit = oneSize(d.w, d.h);
-    if (fit) images = images.replace('class="att-tile att-image"', 'class="att-tile att-image" style="padding-top:' + fit.pad + '%"');
-    if (images) out += '<div class="att-grid att-images ' + (count === 1 ? 'att-one' : 'att-many') + '"' + (fit ? ' style="width:' + fit.w + 'px"' : '') + '>' + images + '</div>';
+    out += images;
     if (videos) out += '<div class="att-grid att-videos"' + (vwidth ? ' style="width:' + vwidth + 'px"' : '') + '>' + videos + '</div>';
     return out;
   }
@@ -465,7 +464,11 @@
     var area = el("messageArea"), bubble = up(grid, "message", area), width = size.w, before, rect, gone, bubbleRect;
     if (hasClass(grid, "att-videos") && parseInt(grid.style.width, 10) > width) width = parseInt(grid.style.width, 10);   // в одной сетке несколько видео: берём самое широкое
     // пузырь не шире фото/видео: длинная подпись не растягивает его и не оставляет пустоты справа
-    if (bubble && hasClass(grid, "att-one") || bubble && hasClass(grid, "att-videos")) bubble.style.maxWidth = Math.min(width, Math.floor((bubble.parentNode.clientWidth || width) * 0.88)) + "px";
+    if (bubble && (hasClass(grid, "att-one") || hasClass(grid, "att-videos"))) {
+      var grids = bubble.getElementsByClassName("att-grid"), g, gw, widest = width;
+      for (g = 0; g < grids.length; g++) { if (grids[g] === grid) continue; gw = parseInt(grids[g].style.width, 10); if (gw > widest) widest = gw; }   // несколько вложений: пузырь по самому широкому
+      bubble.style.maxWidth = Math.min(widest, Math.floor((bubble.parentNode.clientWidth || widest) * 0.88)) + "px";
+    }
     if (grid.style.width === width + "px" && tile.style.paddingTop === size.pad + "%") return;
     bubbleRect = bubble ? bubble.getBoundingClientRect() : null;
     before = bubbleRect ? bubbleRect.height : 0;
@@ -924,7 +927,7 @@
     }
     if (state === "error") { tile.setAttribute("data-state", "idle"); setNote(tile, ""); scan(); return; }
     if (state !== "ready") return;
-    grid = up(tile, "att-grid", this);
+    grid = up(tile, "message", this) || up(tile, "att-grid", this);
     nodes = grid ? grid.getElementsByClassName("att-image") : [tile];
     for (i = 0; i < nodes.length; i++) {
       ids.push(Number(nodes[i].getAttribute("data-media")));

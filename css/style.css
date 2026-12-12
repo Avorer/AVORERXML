@@ -940,3 +940,6 @@ body.dark .save-sheet-card, body.theme-green .save-sheet-card, body.theme-amber 
 @keyframes flash-hit { 0% { filter: brightness(1.35); } 100% { filter: none; } }
 body.dark .reply-quote-name, body.theme-green .reply-quote-name, body.theme-amber .reply-quote-name, body.theme-white .reply-quote-name, body.theme-synth .reply-quote-name, body.dark .reply-bar-name, body.theme-green .reply-bar-name, body.theme-amber .reply-bar-name, body.theme-white .reply-bar-name, body.theme-synth .reply-bar-name { color: #6cb4f5; }
 body.dark .message.mine .reply-quote-name, body.theme-green .message.mine .reply-quote-name, body.theme-amber .message.mine .reply-quote-name, body.theme-white .message.mine .reply-quote-name, body.theme-synth .message.mine .reply-quote-name { color: #8fd68c; }
+
+/* Несколько вложений: каждое в своих пропорциях друг под другом */
+.has-media .att-grid + .att-grid { margin-top: -3px; }
