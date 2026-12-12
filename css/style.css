@@ -953,3 +953,8 @@ body.dark .chat-subtitle.is-typing, body.dark .chat-item-preview.is-typing, body
 .typing-dots i:nth-child(3) { -webkit-animation-delay: .4s; animation-delay: .4s; }
 @-webkit-keyframes typing-dot { 0%, 60%, 100% { opacity: .35; -webkit-transform: translateY(0); } 30% { opacity: 1; -webkit-transform: translateY(-3px); } }
 @keyframes typing-dot { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+
+/* Доступность ИИ-ассистента в шапке чата */
+.chat-subtitle.ai-online { color: #3cb454; }
+.chat-subtitle.ai-offline { color: #8b9aa8; }
+body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, body.theme-amber .chat-subtitle.ai-online, body.theme-white .chat-subtitle.ai-online, body.theme-synth .chat-subtitle.ai-online { color: #5fd070; }
