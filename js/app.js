@@ -953,7 +953,8 @@
   }
   function roleBadgeHtml(role) {
     var label = roleLabel(role);
-    return label ? '<span class="role-badge ' + escapeHtml(role) + '">' + roleIcon(role, 12) + '<span>' + label + '</span></span>' : "";
+    // только значок роли (название — в подсказке и для скринридеров): так он помещается и на узком экране телефона
+    return label ? '<span class="role-badge ' + escapeHtml(role) + '" title="' + label + '" aria-label="' + label + '" role="img">' + roleIcon(role, 12) + '</span>' : "";
   }
   // владелец, администратор и модератор управляют приглашениями всегда; обычный участник — только если это включено в настройках группы
   function isGroupManager(chat) { var role = chat && chat.role; return role === "owner" || role === "admin" || role === "moderator"; }
