@@ -943,3 +943,13 @@ body.dark .message.mine .reply-quote-name, body.theme-green .message.mine .reply
 
 /* Несколько вложений: каждое в своих пропорциях друг под другом */
 .has-media .att-grid + .att-grid { margin-top: -3px; }
+
+/* «печатает…» с бегущими точками, как в Telegram */
+.chat-subtitle.is-typing, .chat-item-preview.is-typing { color: #3390ec; }
+body.dark .chat-subtitle.is-typing, body.dark .chat-item-preview.is-typing, body.theme-green .chat-subtitle.is-typing, body.theme-green .chat-item-preview.is-typing, body.theme-amber .chat-subtitle.is-typing, body.theme-amber .chat-item-preview.is-typing, body.theme-white .chat-subtitle.is-typing, body.theme-white .chat-item-preview.is-typing, body.theme-synth .chat-subtitle.is-typing, body.theme-synth .chat-item-preview.is-typing { color: #6cb4f5; }
+.typing-dots { display: inline-block; margin-left: 3px; white-space: nowrap; }
+.typing-dots i { display: inline-block; width: 4px; height: 4px; margin-left: 2px; border-radius: 50%; background: currentColor; vertical-align: middle; opacity: .35; -webkit-animation: typing-dot 1.2s infinite ease-in-out; animation: typing-dot 1.2s infinite ease-in-out; }
+.typing-dots i:nth-child(2) { -webkit-animation-delay: .2s; animation-delay: .2s; }
+.typing-dots i:nth-child(3) { -webkit-animation-delay: .4s; animation-delay: .4s; }
+@-webkit-keyframes typing-dot { 0%, 60%, 100% { opacity: .35; -webkit-transform: translateY(0); } 30% { opacity: 1; -webkit-transform: translateY(-3px); } }
+@keyframes typing-dot { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }

@@ -425,8 +425,8 @@
     var adminRole = item.type === "group" && (item.role === "owner" || item.role === "admin" || item.role === "moderator") ? roleLabel(item.role) : "";
     var adminBadge = adminRole ? '<span class="chat-admin-badge ' + item.role + '" title="Ваша роль: ' + adminRole + '" aria-label="Ваша роль: ' + adminRole + '" role="img">' + roleIcon(item.role, 12) + '</span>' : "";
     return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + (item.isAi ? ' data-login="' + AI_LOGIN + '"' : '') + '>' +
-      '<div class="avatar' + avatarClass + '"' + avatarHtml + (item.type === "user" && !item.isAi ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div>' + adminBadge + '<div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview">' +
-      escapeHtml(item.lastMessage || (item.lastMessageId > 0 ? "Вложение" : item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат")) +
+      '<div class="avatar' + avatarClass + '"' + avatarHtml + (item.type === "user" && !item.isAi ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div>' + adminBadge + '<div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview' + (typingNow(item.chatId).length ? ' is-typing' : '') + '">' +
+      (typingNow(item.chatId).length ? typingHtml(typingNow(item.chatId), item.type === "group", true) : escapeHtml(item.lastMessage || (item.lastMessageId > 0 ? "Вложение" : item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат"))) +
       '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
   }
   function renderChatList() {
@@ -901,7 +901,9 @@
     });
   }
   function handleEvent(data) {
+    if (data.type === "typing") { onTyping(data); return; }
     if (data.type === "message") {
+      if (data.message && data.message.from) { stopTyping(data.message.chatId, data.message.from); updateSubtitle(); renderChatList(); }
       if (currentChat && data.message && data.message.chatId === currentChat.id) {
         // читающего старую переписку не перебрасываем вниз; прочтение отметит checkRead
         var stick = nearBottom();
@@ -1739,10 +1741,58 @@
     }
     if (head) head.className = currentChat && currentChat.type !== "group" && !isSystemChat(currentChat) && !currentChat.isAi ? dotClass(presenceOf(currentChat.name)) : "presence-dot hidden";
   }
+  /* ---------- «печатает…» ---------- */
+  // typers[chatId][login] = момент, до которого считаем, что человек печатает; клиент шлёт отметку раз в 4 с, показываем 6 с
+  var typers = {}, typingTimer = 0, typingSentAt = 0, TYPING_SHOW_MS = 6000, TYPING_SEND_MS = 4000;
+  function typingNow(chatId) {
+    var list = [], box = typers[chatId], login, now = new Date().getTime();
+    if (!box) return list;
+    for (login in box) if (box.hasOwnProperty(login)) { if (box[login] > now) list.push(login); else delete box[login]; }
+    return list;
+  }
+  function typingHtml(who, group, short) {
+    var label;
+    if (!group) label = "печатает";
+    else if (who.length === 1) label = escapeHtml(who[0]) + " печатает";
+    else if (who.length === 2) label = escapeHtml(who[0]) + " и " + escapeHtml(who[1]) + " печатают";
+    else label = who.length + " " + plural(who.length, "человек", "человека", "человек") + " печатают";
+    return label + '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+  }
+  function typingTick() {
+    var chatId, any = false;
+    typingTimer = 0;
+    for (chatId in typers) if (typers.hasOwnProperty(chatId) && typingNow(chatId).length) any = true;
+    updateSubtitle(); renderChatList();
+    if (any) typingTimer = window.setTimeout(typingTick, 1000);
+  }
+  function onTyping(data) {
+    var me = String(data.login).toLowerCase() === myLogin.toLowerCase();
+    if (me || !data.chatId) return;
+    if (!typers[data.chatId]) typers[data.chatId] = {};
+    typers[data.chatId][data.login] = new Date().getTime() + TYPING_SHOW_MS;
+    updateSubtitle(); renderChatList();
+    if (!typingTimer) typingTimer = window.setTimeout(typingTick, 1000);
+  }
+  // человек отправил сообщение — «печатает» сразу пропадает
+  function stopTyping(chatId, login) {
+    var box = typers[chatId];
+    if (!box || !login) return;
+    for (var key in box) if (box.hasOwnProperty(key) && key.toLowerCase() === String(login).toLowerCase()) delete box[key];
+  }
+  // мои нажатия клавиш: сообщаем собеседникам не чаще раза в 4 с
+  function reportTyping() {
+    var now = new Date().getTime();
+    if (!currentChat || !canSendToChat(currentChat) || isSystemChat(currentChat) || currentChat.isAi || !el("messageInput").value) return;
+    if (now - typingSentAt < TYPING_SEND_MS) return;
+    typingSentAt = now;
+    request("typing", { chatId: currentChat.id }).catch(function () {});
+  }
   function updateSubtitle() {
     paintDots();
     if (!currentChat) return;
-    var node = el("chatSubtitle"), seen = currentChat.type === "group" || isSystemChat(currentChat) || currentChat.isAi ? null : presenceOf(currentChat.name);
+    var node = el("chatSubtitle"), seen = currentChat.type === "group" || isSystemChat(currentChat) || currentChat.isAi ? null : presenceOf(currentChat.name), who = typingNow(currentChat.id);
+    if (who.length && !isSystemChat(currentChat)) { node.innerHTML = typingHtml(who, currentChat.type === "group", false); node.className = "chat-subtitle is-typing"; return; }
+    node.className = "chat-subtitle";
     if (isSystemChat(currentChat)) { text(node, currentChat.type === "info" ? "Новости AVORERXML" : "Только для вас"); return; }
     if (currentChat.isAi) { text(node, "ИИ-ассистент"); return; }
     if (seen) text(node, presenceText(seen));
@@ -3252,7 +3302,7 @@
   el("appItem").onclick = function () { closeMenu(); appModal(); };
   el("accountItem").onclick = function () { closeMenu(); accountModal(); };
   el("messageInput").onkeydown = onMessageKey;
-  el("messageInput").oninput = fitInput;
+  el("messageInput").oninput = function () { fitInput(); reportTyping(); };
   document.addEventListener("keydown", function (event) { if (event.keyCode === 27) { closeMenu(); closeMessageMenu(); if (el("modalLayer").className.indexOf("hidden") < 0) userCloseModal(); } });
   var messagesNode = el("messages");
   messagesNode.addEventListener("contextmenu", onMessageContextMenu);
