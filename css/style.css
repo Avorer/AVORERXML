@@ -895,3 +895,18 @@ body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
 /* превью видео показываем только когда плитка уже нужного размера — без обрезанного кадра в заглушке 16:9 */
 .att-preview { opacity: 0; }
 .att-video[data-probe="done"] .att-preview, .att-video[data-state="playing"] .att-preview { opacity: 1; }
+
+/* Скачивание в просмотре фото: значок «стрелка вниз над чертой» линиями, как у соседних кнопок */
+.att-viewer-save { position: absolute; display: block; top: 12px; right: 64px; width: 44px; height: 44px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%; background: rgba(35, 35, 35, .78); color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, .25); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.att-viewer-save:hover { background: rgba(70, 70, 70, .92); }
+.att-viewer-save:before { content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; margin: -9px 0 0 -5px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; -webkit-transform: rotate(45deg); transform: rotate(45deg); -webkit-box-sizing: border-box; box-sizing: border-box; }
+.att-viewer-save:after { content: ""; position: absolute; left: 50%; bottom: 12px; width: 18px; height: 2px; margin-left: -9px; border-radius: 1px; background: #fff; }
+/* Кнопка «вниз чата» */
+.scroll-down { position: absolute; right: 16px; bottom: 74px; z-index: 5; width: 42px; height: 42px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; background: rgba(30, 36, 48, .82); color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, .3); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.scroll-down:hover { background: rgba(55, 64, 82, .92); }
+.scroll-down:before { content: ""; position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; margin: -8px 0 0 -6px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; -webkit-transform: rotate(45deg); transform: rotate(45deg); -webkit-box-sizing: border-box; box-sizing: border-box; }
+@media (max-width: 520px) { .scroll-down { right: 10px; } }
+/* Время просмотра в меню сообщения */
+.mm-when { display: block; font-size: 12px; font-weight: 400; opacity: .6; }
+.mm-read { padding-top: 0; }
+.member-line .avatar.forward-group-avatar { margin-right: 11px; }

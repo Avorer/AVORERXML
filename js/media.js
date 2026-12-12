@@ -650,6 +650,7 @@
       '<button type="button" class="att-viewer-nav att-viewer-prev" data-act="prev" aria-label="Предыдущее фото"></button>' +
       '<button type="button" class="att-viewer-nav att-viewer-next" data-act="next" aria-label="Следующее фото"></button>' +
       '<button type="button" class="att-viewer-close" data-act="close" aria-label="Закрыть"></button>' +
+      '<button type="button" class="att-viewer-save" data-act="save" aria-label="Скачать фото" title="Скачать"></button>' +
       '<div class="att-viewer-count"></div>';
     box.onclick = function (event) {
       var node = event.target, act = "";
@@ -657,6 +658,7 @@
       if (!act && new Date().getTime() - swipedAt < 400) return;   // click после свайпа не должен закрывать просмотр
       if (act === "prev") { step(-1); return; }
       if (act === "next") { step(1); return; }
+      if (act === "save") { if (viewerState) download([{ id: viewerState.ids[viewerState.index], mediaType: "image" }]); return; }
       closeViewer();
     };
     bindSwipe(box);
@@ -755,6 +757,51 @@
     viewer.className = "att-viewer hidden";
     img = viewer.getElementsByClassName("att-viewer-img")[0];
     if (img) { img.onload = img.onerror = null; img.removeAttribute("src"); }
+  }
+
+  /* ---------- скачивание ---------- */
+  var EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif", "video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov" };
+  function saveBlob(url, name) {
+    var a = document.createElement("a");
+    if ("download" in a) {
+      a.href = url; a.download = name; a.style.display = "none";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    } else window.open(url, "_blank");   // iOS 9 не умеет скачивать: открываем файл, дальше «Сохранить» из меню браузера
+  }
+  function say(text) { try { if (options.info) options.info(text); } catch (e) {} }
+  function downloadOne(att, done) {
+    var id = Number(att.id), isVideo = att.mediaType === "video", ep = epoch;
+    function name(mime) { return (isVideo ? "video-" : "photo-") + id + (EXT[mime] || EXT[att.mimeType] || (isVideo ? ".mp4" : ".jpg")); }
+    if (!isVideo) {
+      wantImage(id, false, function (err, e) {
+        if (err) { done(err); return; }
+        saveBlob(e.url, name("")); done(null);
+      });
+      return;
+    }
+    http("GET", "/media/file/" + id, { responseType: "blob", timeout: 600000, done: function (status, body) {
+      var URLAPI = window.URL || window.webkitURL, url;
+      if (status === 401) { try { options.onAuth(); } catch (e) {} done(fail("Сессия завершена. Войдите снова.", "auth")); return; }
+      if (status !== 200 || !body || !URLAPI) { done(fail(status === 404 ? "Видео недоступно." : "Не удалось скачать видео.")); return; }
+      url = URLAPI.createObjectURL(body);
+      saveBlob(url, name(body.type));
+      window.setTimeout(function () { try { URLAPI.revokeObjectURL(url); } catch (e) {} }, 120000);
+      done(null);
+    } });
+  }
+  // list: вложения сообщения [{id, mediaType, mimeType}]; несколько файлов скачиваются по очереди
+  function download(list) {
+    var i = 0, items = [], k;
+    for (k = 0; k < (list || []).length; k++) if (list[k] && (list[k].mediaType === "image" || list[k].mediaType === "video")) items.push(list[k]);
+    if (!items.length) { say("В сообщении нет фото и видео"); return; }
+    say(items.length > 1 ? "Скачивание: " + items.length + " файла" : "Скачивание…");
+    (function next() {
+      if (i >= items.length) return;
+      downloadOne(items[i++], function (err) {
+        if (err) { say(err.message || "Не удалось скачать файл"); return; }
+        window.setTimeout(next, 300);
+      });
+    }());
   }
 
   /* ---------- видео ---------- */
@@ -883,6 +930,6 @@
 
   window.AvorerMedia = {
     init: init, html: html, has: has, scanSoon: scanSoon, reset: reset,
-    count: function () { return items.length; }, busy: busy, stripHeight: stripHeight, upload: upload
+    count: function () { return items.length; }, download: download, busy: busy, stripHeight: stripHeight, upload: upload
   };
 }());

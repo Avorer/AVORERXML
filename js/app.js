@@ -28,6 +28,7 @@
   if (window.AvorerMedia) window.AvorerMedia.init({
     api: API, token: function () { return token; },
     notify: function (message) { showError(new Error(message)); },
+    info: function (message) { flash(message); },
     layout: function () { fitInput(); },
     onAuth: function () { signOut("Сессия завершена. Войдите снова."); }
   });
@@ -318,6 +319,7 @@
         url = URLAPI.createObjectURL(xhr.response);
         entry.url = url;
         renderChatList();
+        if (forwardPaint && el("forwardList")) forwardPaint();
         if (currentChat && String(currentChat.id) === item.key) {
           paintChatAvatar();
           paintChatInfoAvatar();
@@ -762,6 +764,13 @@
   }
   function pad(n) { return n < 10 ? "0" + n : String(n); }
   function scrollBottom() { el("messageArea").scrollTop = el("messageArea").scrollHeight; }
+  // кнопка «вниз»: появляется, когда до конца чата больше полутора экранов-пальцев (300 px)
+  function updateScrollDown() {
+    var area = el("messageArea"), button = el("scrollDownButton"), far;
+    if (!area || !button) return;
+    far = area.className.indexOf("hidden") < 0 && area.scrollHeight - area.scrollTop - area.clientHeight > 300;
+    if (far) show(button); else hide(button);
+  }
   function sendMessage(event) {
     if (event && event.preventDefault) event.preventDefault();
     var input = el("messageInput"), value = input.value.replace(/^\s+|\s+$/g, ""), media = window.AvorerMedia, files = media ? media.count() : 0;
@@ -1508,7 +1517,7 @@
     if (stick) scrollBottom();
   }
   function onRead(data) {
-    var me = String(data.login).toLowerCase() === myLogin.toLowerCase(), i, m, readers;
+    var me = String(data.login).toLowerCase() === myLogin.toLowerCase(), i, m, readers, times, key;
     if (me) refreshLists(); // прочитано на другом моём устройстве
     if (!currentChat || currentChat.id !== data.chatId) return;
     if (me && data.lastReadMessageId > myRead) myRead = data.lastReadMessageId;
@@ -1519,7 +1528,9 @@
       readers = m.readBy.readers;
       if (readers.indexOf(data.login) >= 0) continue;
       readers = readers.concat([data.login]).sort();
-      m.readBy = { count: readers.length, total: Math.max(m.readBy.total, readers.length), readers: readers };
+      times = {}; for (key in (m.readBy.readTimes || {})) if (m.readBy.readTimes.hasOwnProperty(key)) times[key] = m.readBy.readTimes[key];
+      if (data.at) times[data.login] = data.at;
+      m.readBy = { count: readers.length, total: Math.max(m.readBy.total, readers.length), readers: readers, readTimes: times };
       updateReceipt(m.id);
     }
     refreshMenu();
@@ -1710,12 +1721,19 @@
         for (i = 0; i < messages.length; i++) if (messages[i].text) texts.push(messages[i].text); // сообщения только с фото и видео пропускаются
         if (texts.length) copyMessage(texts.join("\n")); else flash("В выбранных сообщениях нет текста");
       } },
+    { label: "Скачать", available: function (message) { return hasDownloadable(message); }, run: function (message) { window.AvorerMedia.download(message.attachments); } },
     // из Инфо канала пересылать нельзя; для нескольких выбранных сообщений порядок сохраняется (selectedMessages идёт по id)
     { label: "Переслать", available: function () { return canForwardFromCurrent(); }, manyAvailable: function () { return canForwardFromCurrent(); },
       run: function (message) { forwardMessages([message]); }, runMany: function (messages) { forwardMessages(messages); } },
     // только свои сообщения (даже администратор группы чужие удалить не может); для нескольких выбранных пункта нет — runMany не задан
     { label: "Удалить", danger: true, available: function (message) { return isMine(message) && !!currentChat && currentChat.type !== "info"; }, run: function (message) { deleteOwnMessage(message); } }
   ];
+  function hasDownloadable(m) {
+    var i, list = m && m.attachments;
+    if (!window.AvorerMedia || !window.AvorerMedia.download || !list) return false;
+    for (i = 0; i < list.length; i++) if (list[i].mediaType === "image" || list[i].mediaType === "video") return true;
+    return false;
+  }
   function canForwardFromCurrent() { return !!currentChat && currentChat.type !== "info"; }
   function deleteOwnMessage(message) {
     if (!currentChat || !message || !isMine(message) || currentChat.type === "info") return;
@@ -1748,18 +1766,21 @@
     ids.sort(function (a, b) { return a - b; }); // от старого к новому
     forwardModal(currentChat.id, ids);
   }
+  var forwardPaint = null;
   function forwardModal(sourceId, ids) {
     openModal('<h3>Переслать' + (ids.length > 1 ? ' · ' + ids.length : '') + '</h3><input id="forwardSearch" type="search" placeholder="Поиск" aria-label="Поиск" autocomplete="off">' +
       '<div id="forwardList" class="member-list forward-list"></div>');
     var serial = modalSerial, targets = forwardTargets(sourceId), box = el("forwardList"), busy = false;
     function paint() {
-      var q = el("forwardSearch").value.toLowerCase(), html = "", first = "", i, t, row, kind;
+      var q = el("forwardSearch").value.toLowerCase(), html = "", first = "", i, t, row, kind, gav;
       for (i = 0; i < targets.length; i++) {
         t = targets[i];
         if (q && t.name.toLowerCase().indexOf(q) < 0) continue;
         kind = t.type === "group" ? "Группа" : t.type === "favorites" ? "Только для вас" : "Личный чат";
-        row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (t.type === "favorites" ? ' system favorites' : '') + (t.isAi ? ' system ai' : '') + '"' + (t.type === "user" && !t.isAi ? avatarAttr(t.name) : '') + '>' +
-          (t.isAi ? icon("robot", 26) : t.type === "favorites" ? icon("bookmark", 26) : escapeHtml(t.name.charAt(0).toUpperCase()) + (t.type === "user" ? avatars.html(t.name) : '')) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
+        if (t.type === "group" && t.avatarUrl) loadGroupAvatar(t.id, t.avatarUrl);
+        gav = t.type === "group" && t.avatarUrl ? groupAvatarMarkup(t.id, t.avatarUrl) : "";
+        row = '<div class="member-line" data-chat="' + Number(t.chatId) + '" data-name="' + escapeHtml(t.name) + '"><div class="avatar' + (t.type === "group" ? ' group' : '') + (gav ? ' group-avatar-img-wrap forward-group-avatar' : '') + (t.type === "favorites" ? ' system favorites' : '') + (t.isAi ? ' system ai' : '') + '"' + (t.type === "user" && !t.isAi ? avatarAttr(t.name) : '') + '>' +
+          (gav ? gav : t.isAi ? icon("robot", 26) : t.type === "favorites" ? icon("bookmark", 26) : escapeHtml(t.name.charAt(0).toUpperCase()) + (t.type === "user" ? avatars.html(t.name) : '')) + '</div><div class="member-text"><div class="member-name">' + escapeHtml(t.name) + '</div><div class="member-status">' + kind + '</div></div></div>';
         if (t.type === "favorites") first += row; else html += row; // Избранные всегда первыми
       }
       box.innerHTML = first + html || '<div class="invite-empty">Нет подходящих чатов</div>';
@@ -1784,6 +1805,7 @@
       });
     };
     el("forwardSearch").oninput = paint;
+    forwardPaint = paint;   // когда аватарка группы догрузится, список перерисуется
     paint();
   }
   // iOS 9 не умеет копировать из скрипта: тогда показываем текст в окне, где его можно выделить и скопировать вручную
@@ -1807,25 +1829,33 @@
     if (window.navigator.clipboard && window.navigator.clipboard.writeText) window.navigator.clipboard.writeText(value).then(done, legacy);
     else legacy();
   }
-  // Время просмотра сервер не хранит (в chat_reads только id последнего прочитанного), поэтому его нигде не показываем.
+  // «Отправлено» всегда сверху, под ним — «Просмотрено» и время просмотра (время сервер отдаёт в readBy.readTimes; у старых прочтений его нет)
   function sentLine(m) {
     var sent = new Date(m.time);
     return isNaN(sent.getTime()) ? '' : '<div class="mm-empty">Отправлено ' + formatDate(sent.getTime()) + '</div>';
   }
+  function readTime(m, login) {
+    var at = m.readBy && m.readBy.readTimes ? Number(m.readBy.readTimes[login]) : 0;
+    return at ? formatDate(at) : "";
+  }
   function readInfoHtml(m) {
-    var group = currentChat.type === "group", html = "", i, readers, count;
+    var group = currentChat.type === "group", html = "", i, readers, count, when;
     if (!isMine(m)) return '<div class="mm-title">' + (m.from ? 'Сообщение от ' + escapeHtml(m.from) : 'Сообщение AVORERXML') + '</div>' + sentLine(m);
     if (currentChat.type === "favorites") return sentLine(m);
-    if (!m.readBy) return '<div class="mm-empty">Сведения о просмотрах пока недоступны.</div>';
+    if (!m.readBy) return sentLine(m) + '<div class="mm-empty">Сведения о просмотрах пока недоступны.</div>';
     readers = m.readBy.readers || []; count = Number(m.readBy.count) || 0;
-    if (!group) return '<div class="mm-title">' + (count ? 'Просмотрено' : 'Не просмотрено') + '</div>' + sentLine(m);
-    html = '<button class="mm-views' + (readersOpen ? ' open' : '') + '" type="button" aria-expanded="' + (readersOpen ? 'true' : 'false') + '"><span>' +
+    if (!group) {
+      when = count ? readTime(m, readers[0]) : "";
+      return sentLine(m) + '<div class="mm-empty mm-read">' + (count ? 'Просмотрено' + (when ? ' ' + when : '') : 'Не просмотрено') + '</div>';
+    }
+    html = sentLine(m) + '<button class="mm-views' + (readersOpen ? ' open' : '') + '" type="button" aria-expanded="' + (readersOpen ? 'true' : 'false') + '"><span>' +
       count + ' ' + plural(count, "просмотр", "просмотра", "просмотров") + '</span><i class="mm-arrow"></i></button>';
     if (!readersOpen) return html;
     if (!readers.length) return html + '<div class="mm-empty">Пока никто не просмотрел</div>';
     html += '<div class="mm-readers">';
     for (i = 0; i < readers.length; i++) {
-      html += '<div class="mm-reader"><div class="avatar"' + avatarAttr(readers[i]) + '>' + avatars.html(readers[i]) + escapeHtml(String(readers[i]).charAt(0).toUpperCase()) + '</div><div class="mm-name">' + escapeHtml(readers[i]) + '</div>' +
+      when = readTime(m, readers[i]);
+      html += '<div class="mm-reader"><div class="avatar"' + avatarAttr(readers[i]) + '>' + avatars.html(readers[i]) + escapeHtml(String(readers[i]).charAt(0).toUpperCase()) + '</div><div class="mm-name">' + escapeHtml(readers[i]) + (when ? '<span class="mm-when">' + when + '</span>' : '') + '</div>' +
         '<button class="mm-chat" type="button" data-login="' + escapeHtml(readers[i]) + '" title="Открыть личный чат" aria-label="Открыть личный чат с ' + escapeHtml(readers[i]) + '">' + icon("chat") + '</button></div>';
     }
     return html + '</div>';
@@ -2925,7 +2955,9 @@
     if (el("sendForm").className.indexOf("hidden") >= 0) {
       el("messageArea").style.bottom = el("readOnlyNotice").className.indexOf("hidden") >= 0 ? "0px" : "62px";
     } else el("messageArea").style.bottom = (62 + extra + panel) + "px";
+    el("scrollDownButton").style.bottom = (parseInt(el("messageArea").style.bottom, 10) || 0) + 12 + "px";
     if (stick) scrollBottom();
+    updateScrollDown();
     scheduleRead();
   }
   // телефон или планшет: основной указатель — палец (ноутбук с сенсорным экраном остаётся «компьютером»)
@@ -3156,7 +3188,8 @@
   document.addEventListener("mousedown", onMouseDown, true);
   document.addEventListener("mousemove", onMouseMove, true);
   document.addEventListener("mouseup", onMouseUp, true);
-  el("messageArea").addEventListener("scroll", function () { cancelPress(); scheduleRead(); });
+  el("messageArea").addEventListener("scroll", function () { cancelPress(); scheduleRead(); updateScrollDown(); });
+  el("scrollDownButton").onclick = function () { scrollBottom(); updateScrollDown(); scheduleRead(); };
   window.addEventListener("resize", function () { closeMessageMenu(); scheduleRead(); });
   window.setInterval(measurePing, 10000);
   window.setInterval(renderPresence, 30000);

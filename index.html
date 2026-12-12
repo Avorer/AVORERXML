@@ -18,7 +18,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <meta name="description" content="AVORERXML — современный интерфейс мессенджера AVORERXM">
   <title>AVORERXML</title>
-  <link rel="stylesheet" href="css/style.css?v=67">
+  <link rel="stylesheet" href="css/style.css?v=68">
   <script>/* есть сохранённый вход — экран входа не показываем ни на кадр, пока приложение восстанавливает сеанс */try { if (window.localStorage.getItem("avorerxml-token")) document.documentElement.className += " has-token"; } catch (e) {}</script>
 </head>
 <body>
@@ -122,6 +122,7 @@
           <button id="loadOlderButton" class="load-older hidden" type="button">Загрузить предыдущие сообщения</button>
           <div id="messages" class="messages"></div>
         </div>
+        <button id="scrollDownButton" class="scroll-down hidden" type="button" title="Вниз" aria-label="К последним сообщениям"></button>
         <form id="sendForm" class="composer hidden">
           <div id="attachStrip" class="attach-strip hidden"></div>
           <div class="composer-field">
@@ -152,8 +153,8 @@
   <script src="js/config.js"></script>
   <script src="js/push.js?v=1"></script>
   <script src="js/avatars.js?v=2"></script>
-  <script src="js/media.js?v=13"></script>
-  <script src="js/app.js?v=66"></script>
+  <script src="js/media.js?v=14"></script>
+  <script src="js/app.js?v=67"></script>
   <script src="js/emoji.js?v=3"></script>
   <script src="js/install.js?v=1"></script>
 </body>
