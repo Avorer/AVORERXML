@@ -215,6 +215,7 @@
           continue;
         }
         if (isAiDialog(dialogs[i])) {
+          if (typeof dialogs[i].aiOnline === "boolean") setAiOnline(dialogs[i].aiOnline);
           // обычный чат без закрепления: порядок задаёт chatOrder по активности, как у всех
           next.push({
             id: "user:" + AI_LOGIN, chatId: dialogs[i].id,
@@ -470,6 +471,7 @@
     resetHistory();
     currentChat = result.chat; canLoadMore = !!result.more;
     if (currentChat.type === "info") currentChat.name = "Информационный канал";
+    if (currentChat.type === "dm" && isAiDialog(currentChat) && typeof currentChat.aiOnline === "boolean") setAiOnline(currentChat.aiOnline);
     if (currentChat.type === "dm" && isAiDialog(currentChat)) { currentChat.isAi = true; currentChat.login = AI_LOGIN; currentChat.name = AI_NAME; }
     text(el("chatTitle"), currentChat.name || "Чат");
     updateSubtitle();
@@ -902,6 +904,7 @@
   }
   function handleEvent(data) {
     if (data.type === "typing") { onTyping(data); return; }
+    if (data.type === "ai_status") { setAiOnline(!!data.online); return; }
     if (data.type === "message") {
       if (data.message && data.message.from) { stopTyping(data.message.chatId, data.message.from); updateSubtitle(); renderChatList(); }
       if (currentChat && data.message && data.message.chatId === currentChat.id) {
@@ -1787,6 +1790,12 @@
     typingSentAt = now;
     request("typing", { chatId: currentChat.id }).catch(function () {});
   }
+  var aiOnline = null;   // null — сервер не сообщал (старый сервер)
+  function setAiOnline(value) {
+    if (aiOnline === value) return;
+    aiOnline = value;
+    if (currentChat && currentChat.isAi) updateSubtitle();
+  }
   function updateSubtitle() {
     paintDots();
     if (!currentChat) return;
@@ -1794,7 +1803,13 @@
     if (who.length && !isSystemChat(currentChat)) { node.innerHTML = typingHtml(who, currentChat.type === "group", false); node.className = "chat-subtitle is-typing"; return; }
     node.className = "chat-subtitle";
     if (isSystemChat(currentChat)) { text(node, currentChat.type === "info" ? "Новости AVORERXML" : "Только для вас"); return; }
-    if (currentChat.isAi) { text(node, "ИИ-ассистент"); return; }
+    if (currentChat.isAi) {
+      // доступность ИИ-моста: «онлайн», пока мост на связи; при лимитах OpenRouter или обрыве — «офлайн»
+      if (aiOnline === true) { text(node, "онлайн"); node.className = "chat-subtitle ai-online"; }
+      else if (aiOnline === false) { text(node, "офлайн · ответит позже"); node.className = "chat-subtitle ai-offline"; }
+      else text(node, "ИИ-ассистент");
+      return;
+    }
     if (seen) text(node, presenceText(seen));
     else text(node, currentChat.type === "group" ? "Групповой чат" : "личные сообщения");
   }
