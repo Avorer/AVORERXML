@@ -1030,10 +1030,16 @@
   function roleIcon(role, size) {
     return icon(role === "owner" ? "crown" : role === "admin" ? "shield" : "shieldCheck", size);
   }
+  // круг и иконка в одном SVG (20×20): иконка 12 px по центру, без отдельных границ и фона у обёртки
+  function roleBadgeSvg(role) {
+    var name = role === "owner" ? "crown" : role === "admin" ? "shield" : "shieldCheck";
+    return '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="rb-circle" cx="12" cy="12" r="11.4"/>' +
+      '<g transform="translate(12 12) scale(.6) translate(-12 -12)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></g></svg>';
+  }
   function roleBadgeHtml(role) {
     var label = roleLabel(role);
     // только значок роли (название — в подсказке и для скринридеров): так он помещается и на узком экране телефона
-    return label ? '<span class="role-badge ' + escapeHtml(role) + '" title="' + label + '" aria-label="' + label + '" role="img">' + roleIcon(role, 12) + '</span>' : "";
+    return label ? '<span class="role-badge ' + escapeHtml(role) + '" title="' + label + '" aria-label="' + label + '" role="img">' + roleBadgeSvg(role) + '</span>' : "";
   }
   // владелец, администратор и модератор управляют приглашениями всегда; обычный участник — только если это включено в настройках группы
   function isGroupManager(chat) { var role = chat && chat.role; return role === "owner" || role === "admin" || role === "moderator"; }
