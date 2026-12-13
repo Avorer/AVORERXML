@@ -960,3 +960,31 @@ body.dark .chat-subtitle.is-typing, body.dark .chat-item-preview.is-typing, body
 .chat-subtitle.ai-online { color: #3cb454; }
 .chat-subtitle.ai-offline { color: #8b9aa8; }
 body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, body.theme-amber .chat-subtitle.ai-online, body.theme-white .chat-subtitle.ai-online, body.theme-synth .chat-subtitle.ai-online { color: #5fd070; }
+
+/* Реакции: смайлы под сообщением (до трёх человек — аватарки, больше — число) */
+.reactions { margin: 5px -2px 1px; font-size: 0; }
+.react-chip { display: -webkit-inline-flex; display: inline-flex; -webkit-align-items: center; align-items: center; height: 26px; margin: 0 4px 4px 0; padding: 0 8px 0 6px; border: 0; border-radius: 13px; background: rgba(51, 144, 236, .14); color: inherit; font-size: 13px; line-height: 26px; cursor: pointer; -webkit-appearance: none; appearance: none; vertical-align: top; }
+.message.mine .react-chip { background: rgba(79, 174, 78, .2); }
+.react-chip.mine { background: #3390ec; color: #fff; }
+.message.mine .react-chip.mine { background: #4fae4e; }
+.rc-emoji { font-size: 16px; line-height: 26px; }
+.rc-who { display: -webkit-inline-flex; display: inline-flex; -webkit-align-items: center; align-items: center; margin-left: 5px; font-weight: 600; }
+.rc-who.avs { margin-left: 3px; }
+.rc-who .avatar { display: block; width: 18px; height: 18px; margin: 0 0 0 -4px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .85); border-radius: 50%; font-size: 10px; line-height: 16px; text-align: center; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.rc-who .avatar:first-child { margin-left: 0; }
+.rc-who .avatar img { display: block; width: 100%; height: 100%; }
+.rc-count { padding: 0 2px; font-size: 13px; }
+.message.media-only .reactions { margin: 0; padding: 5px 8px 3px; }
+/* меню: ряд быстрых реакций и сетка всех */
+.mm-reactions { padding: 6px 6px 2px; font-size: 0; border-bottom: 1px solid rgba(127, 127, 127, .25); }
+.mm-react, .mm-react-more { display: inline-block; width: 29px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 20px; line-height: 34px; text-align: center; vertical-align: top; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.mm-react:hover, .mm-react-more:hover { background: rgba(127, 127, 127, .18); }
+.mm-react.mine { background: rgba(51, 144, 236, .25); }
+.mm-react-more { position: relative; }
+.mm-react-more:before { content: ""; position: absolute; top: 50%; left: 50%; width: 7px; height: 7px; margin: -6px 0 0 -4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .6; -webkit-transform: rotate(45deg); transform: rotate(45deg); -webkit-box-sizing: border-box; box-sizing: border-box; }
+.mm-react-more.open:before { margin-top: -2px; -webkit-transform: rotate(-135deg); transform: rotate(-135deg); }
+.mm-react-grid { display: block; width: 100%; max-height: 190px; padding: 4px 0 2px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.mm-emoji { margin-left: 8px; font-size: 18px; }
+.mm-react-tabs { padding: 2px 10px 4px; font-size: 0; }
+.mm-react-tab { margin: 0 4px 4px 0; padding: 3px 8px; border: 0; border-radius: 12px; background: rgba(127, 127, 127, .16); color: inherit; font-size: 13px; line-height: 18px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.mm-react-tab.on { background: #3390ec; color: #fff; }
