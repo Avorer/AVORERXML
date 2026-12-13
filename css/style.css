@@ -990,6 +990,7 @@ body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, b
 .mm-react-tab.on { background: #3390ec; color: #fff; }
 
 /* Реакции и время в одной нижней строке, как в Telegram: смайлы слева, время справа */
-.message:not(.media-only) .reactions { margin: 6px 0 0; padding-right: 54px; }
+.message:not(.media-only) .reactions { margin: 6px 0 0; padding-right: 30px; }
+.message.mine:not(.media-only) .reactions { padding-right: 50px; } /* у своих в строке времени ещё галочки */
 .message:not(.media-only) .reactions + .message-time { pointer-events: none; position: relative; height: 26px; margin-top: -26px; margin-bottom: 4px; line-height: 26px; }
 .mm-react-more { margin-left: 6px; }

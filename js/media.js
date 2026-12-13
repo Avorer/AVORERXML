@@ -516,7 +516,7 @@
       } else {
         if (v) dropPreview(v);
         tile.setAttribute("data-probe", known ? "done" : "");
-        if (!known) tile.removeAttribute("data-probe");
+        if (!known) { tile.removeAttribute("data-probe"); retryLater(tile); }
       }
     }
     fetchAccess(id, function (err, url) {
@@ -649,9 +649,18 @@
       wantImage(list[i].id, true, bindTile(tile));
     }
   }
+  // сеть на телефоне бывает неровной: первая неудача при входе в чат не должна оставлять пустую плитку до повторного входа
+  function retryLater(tile) {
+    var n = Number(tile.getAttribute("data-retry")) || 0;
+    if (n >= 3) return false;
+    tile.setAttribute("data-retry", String(n + 1));
+    scanSoon(1500 * (n + 1));
+    return true;
+  }
   function bindTile(tile) {
     return function (err, e) {
       if (!document.body.contains(tile)) return;
+      if (err && err.code !== "auth" && retryLater(tile)) { tile.setAttribute("data-state", "idle"); setNote(tile, ""); return; }
       if (err) markError(tile, err.message);
       else if (e.bad && !e.thumb) markError(tile, "Не удалось показать фото.");
       else paintTile(tile, e);
@@ -947,6 +956,7 @@
     epoch += 1;
     closeViewer();
     setMenu(false);
+    queue = []; thumbQueue = []; probeQueue = [];   // до abort: иначе отмена запроса тут же запускает очередь прошлого чата
     for (i = 0; i < snapshot.length; i++) { if (snapshot[i] && !snapshot[i].isUpload) snapshot[i].abort(); }
     for (i in cache) if (cache.hasOwnProperty(i)) { freeUrl(cache[i].url); }
     cache = {}; queue = []; thumbQueue = []; while (previews.length) dropPreview(previews[0]); probeQueue = []; probing = {};
