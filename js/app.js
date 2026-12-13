@@ -18,7 +18,7 @@
   var myRead = 0, readSent = 0, readTimer = null, receiptRun = 0;
   var presence = {}, presenceAsked = {}, presenceBusy = false; // только свежие данные сервера
   var pinging = 0, membersList = [], membersChatId = null, groupAvatars = {}, groupAvatarQueue = [], groupAvatarActive = 0, groupAvatarEpoch = 0, groupSettingsPainter = null;
-  var readersOpen = false, menuMessageId = null, selected = {}, drag = null, dragEnd = 0, press = null, lastLongPress = 0, lastTouch = 0;
+  var readersOpen = false, menuMessageId = null, selected = {}, drag = null, dragEnd = 0, press = null, lastLongPress = 0, lastTouch = 0, menuGuard = 0;
   var hasActivity = false; // системные чаты стоят первыми, пока нет ни одной переписки (считается по данным сервера, переживает перезагрузку) в любом чате
   var el = function (id) { return document.getElementById(id); };
   if (window.AvorerPush) window.AvorerPush.init({ request: request }); // Web Push: свой код в js/push.js, использует тот же request()
@@ -2161,6 +2161,7 @@
   }
   function openMessageMenu(id) {
     if (!knownIds[id] || !el("msg-" + id) || !currentChat) return;
+    menuGuard = new Date().getTime();
     closeMessageMenu();
     selected[id] = true; menuMessageId = id; readersOpen = false; reactPickerOpen = false; reactListOpen = false; reactFilter = "";
     document.body.className += " selecting";
@@ -2228,7 +2229,7 @@
     var id = messageIdAt(event.target);
     if (id === null || event.touches.length !== 1) return;
     var current = press = { id: id, x: event.touches[0].clientX, y: event.touches[0].clientY, fired: false };
-    current.timer = window.setTimeout(function () { current.fired = true; pressSelect(current.id); }, 500);
+    current.timer = window.setTimeout(function () { current.fired = true; menuGuard = new Date().getTime(); pressSelect(current.id); }, 500);
   }
   function onTouchMove(event) {
     if (!press || press.fired) return;
@@ -2259,6 +2260,8 @@
   }
   // пока выбор открыт, любое нажатие вне меню: по сообщению — отметить/снять, по пустому месту — отменить выбор
   function onDocumentClick(event) {
+    // палец, которым зажали сообщение, часто оказывается над только что открывшимся меню: его отпускание не должно нажимать кнопку
+    if (menuMessageId !== null && inside(event.target, "messageMenu") && new Date().getTime() - menuGuard < 600) { event.preventDefault(); event.stopPropagation(); return; }
     if (menuMessageId === null || inside(event.target, "messageMenu")) return;
     event.preventDefault(); event.stopPropagation();
     var now = new Date().getTime();
