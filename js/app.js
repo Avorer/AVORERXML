@@ -537,6 +537,7 @@
       else {
         knownIds[m.id].from = m.from;
         if (m.readBy) { knownIds[m.id].readBy = m.readBy; updateReceipt(m.id); }
+        if (m.reactions || knownIds[m.id].reactions) setReactions(m.id, m.reactions);
       }
     }
     if (!fresh.length) return 0;
@@ -781,8 +782,94 @@
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
     return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (media ? ' has-media' : '') + (media && !m.text ? ' media-only' : '') + (media && !(!mine && currentChat && currentChat.type === "group" || mine && role) && !m.forwardedFrom ? ' media-flush' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" || mine && role ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + (role ? roleBadgeHtml(m.senderRole) : '') + '</div>': '') +
-      forwardedHtml(m) + replyHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (m.text || !media ? '<div>' + linkify(m.text) + '</div>' : '') + '<div class="message-time">' + time +
+      forwardedHtml(m) + replyHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (m.text || !media ? '<div>' + linkify(m.text) + '</div>' : '') + reactionsHtml(m) + '<div class="message-time">' + time +
       (receipt ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
+  }
+  /* ---------- реакции ---------- */
+  // тот же набор, что REACTION_EMOJI на сервере (только смайлы Unicode 8 и старше: работают на iOS 9)
+  var REACTION_LIST = ["❤️", "👍", "👎", "🔥", "😁", "😢", "🎉", "😱", "😍", "🤔", "👏", "🙏", "👌", "😘", "😎", "😡",
+    "🤗", "💯", "💔", "🤝", "👀", "😭", "😇", "😴", "🙈", "🙉", "🙊", "🤓", "🍓", "🍌", "🏆", "⚡", "🐳", "🦄", "💩", "👻",
+    "🎃", "🎄", "☃", "💋", "😈", "🌚", "🌭", "🍾", "🕊", "😂", "🙄", "😐"];
+  var REACTION_QUICK = ["👍", "❤️", "🔥", "😁", "😢", "😱"];
+  var reactPickerOpen = false, reactListOpen = false, reactFilter = "";
+  function reactionUsers(r) { var out = [], i; for (i = 0; i < r.users.length; i++) out.push(r.users[i].login); return out; }
+  function myReactionOf(m) {
+    var list = m && m.reactions || [], i, k;
+    for (i = 0; i < list.length; i++) for (k = 0; k < list[i].users.length; k++) if (String(list[i].users[k].login).toLowerCase() === myLogin.toLowerCase()) return list[i].emoji;
+    return "";
+  }
+  // у смайла до трёх человек — их аватарки, больше — число (как в Telegram)
+  function chipHtml(r, mine) {
+    var n = r.users.length, inner = "", i;
+    if (n <= 3) for (i = 0; i < n; i++) inner += '<span class="avatar"' + avatarAttr(r.users[i].login) + '>' + avatars.html(r.users[i].login) + escapeHtml(String(r.users[i].login).charAt(0).toUpperCase()) + '</span>';
+    else inner = '<span class="rc-count">' + n + '</span>';
+    return '<button type="button" class="react-chip' + (mine ? ' mine' : '') + '" data-emoji="' + escapeHtml(r.emoji) + '" title="' + escapeHtml(reactionUsers(r).join(", ")) + '"><span class="rc-emoji">' + escapeHtml(r.emoji) + '</span>' +
+      '<span class="rc-who' + (n <= 3 ? ' avs' : '') + '">' + inner + '</span></button>';
+  }
+  function reactionsHtml(m) {
+    var list = m && m.reactions, mine = myReactionOf(m), html = "", i;
+    if (!list || !list.length) return "";
+    for (i = 0; i < list.length; i++) html += chipHtml(list[i], list[i].emoji === mine);
+    return '<div class="reactions" id="reactions-' + Number(m.id) + '" data-id="' + Number(m.id) + '">' + html + '</div>';
+  }
+  // обновляет реакции сообщения на экране (ответ на react и событие reactions приходят оба — повторное применение безопасно)
+  function setReactions(id, reactions) {
+    var m = knownIds[id], node = el("reactions-" + id), bubble = el("msg-" + id), html, stick, time, holder;
+    if (!m) return;
+    if (reactions && reactions.length) m.reactions = reactions; else delete m.reactions;
+    if (!bubble) return;
+    html = reactionsHtml(m); stick = nearBottom();
+    if (node) {
+      if (html) node.outerHTML = html; else node.parentNode.removeChild(node);
+    } else if (html) {
+      time = bubble.getElementsByClassName("message-time")[0];
+      if (time) time.insertAdjacentHTML("beforebegin", html); else bubble.insertAdjacentHTML("beforeend", html);
+    }
+    avatars.refresh(bubble);
+    if (stick) scrollBottom();
+    if (menuMessageId === id) refreshMenu();
+  }
+  function sendReaction(m, emoji) {
+    if (!m || !currentChat) return;
+    var chatId = currentChat.id;
+    request("react", { chatId: chatId, messageId: m.id, emoji: emoji }).then(function (r) {
+      if (currentChat && currentChat.id === chatId) setReactions(m.id, r.reactions);
+    }).catch(showError);
+  }
+  function reactionStripHtml(m) {
+    var mine = myReactionOf(m), html = '<div class="mm-reactions">', i, list = reactPickerOpen ? REACTION_LIST : REACTION_QUICK;
+    for (i = 0; i < REACTION_QUICK.length; i++) html += '<button type="button" class="mm-react' + (REACTION_QUICK[i] === mine ? ' mine' : '') + '" data-emoji="' + escapeHtml(REACTION_QUICK[i]) + '">' + REACTION_QUICK[i] + '</button>';
+    html += '<button type="button" class="mm-react-more' + (reactPickerOpen ? ' open' : '') + '" aria-label="Все реакции" aria-expanded="' + (reactPickerOpen ? 'true' : 'false') + '"></button>';
+    if (reactPickerOpen) {
+      html += '<div class="mm-react-grid">';
+      for (i = 0; i < REACTION_LIST.length; i++) html += '<button type="button" class="mm-react' + (REACTION_LIST[i] === mine ? ' mine' : '') + '" data-emoji="' + escapeHtml(REACTION_LIST[i]) + '">' + REACTION_LIST[i] + '</button>';
+      html += '</div>';
+    }
+    return html + '</div>';
+  }
+  // «N реакций» → список, кто и что поставил, с вкладками по смайлам
+  function reactionListHtml(m) {
+    var list = m.reactions || [], total = 0, i, k, rows = [], html, tabs = "", row;
+    if (!list.length) return "";
+    for (i = 0; i < list.length; i++) total += list[i].users.length;
+    html = '<button class="mm-views mm-react-views' + (reactListOpen ? ' open' : '') + '" type="button" aria-expanded="' + (reactListOpen ? 'true' : 'false') + '"><span>' +
+      total + ' ' + plural(total, "реакция", "реакции", "реакций") + '</span><i class="mm-arrow"></i></button>';
+    if (!reactListOpen) return html;
+    tabs = '<div class="mm-react-tabs"><button type="button" class="mm-react-tab' + (reactFilter ? '' : ' on') + '" data-filter="">Все ' + total + '</button>';
+    for (i = 0; i < list.length; i++) tabs += '<button type="button" class="mm-react-tab' + (reactFilter === list[i].emoji ? ' on' : '') + '" data-filter="' + escapeHtml(list[i].emoji) + '">' + list[i].emoji + ' ' + list[i].users.length + '</button>';
+    tabs += '</div>';
+    for (i = 0; i < list.length; i++) {
+      if (reactFilter && list[i].emoji !== reactFilter) continue;
+      for (k = 0; k < list[i].users.length; k++) rows.push({ login: list[i].users[k].login, at: list[i].users[k].at, emoji: list[i].emoji });
+    }
+    rows.sort(function (a, b) { return b.at - a.at; });
+    html += tabs + '<div class="mm-readers mm-reactors">';
+    for (i = 0; i < rows.length; i++) {
+      row = rows[i];
+      html += '<div class="mm-reader"><div class="avatar"' + avatarAttr(row.login) + '>' + avatars.html(row.login) + escapeHtml(String(row.login).charAt(0).toUpperCase()) + '</div><div class="mm-name">' +
+        escapeHtml(row.login) + '<span class="mm-when">' + formatDate(row.at) + '</span></div><span class="mm-emoji">' + row.emoji + '</span></div>';
+    }
+    return html + '</div>';
   }
   /* ---------- ответ на сообщение ---------- */
   var replyTo = null, REPLY_H = 46;   // REPLY_H — высота плашки над полем ввода
@@ -904,6 +991,7 @@
   }
   function handleEvent(data) {
     if (data.type === "typing") { onTyping(data); return; }
+    if (data.type === "reactions") { if (currentChat && data.chatId === currentChat.id && knownIds[data.messageId]) setReactions(data.messageId, data.reactions); return; }
     if (data.type === "ai_status") { setAiOnline(!!data.online); return; }
     if (data.type === "message") {
       if (data.message && data.message.from) { stopTyping(data.message.chatId, data.message.from); updateSubtitle(); renderChatList(); }
@@ -2022,7 +2110,7 @@
   function renderMessageMenu() {
     var menu = el("messageMenu"), list = selectedMessages(), many = list.length > 1, m = list[0], html, actions = [], i;
     if (!m) return;
-    html = many ? '' : '<div class="mm-section">' + readInfoHtml(m) + '</div>';
+    html = many ? '' : reactionStripHtml(m) + '<div class="mm-section">' + readInfoHtml(m) + reactionListHtml(m) + '</div>';
     for (i = 0; i < MESSAGE_ACTIONS.length; i++) {
       if (many ? (!MESSAGE_ACTIONS[i].runMany || (MESSAGE_ACTIONS[i].manyAvailable && !MESSAGE_ACTIONS[i].manyAvailable())) : (MESSAGE_ACTIONS[i].available && !MESSAGE_ACTIONS[i].available(m))) continue;
       actions.push(MESSAGE_ACTIONS[i]);
@@ -2035,8 +2123,18 @@
     for (i = 0; i < buttons.length; i++) buttons[i].onclick = (function (action, items) {
       return function () { closeMessageMenu(); if (items.length > 1) action.runMany(items); else action.run(items[0]); };
     }(actions[i], list));
-    var views = menu.getElementsByClassName("mm-views")[0], chats = menu.getElementsByClassName("mm-chat");
-    if (views) views.onclick = function () { readersOpen = !readersOpen; refreshMenu(); };
+    var views = menu.getElementsByClassName("mm-views")[0], chats = menu.getElementsByClassName("mm-chat"), reacts, more, rviews, tabs;
+    if (views && !hasClassName(views, "mm-react-views")) views.onclick = function () { readersOpen = !readersOpen; refreshMenu(); };
+    if (!many) {
+      reacts = menu.getElementsByClassName("mm-react");
+      for (i = 0; i < reacts.length; i++) reacts[i].onclick = function () { var emoji = this.getAttribute("data-emoji"); closeMessageMenu(); sendReaction(m, emoji); };
+      more = menu.getElementsByClassName("mm-react-more")[0];
+      if (more) more.onclick = function () { reactPickerOpen = !reactPickerOpen; refreshMenu(); };
+      rviews = menu.getElementsByClassName("mm-react-views")[0];
+      if (rviews) rviews.onclick = function () { reactListOpen = !reactListOpen; reactFilter = ""; refreshMenu(); };
+      tabs = menu.getElementsByClassName("mm-react-tab");
+      for (i = 0; i < tabs.length; i++) tabs[i].onclick = function () { reactFilter = this.getAttribute("data-filter"); refreshMenu(); };
+    }
     for (i = 0; i < chats.length; i++) chats[i].onclick = function () {
       var login = this.getAttribute("data-login");
       closeMessageMenu(); openDm(login);
@@ -2063,7 +2161,7 @@
   function openMessageMenu(id) {
     if (!knownIds[id] || !el("msg-" + id) || !currentChat) return;
     closeMessageMenu();
-    selected[id] = true; menuMessageId = id; readersOpen = false;
+    selected[id] = true; menuMessageId = id; readersOpen = false; reactPickerOpen = false; reactListOpen = false; reactFilter = "";
     document.body.className += " selecting";
     show(el("messageMenuBackdrop")); show(el("messageMenu"));
     if (drag) el("messageMenu").style.pointerEvents = "none";
@@ -2075,7 +2173,7 @@
     var ids = selectedIds(), m, bubble, list, top;
     if (!ids.length) { closeMessageMenu(); return; }
     if (!selected[menuMessageId] || !el("msg-" + menuMessageId)) menuMessageId = ids[ids.length - 1];
-    if (ids.length > 1) readersOpen = false;
+    if (ids.length > 1) { readersOpen = false; reactPickerOpen = false; reactListOpen = false; }
     m = knownIds[menuMessageId]; bubble = el("msg-" + menuMessageId);
     list = el("messageMenu").getElementsByClassName("mm-readers")[0]; top = list ? list.scrollTop : 0;    markSelected();
     renderMessageMenu();
@@ -3340,6 +3438,14 @@
   document.addEventListener("mouseup", onMouseUp, true);
   el("messageArea").addEventListener("scroll", function () { cancelPress(); scheduleRead(); updateScrollDown(); });
   el("replyBarClose").onclick = clearReply;
+  // нажатие на смайл под сообщением ставит такую же реакцию или снимает свою
+  el("messages").addEventListener("click", function (event) {
+    var node = event.target, id;
+    while (node && node !== this && !hasClassName(node, "react-chip")) node = node.parentNode;
+    if (!node || node === this) return;
+    id = Number(node.parentNode.getAttribute("data-id"));
+    sendReaction(knownIds[id], node.getAttribute("data-emoji"));
+  });
   el("messages").addEventListener("click", function (event) {
     var node = event.target;
     while (node && node !== this && !(node.getAttribute && node.getAttribute("data-reply"))) node = node.parentNode;
