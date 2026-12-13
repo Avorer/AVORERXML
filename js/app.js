@@ -1856,11 +1856,19 @@
     else label = who.length + " " + plural(who.length, "человек", "человека", "человек") + " печатают";
     return label + '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
   }
+  // подпись и список чатов перерисовываем, только когда поменялось, кто печатает: иначе анимация точек каждую секунду начинается заново и дёргается
+  var typingSig = "";
+  function refreshTyping() {
+    var sig = "", chatId;
+    for (chatId in typers) if (typers.hasOwnProperty(chatId)) sig += chatId + ":" + typingNow(chatId).join(",") + ";";
+    updateSubtitle();
+    if (sig !== typingSig) { typingSig = sig; renderChatList(); }
+  }
   function typingTick() {
     var chatId, any = false;
     typingTimer = 0;
     for (chatId in typers) if (typers.hasOwnProperty(chatId) && typingNow(chatId).length) any = true;
-    updateSubtitle(); renderChatList();
+    refreshTyping();
     if (any) typingTimer = window.setTimeout(typingTick, 1000);
   }
   function onTyping(data) {
@@ -1868,7 +1876,7 @@
     if (me || !data.chatId) return;
     if (!typers[data.chatId]) typers[data.chatId] = {};
     typers[data.chatId][data.login] = new Date().getTime() + TYPING_SHOW_MS;
-    updateSubtitle(); renderChatList();
+    refreshTyping();
     if (!typingTimer) typingTimer = window.setTimeout(typingTick, 1000);
   }
   // человек отправил сообщение — «печатает» сразу пропадает
@@ -1895,7 +1903,12 @@
     paintDots();
     if (!currentChat) return;
     var node = el("chatSubtitle"), seen = currentChat.type === "group" || isSystemChat(currentChat) || currentChat.isAi ? null : presenceOf(currentChat.name), who = typingNow(currentChat.id);
-    if (who.length && !isSystemChat(currentChat)) { node.innerHTML = typingHtml(who, currentChat.type === "group", false); node.className = "chat-subtitle is-typing"; return; }
+    if (who.length && !isSystemChat(currentChat)) {
+      var html = typingHtml(who, currentChat.type === "group", false);
+      if (node.getAttribute("data-typing") !== html) { node.innerHTML = html; node.setAttribute("data-typing", html); }
+      node.className = "chat-subtitle is-typing"; return;
+    }
+    node.removeAttribute("data-typing");
     node.className = "chat-subtitle";
     if (isSystemChat(currentChat)) { text(node, currentChat.type === "info" ? "Новости AVORERXML" : "Только для вас"); return; }
     if (currentChat.isAi) {
