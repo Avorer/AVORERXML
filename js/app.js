@@ -551,6 +551,7 @@
     else if (fresh[fresh.length - 1].id < first) el("messages").insertAdjacentHTML("afterbegin", htmlFor(fresh));
     else el("messages").innerHTML = htmlFor(history);
     syncDays();
+    avatars.refresh(el("messages"));   // аватарки на реакциях: из кэша сразу, остальные подгружаются, а не ждут минутного обновления
     scheduleRead();
     if (window.AvorerMedia) window.AvorerMedia.scanSoon();
     return fresh.length;
