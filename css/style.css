@@ -978,7 +978,7 @@ body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, b
 /* меню: ряд быстрых реакций и сетка всех */
 .mm-reactions { padding: 6px 6px 2px; font-size: 0; border-bottom: 1px solid rgba(127, 127, 127, .25); }
 .mm-react, .mm-react-more { display: inline-block; width: 29px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 20px; line-height: 34px; text-align: center; vertical-align: top; cursor: pointer; -webkit-appearance: none; appearance: none; }
-.mm-react:hover, .mm-react-more:hover { background: rgba(127, 127, 127, .18); }
+@media (hover: hover) { .mm-react:hover, .mm-react-more:hover { background: rgba(127, 127, 127, .18); } } /* на телефоне :hover залипает после нажатия и выглядит как поставленная реакция */
 .mm-react.mine { background: rgba(51, 144, 236, .25); }
 .mm-react-more { position: relative; }
 .mm-react-more:before { content: ""; position: absolute; top: 50%; left: 50%; width: 7px; height: 7px; margin: -6px 0 0 -4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .6; -webkit-transform: rotate(45deg); transform: rotate(45deg); -webkit-box-sizing: border-box; box-sizing: border-box; }
