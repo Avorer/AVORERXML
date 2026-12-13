@@ -991,5 +991,5 @@ body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, b
 
 /* Реакции и время в одной нижней строке, как в Telegram: смайлы слева, время справа */
 .message:not(.media-only) .reactions { margin: 6px 0 0; padding-right: 54px; }
-.message:not(.media-only) .reactions + .message-time { position: relative; height: 26px; margin-top: -26px; margin-bottom: 4px; line-height: 26px; }
+.message:not(.media-only) .reactions + .message-time { pointer-events: none; position: relative; height: 26px; margin-top: -26px; margin-bottom: 4px; line-height: 26px; }
 .mm-react-more { margin-left: 6px; }
