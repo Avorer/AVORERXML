@@ -47,7 +47,7 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 .tab.active { color: #3390ec; border-bottom-color: #3390ec; }
 .chat-list { position: absolute; top: 98px; bottom: 32px; left: 0; right: 0; padding: 6px 0 80px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .chat-item { position: relative; height: 70px; margin: 0 6px; padding: 8px 9px; border-radius: 12px; overflow: hidden; cursor: pointer; }
-.chat-item:hover { background: #f4f4f5; }
+@media (hover: hover) { .chat-item:hover { background: #f4f4f5; } }
 .chat-item:active { background: #ebeced; }
 .chat-item.selected { background: #3390ec; color: #fff; }
 .avatar { position: relative; float: left; width: 42px; height: 42px; line-height: 42px; margin-right: 11px; border-radius: 50%; text-align: center; color: #fff; font-weight: 600; font-size: 18px; background: #4a9be8; background: -webkit-linear-gradient(top, #6fbbf5, #3a8ee0); background: linear-gradient(to bottom, #6fbbf5, #3a8ee0); }
@@ -306,7 +306,8 @@ body.dark .auth-mode.active { background: #2b5278; color: #fff; box-shadow: none
 body.dark .muted, body.dark .login-foot, body.dark .chat-item-preview, body.dark .chat-subtitle, body.dark .side-footer, body.dark .tab, body.dark .auth-mode { color: #8b9aa8; }
 body.dark .tab.active, body.dark .message-author { color: #6ab3f3; }
 body.dark .tab.active { border-bottom-color: #6ab3f3; }
-body.dark .chat-item:hover, body.dark .chat-item:active { background: #202b36; }
+body.dark .chat-item:active { background: #202b36; }
+@media (hover: hover) { body.dark .chat-item:hover { background: #202b36; } }
 body.dark .chat-item.selected { background: #2b5278; }
 body.dark .chat-item.selected .chat-item-preview { color: #d5e6f5; }
 body.dark .chat-item:not([data-id]) { background: transparent; }
@@ -380,7 +381,8 @@ body.theme-green .action-list { border-color: #24302a; }
 body.theme-green .message-author { color: #ffd166; }
 body.theme-green .auth-mode.active { background: #24302a; color: #4cf08a; }
 body.theme-green .primary-button, body.theme-green .send-button, body.theme-green .fab, body.theme-green .unread-badge, body.theme-green .brand-mark { background: #4cf08a; color: #0b0f0c; }
-body.theme-green .chat-item:hover, body.theme-green .chat-item:active { background: #24302a; }
+body.theme-green .chat-item:active { background: #24302a; }
+@media (hover: hover) { body.theme-green .chat-item:hover { background: #24302a; } }
 body.theme-green .chat-item.selected { background: #194028; color: #cfe8d6; }
 body.theme-green .chat-item.selected .chat-item-preview { color: #cfe8d6; }
 body.theme-green .chat-item:not([data-id]) { background: transparent; }
@@ -414,7 +416,8 @@ body.theme-amber .action-list { border-color: #3a2b12; }
 body.theme-amber .message-author { color: #fff0c2; }
 body.theme-amber .auth-mode.active { background: #3a2b12; color: #ffb000; }
 body.theme-amber .primary-button, body.theme-amber .send-button, body.theme-amber .fab, body.theme-amber .unread-badge, body.theme-amber .brand-mark { background: #ffb000; color: #130d04; }
-body.theme-amber .chat-item:hover, body.theme-amber .chat-item:active { background: #3a2b12; }
+body.theme-amber .chat-item:active { background: #3a2b12; }
+@media (hover: hover) { body.theme-amber .chat-item:hover { background: #3a2b12; } }
 body.theme-amber .chat-item.selected { background: #473103; color: #ffdfa6; }
 body.theme-amber .chat-item.selected .chat-item-preview { color: #ffdfa6; }
 body.theme-amber .chat-item:not([data-id]) { background: transparent; }
@@ -448,7 +451,8 @@ body.theme-white .action-list { border-color: #31343a; }
 body.theme-white .message-author { color: #8cc8ff; }
 body.theme-white .auth-mode.active { background: #31343a; color: #ffffff; }
 body.theme-white .primary-button, body.theme-white .send-button, body.theme-white .fab, body.theme-white .unread-badge, body.theme-white .brand-mark { background: #ffffff; color: #101113; }
-body.theme-white .chat-item:hover, body.theme-white .chat-item:active { background: #31343a; }
+body.theme-white .chat-item:active { background: #31343a; }
+@media (hover: hover) { body.theme-white .chat-item:hover { background: #31343a; } }
 body.theme-white .chat-item.selected { background: #454547; color: #dfe2e6; }
 body.theme-white .chat-item.selected .chat-item-preview { color: #dfe2e6; }
 body.theme-white .chat-item:not([data-id]) { background: transparent; }
@@ -482,7 +486,8 @@ body.theme-synth .action-list { border-color: #3d1a5e; }
 body.theme-synth .message-author { color: #ffb347; }
 body.theme-synth .auth-mode.active { background: #3d1a5e; color: #ff5fae; }
 body.theme-synth .primary-button, body.theme-synth .send-button, body.theme-synth .fab, body.theme-synth .unread-badge, body.theme-synth .brand-mark { background: #ff5fae; color: #12041f; }
-body.theme-synth .chat-item:hover, body.theme-synth .chat-item:active { background: #3d1a5e; }
+body.theme-synth .chat-item:active { background: #3d1a5e; }
+@media (hover: hover) { body.theme-synth .chat-item:hover { background: #3d1a5e; } }
 body.theme-synth .chat-item.selected { background: #46183e; color: #ecd9ff; }
 body.theme-synth .chat-item.selected .chat-item-preview { color: #ecd9ff; }
 body.theme-synth .chat-item:not([data-id]) { background: transparent; }
@@ -568,28 +573,33 @@ body.theme-synth .login-screen::-webkit-scrollbar-thumb:hover, body.theme-synth 
 .presence-dot { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; background: #4dcd5e; line-height: 0; font-size: 0; -webkit-box-sizing: border-box; box-sizing: border-box; pointer-events: none; }
 .presence-dot.offline { background: #aeb4b9; }
 .chat-item .presence-dot { right: -1px; bottom: -1px; width: 17px; height: 17px; }
-.chat-item:hover .presence-dot { border-color: #f4f4f5; }
+@media (hover: hover) { .chat-item:hover .presence-dot { border-color: #f4f4f5; } }
 .chat-item:active .presence-dot { border-color: #ebeced; }
 .chat-item.selected .presence-dot { border-color: #3390ec; }
 body.dark .presence-dot { border-color: #17212b; background: #4dcd5e; }
 body.dark .presence-dot.offline { background: #5b6a78; }
-body.dark .chat-item:hover .presence-dot, body.dark .chat-item:active .presence-dot { border-color: #202b36; }
+body.dark .chat-item:active .presence-dot { border-color: #202b36; }
+@media (hover: hover) { body.dark .chat-item:hover .presence-dot { border-color: #202b36; } }
 body.dark .chat-item.selected .presence-dot { border-color: #2b5278; }
 body.theme-green .presence-dot { border-color: #151b17; background: #4cf08a; }
 body.theme-green .presence-dot.offline { background: #4a5a50; }
-body.theme-green .chat-item:hover .presence-dot, body.theme-green .chat-item:active .presence-dot { border-color: #24302a; }
+body.theme-green .chat-item:active .presence-dot { border-color: #24302a; }
+@media (hover: hover) { body.theme-green .chat-item:hover .presence-dot { border-color: #24302a; } }
 body.theme-green .chat-item.selected .presence-dot { border-color: #194028; }
 body.theme-amber .presence-dot { border-color: #20170a; background: #ffb000; }
 body.theme-amber .presence-dot.offline { background: #6b5a35; }
-body.theme-amber .chat-item:hover .presence-dot, body.theme-amber .chat-item:active .presence-dot { border-color: #3a2b12; }
+body.theme-amber .chat-item:active .presence-dot { border-color: #3a2b12; }
+@media (hover: hover) { body.theme-amber .chat-item:hover .presence-dot { border-color: #3a2b12; } }
 body.theme-amber .chat-item.selected .presence-dot { border-color: #473103; }
 body.theme-white .presence-dot { border-color: #1b1d20; background: #7ee08f; }
 body.theme-white .presence-dot.offline { background: #6b6f76; }
-body.theme-white .chat-item:hover .presence-dot, body.theme-white .chat-item:active .presence-dot { border-color: #31343a; }
+body.theme-white .chat-item:active .presence-dot { border-color: #31343a; }
+@media (hover: hover) { body.theme-white .chat-item:hover .presence-dot { border-color: #31343a; } }
 body.theme-white .chat-item.selected .presence-dot { border-color: #454547; }
 body.theme-synth .presence-dot { border-color: #200a35; background: #ff5fae; }
 body.theme-synth .presence-dot.offline { background: #6e4d8f; }
-body.theme-synth .chat-item:hover .presence-dot, body.theme-synth .chat-item:active .presence-dot { border-color: #3d1a5e; }
+body.theme-synth .chat-item:active .presence-dot { border-color: #3d1a5e; }
+@media (hover: hover) { body.theme-synth .chat-item:hover .presence-dot { border-color: #3d1a5e; } }
 body.theme-synth .chat-item.selected .presence-dot { border-color: #46183e; }
 /* email: код подтверждения */
 .code-input { text-align: center; letter-spacing: 6px; font-size: 22px; }
@@ -996,9 +1006,9 @@ body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, b
 .mm-react-more { margin-left: 6px; }
 
 /* свайп по списку чатов: вкладка выезжает с той стороны, куда провели */
-@-webkit-keyframes swipeNext { from { opacity: .35; -webkit-transform: translateX(32px); } to { opacity: 1; -webkit-transform: translateX(0); } }
-@keyframes swipeNext { from { opacity: .35; transform: translateX(32px); } to { opacity: 1; transform: translateX(0); } }
-@-webkit-keyframes swipePrev { from { opacity: .35; -webkit-transform: translateX(-32px); } to { opacity: 1; -webkit-transform: translateX(0); } }
-@keyframes swipePrev { from { opacity: .35; transform: translateX(-32px); } to { opacity: 1; transform: translateX(0); } }
-.chat-list.swipe-next { -webkit-animation: swipeNext .2s ease-out; animation: swipeNext .2s ease-out; }
-.chat-list.swipe-prev { -webkit-animation: swipePrev .2s ease-out; animation: swipePrev .2s ease-out; }
+@-webkit-keyframes swipeNext { from { -webkit-transform: translateX(28px); } to { -webkit-transform: translateX(0); } }
+@keyframes swipeNext { from { transform: translateX(28px); } to { transform: translateX(0); } }
+@-webkit-keyframes swipePrev { from { -webkit-transform: translateX(-28px); } to { -webkit-transform: translateX(0); } }
+@keyframes swipePrev { from { transform: translateX(-28px); } to { transform: translateX(0); } }
+.chat-list.swipe-next { -webkit-animation: swipeNext .16s ease-out; animation: swipeNext .16s ease-out; }
+.chat-list.swipe-prev { -webkit-animation: swipePrev .16s ease-out; animation: swipePrev .16s ease-out; }
