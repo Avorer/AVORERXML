@@ -2175,6 +2175,7 @@
   function openMessageMenu(id) {
     if (!knownIds[id] || !el("msg-" + id) || !currentChat) return;
     menuGuard = new Date().getTime();
+    (function (box) { box.style.pointerEvents = "none"; window.setTimeout(function () { box.style.pointerEvents = ""; }, 600); }(el("messageMenu")));   // пока палец ещё над меню, пункты не подсвечиваются
     closeMessageMenu();
     selected[id] = true; menuMessageId = id; readersOpen = false; reactPickerOpen = false; reactListOpen = false; reactFilter = "";
     document.body.className += " selecting";
@@ -3508,11 +3509,14 @@
     swipe = null;
     if (!t || event.touches.length !== 1 || menuMessageId !== null || (press && press.fired) || swipeBlocked(event.target)) return;
     swipe = { x: t.clientX, y: t.clientY, at: new Date().getTime(), area: swipeArea(event.target), dead: false };
+    swipe.scroller = swipe.area === "chat" ? el("messageArea") : swipe.area === "list" ? el("chatList") : null;
+    swipe.top = swipe.scroller ? swipe.scroller.scrollTop : 0;
   }, swipeOpts);
   document.addEventListener("touchend", function (event) {
     var t = event.changedTouches && event.changedTouches[0], s = swipe, dx, dy, idx, next, list;
     swipe = null;
     if (!s || s.dead || !t || new Date().getTime() - s.at > 800) return;
+    if (s.scroller && Math.abs(s.scroller.scrollTop - s.top) > 3) return;   // список успел прокрутиться — это была прокрутка, а не свайп
     dx = t.clientX - s.x; dy = t.clientY - s.y;
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
     if (s.area === "chat" && dx > 0 && currentChat && el("backButton").offsetWidth > 0 && document.body.className.indexOf("selecting") < 0) {
@@ -3525,7 +3529,34 @@
       window.setTimeout(function () { list.className = "chat-list"; }, 260);
     }
   }, swipeOpts);
-  document.addEventListener("touchcancel", function () { swipe = null; }, swipeOpts);
+  document.addEventListener("touchcancel", function () { swipe = null; clearPressed(); }, swipeOpts);
+  // нажатие на строку списка: подсветка своим классом, а не :active — тот на iOS залипает и тянется за пальцем при прокрутке
+  var pressNode = null, pressedRow = null, pressTimer = null, pressX = 0, pressY = 0;
+  function clearPressed() {
+    window.clearTimeout(pressTimer); pressTimer = null; pressNode = null;
+    if (pressedRow) { pressedRow.className = pressedRow.className.replace(" pressed", ""); pressedRow = null; }
+  }
+  function showPressed() {
+    window.clearTimeout(pressTimer); pressTimer = null;
+    if (pressNode && !pressedRow) { pressedRow = pressNode; pressedRow.className += " pressed"; }
+  }
+  document.addEventListener("touchstart", function (event) {
+    var n = event.target, t = event.touches && event.touches[0];
+    clearPressed();
+    if (!t || event.touches.length !== 1) return;
+    while (n && n !== document.body && n !== document && !hasClassName(n, "chat-item")) n = n.parentNode;
+    if (!n || n === document.body || n === document) return;
+    pressNode = n; pressX = t.clientX; pressY = t.clientY;
+    pressTimer = window.setTimeout(showPressed, 60);
+  }, swipeOpts);
+  document.addEventListener("touchmove", function (event) {
+    var t = event.touches && event.touches[0];
+    if ((pressTimer || pressedRow) && t && (Math.abs(t.clientX - pressX) > 8 || Math.abs(t.clientY - pressY) > 8)) clearPressed();
+  }, swipeOpts);
+  document.addEventListener("touchend", function () {
+    if (pressTimer) showPressed();      // короткое касание: подсветка успевает мигнуть
+    if (pressedRow) window.setTimeout(clearPressed, 140);
+  }, swipeOpts);
   document.addEventListener("visibilitychange", function () {
     syncViewing();
     if (document.hidden) { cancelPress(); return; }
