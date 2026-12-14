@@ -18,6 +18,43 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <meta name="description" content="AVORERXML — современный интерфейс мессенджера AVORERXM">
   <title>AVORERXML</title>
+  <script>/* страховка загрузки: если файл сайта не пришёл (сеть, VPN) или приложение не запустилось, страница один-два раза перезагружается сама, а потом показывает причину */
+(function () {
+  var KEY = "avorerxml-boot", errors = [], shown = false;
+  function now() { return new Date().getTime(); }
+  function state() { try { var d = JSON.parse(window.sessionStorage.getItem(KEY) || "{}"); if (!d.t || now() - d.t > 120000) d = { n: 0, t: now() }; return d; } catch (e) { return { n: 0, t: now() }; } }
+  function banner(text) {
+    var box;
+    if (shown) return;
+    if (!document.body) { window.setTimeout(function () { banner(text); }, 300); return; }
+    shown = true;
+    box = document.createElement("div");
+    box.setAttribute("style", "position:fixed;left:0;right:0;bottom:0;z-index:99999;padding:12px 16px;background:#b3261e;color:#fff;font:14px/1.35 -apple-system,Arial,sans-serif");
+    box.appendChild(document.createTextNode(text + " Нажмите, чтобы перезагрузить. " + errors.slice(0, 3).join(" | ")));
+    box.onclick = function () { try { window.sessionStorage.removeItem(KEY); } catch (e) {} window.location.reload(); };
+    document.body.appendChild(box);
+  }
+  function fail(what) {
+    var d = state();
+    errors.push(what);
+    if (d.n < 2) {
+      d.n += 1;
+      try { window.sessionStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+      window.setTimeout(function () { window.location.reload(); }, 800 * d.n);
+    } else banner("Сайт загрузился не полностью.");
+  }
+  window.addEventListener("error", function (e) {
+    var t = e && e.target;
+    if (t && t !== window && (t.tagName === "LINK" || t.tagName === "SCRIPT")) fail("не загрузился " + (t.href || t.src || "").split("/").slice(-2).join("/").split("?")[0]);
+    else if (e && e.message) errors.push(e.message + (e.lineno ? " (" + (e.filename || "").split("/").pop().split("?")[0] + ":" + e.lineno + ")" : ""));
+  }, true);
+  window.addEventListener("load", function () {
+    window.setTimeout(function () {
+      if (window.avorerBooted) { try { window.sessionStorage.removeItem(KEY); } catch (e) {} return; }
+      fail("приложение не запустилось");
+    }, 2500);
+  }, false);
+}());</script>
   <link rel="stylesheet" href="css/style.css?v=81">
   <script>/* есть сохранённый вход — экран входа не показываем ни на кадр, пока приложение восстанавливает сеанс */try { if (window.localStorage.getItem("avorerxml-token")) document.documentElement.className += " has-token"; } catch (e) {}</script>
 </head>
@@ -155,7 +192,7 @@
   <script src="js/push.js?v=1"></script>
   <script src="js/avatars.js?v=2"></script>
   <script src="js/media.js?v=18"></script>
-  <script src="js/app.js?v=78"></script>
+  <script src="js/app.js?v=79"></script>
   <script src="js/emoji.js?v=3"></script>
   <script src="js/install.js?v=1"></script>
 </body>

@@ -3502,5 +3502,6 @@
   } catch (e) {}
   if (pendingInvite !== null) { text(el("inviteNotice"), "Вас пригласили в группу. Войдите или зарегистрируйтесь, чтобы продолжить."); show(el("inviteNotice")); }
   if (pendingProfile !== null) { text(el("inviteNotice"), "Проверяем ссылку личного профиля…"); show(el("inviteNotice")); }
+  window.avorerBooted = true;   // страховка в index.html: приложение дошло до конца запуска
   connect();
 }());
