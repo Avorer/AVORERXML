@@ -3480,6 +3480,55 @@
     var j; for (j = 0; j < tabs.length; j++) tabs[j].className = "tab";
     this.className = "tab active"; activeTab = this.getAttribute("data-tab"); renderChatList();
   };
+  // Свайпы: вправо по чату — назад к списку (на телефоне), влево/вправо по списку — соседняя вкладка (Все → Личные → Группы)
+  var swipe = null, TAB_ORDER = ["all", "private", "groups"];
+  function swipeBlocked(node) {
+    var n = node, cls;
+    while (n && n !== document.body && n !== document) {
+      if (n.tagName === "INPUT" || n.tagName === "TEXTAREA" || n.tagName === "SELECT" || n.tagName === "VIDEO") return true;
+      cls = typeof n.className === "string" ? " " + n.className + " " : "";
+      if (/ (att-viewer|emoji-panel|mm-react-grid|att-player|menu|modal-layer) /.test(cls) || n.id === "messageMenu" || n.id === "modalLayer" || n.id === "attViewer") return true;
+      n = n.parentNode;
+    }
+    return false;
+  }
+  function swipeArea(node) {
+    var n = node;
+    while (n && n !== document.body && n !== document) {
+      if (n.id === "chatPanel") return "chat";
+      if (hasClassName(n, "sidebar")) return "list";
+      n = n.parentNode;
+    }
+    return "";
+  }
+  document.addEventListener("touchstart", function (event) {
+    var t = event.touches && event.touches[0];
+    swipe = null;
+    if (!t || event.touches.length !== 1 || menuMessageId !== null || (press && press.fired) || swipeBlocked(event.target)) return;
+    swipe = { x: t.clientX, y: t.clientY, at: new Date().getTime(), area: swipeArea(event.target), dead: false };
+  }, false);
+  document.addEventListener("touchmove", function (event) {
+    var t = event.touches && event.touches[0];
+    if (!swipe || !t) return;
+    if (event.touches.length !== 1 || Math.abs(t.clientY - swipe.y) > 40 && Math.abs(t.clientY - swipe.y) > Math.abs(t.clientX - swipe.x)) swipe.dead = true;
+  }, false);
+  document.addEventListener("touchend", function (event) {
+    var t = event.changedTouches && event.changedTouches[0], s = swipe, dx, dy, idx, next, list;
+    swipe = null;
+    if (!s || s.dead || !t || new Date().getTime() - s.at > 800) return;
+    dx = t.clientX - s.x; dy = t.clientY - s.y;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    if (s.area === "chat" && dx > 0 && currentChat && el("backButton").offsetWidth > 0 && document.body.className.indexOf("selecting") < 0) {
+      closeChat(); refreshLists();
+    } else if (s.area === "list" && el("modalLayer").className.indexOf("hidden") >= 0) {
+      idx = TAB_ORDER.indexOf(activeTab); next = idx + (dx < 0 ? 1 : -1);
+      if (idx < 0 || next < 0 || next >= TAB_ORDER.length) return;
+      tabs[next].onclick();
+      list = el("chatList"); list.className = "chat-list " + (dx < 0 ? "swipe-next" : "swipe-prev");
+      window.setTimeout(function () { list.className = "chat-list"; }, 260);
+    }
+  }, false);
+  document.addEventListener("touchcancel", function () { swipe = null; }, false);
   document.addEventListener("visibilitychange", function () {
     syncViewing();
     if (document.hidden) { cancelPress(); return; }

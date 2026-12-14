@@ -994,3 +994,11 @@ body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, b
 .message.mine:not(.media-only) .reactions { padding-right: 50px; } /* у своих в строке времени ещё галочки */
 .message:not(.media-only) .reactions + .message-time { pointer-events: none; position: relative; height: 26px; margin-top: -26px; margin-bottom: 4px; line-height: 26px; }
 .mm-react-more { margin-left: 6px; }
+
+/* свайп по списку чатов: вкладка выезжает с той стороны, куда провели */
+@-webkit-keyframes swipeNext { from { opacity: .35; -webkit-transform: translateX(32px); } to { opacity: 1; -webkit-transform: translateX(0); } }
+@keyframes swipeNext { from { opacity: .35; transform: translateX(32px); } to { opacity: 1; transform: translateX(0); } }
+@-webkit-keyframes swipePrev { from { opacity: .35; -webkit-transform: translateX(-32px); } to { opacity: 1; -webkit-transform: translateX(0); } }
+@keyframes swipePrev { from { opacity: .35; transform: translateX(-32px); } to { opacity: 1; transform: translateX(0); } }
+.chat-list.swipe-next { -webkit-animation: swipeNext .2s ease-out; animation: swipeNext .2s ease-out; }
+.chat-list.swipe-prev { -webkit-animation: swipePrev .2s ease-out; animation: swipePrev .2s ease-out; }
