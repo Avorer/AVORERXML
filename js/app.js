@@ -3481,7 +3481,9 @@
     this.className = "tab active"; activeTab = this.getAttribute("data-tab"); renderChatList();
   };
   // Свайпы: вправо по чату — назад к списку (на телефоне), влево/вправо по списку — соседняя вкладка (Все → Личные → Группы)
-  var swipe = null, TAB_ORDER = ["all", "private", "groups"];
+  var swipe = null, TAB_ORDER = ["all", "private", "groups"], passiveOk = false, swipeOpts = false;
+  try { window.addEventListener("test-passive", null, Object.defineProperty({}, "passive", { get: function () { passiveOk = true; return true; } })); } catch (e) {}
+  if (passiveOk) swipeOpts = { passive: true };   // иначе iOS ждёт обработчик на каждом касании и прокрутка списка идёт рывками
   function swipeBlocked(node) {
     var n = node, cls;
     while (n && n !== document.body && n !== document) {
@@ -3506,12 +3508,7 @@
     swipe = null;
     if (!t || event.touches.length !== 1 || menuMessageId !== null || (press && press.fired) || swipeBlocked(event.target)) return;
     swipe = { x: t.clientX, y: t.clientY, at: new Date().getTime(), area: swipeArea(event.target), dead: false };
-  }, false);
-  document.addEventListener("touchmove", function (event) {
-    var t = event.touches && event.touches[0];
-    if (!swipe || !t) return;
-    if (event.touches.length !== 1 || Math.abs(t.clientY - swipe.y) > 40 && Math.abs(t.clientY - swipe.y) > Math.abs(t.clientX - swipe.x)) swipe.dead = true;
-  }, false);
+  }, swipeOpts);
   document.addEventListener("touchend", function (event) {
     var t = event.changedTouches && event.changedTouches[0], s = swipe, dx, dy, idx, next, list;
     swipe = null;
@@ -3527,8 +3524,8 @@
       list = el("chatList"); list.className = "chat-list " + (dx < 0 ? "swipe-next" : "swipe-prev");
       window.setTimeout(function () { list.className = "chat-list"; }, 260);
     }
-  }, false);
-  document.addEventListener("touchcancel", function () { swipe = null; }, false);
+  }, swipeOpts);
+  document.addEventListener("touchcancel", function () { swipe = null; }, swipeOpts);
   document.addEventListener("visibilitychange", function () {
     syncViewing();
     if (document.hidden) { cancelPress(); return; }
