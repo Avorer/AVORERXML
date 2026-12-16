@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#517da2">
+  <!-- установка как приложение: iOS/iPadOS (в т.ч. iOS 9), Android, ПК -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="AVORERXML">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="icons/apple-touch-icon-152.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="icons/apple-touch-icon-167.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <meta name="description" content="AVORERXML — современный интерфейс мессенджера AVORERXM">
+  <title>AVORERXML</title>
+  <script>/* страховка загрузки: если файл сайта не пришёл (сеть, VPN) или приложение не запустилось, страница один-два раза перезагружается сама, а потом показывает причину */
+(function () {
+  var KEY = "avorerxml-boot", errors = [], shown = false;
+  function now() { return new Date().getTime(); }
+  function state() { try { var d = JSON.parse(window.sessionStorage.getItem(KEY) || "{}"); if (!d.t || now() - d.t > 120000) d = { n: 0, t: now() }; return d; } catch (e) { return { n: 0, t: now() }; } }
+  function banner(text) {
+    var box;
+    if (shown) return;
+    if (!document.body) { window.setTimeout(function () { banner(text); }, 300); return; }
+    shown = true;
+    box = document.createElement("div");
+    box.setAttribute("style", "position:fixed;left:0;right:0;bottom:0;z-index:99999;padding:12px 16px;background:#b3261e;color:#fff;font:14px/1.35 -apple-system,Arial,sans-serif");
+    box.appendChild(document.createTextNode(text + " Нажмите, чтобы перезагрузить. " + errors.slice(0, 3).join(" | ")));
+    box.onclick = function () { try { window.sessionStorage.removeItem(KEY); } catch (e) {} window.location.reload(); };
+    document.body.appendChild(box);
+  }
+  function fail(what) {
+    var d = state();
+    errors.push(what);
+    if (d.n < 2) {
+      d.n += 1;
+      try { window.sessionStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+      window.setTimeout(function () { window.location.reload(); }, 800 * d.n);
+    } else banner("Сайт загрузился не полностью.");
+  }
+  window.addEventListener("error", function (e) {
+    var t = e && e.target;
+    if (t && t !== window && (t.tagName === "LINK" || t.tagName === "SCRIPT")) fail("не загрузился " + (t.href || t.src || "").split("/").slice(-2).join("/").split("?")[0]);
+    else if (e && e.message) errors.push(e.message + (e.lineno ? " (" + (e.filename || "").split("/").pop().split("?")[0] + ":" + e.lineno + ")" : ""));
+  }, true);
+  window.addEventListener("load", function () {
+    window.setTimeout(function () {
+      if (window.avorerBooted) { try { window.sessionStorage.removeItem(KEY); } catch (e) {} return; }
+      fail("приложение не запустилось");
+    }, 2500);
+  }, false);
+}());</script>
+  <link rel="stylesheet" href="css/style.css?v=86">
+  <script>/* есть сохранённый вход — экран входа не показываем ни на кадр, пока приложение восстанавливает сеанс */try { if (window.localStorage.getItem("avorerxml-token")) document.documentElement.className += " has-token"; } catch (e) {}</script>
+</head>
+<body>
+  <div id="app" class="app">
+    <section id="loginScreen" class="login-screen">
+      <form id="loginForm" class="login-card">
+        <div class="brand-mark">X</div>
+        <h1>AVORERXML</h1>
+        <p id="authDescription" class="muted">Войдите в свой аккаунт</p>
+        <div id="inviteNotice" class="invite-notice hidden">Вас пригласили. Войдите или зарегистрируйтесь, чтобы продолжить.</div>
+        <div class="auth-switch">
+          <button id="loginModeButton" class="auth-mode active" type="button">Войти</button>
+          <button id="registerModeButton" class="auth-mode" type="button">Регистрация</button>
+        </div>
+        <label for="loginInput">Логин</label>
+        <input id="loginInput" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label id="emailLabel" class="hidden" for="emailInput">Email</label>
+        <input id="emailInput" class="hidden" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254">
+        <label for="passwordInput">Пароль</label>
+        <input id="passwordInput" name="password" type="password" autocomplete="current-password" required>
+        <label id="repeatPasswordLabel" class="hidden" for="repeatPasswordInput">Повторите пароль</label>
+        <input id="repeatPasswordInput" class="hidden" name="repeatPassword" type="password" autocomplete="new-password">
+        <button id="authSubmitButton" class="primary-button full" type="submit">Войти</button>
+        <div id="loginError" class="error-text" aria-live="polite"></div>
+        <button id="forgotOpen" class="plain-button" type="button">Забыли пароль?</button>
+        <div class="login-foot">Защищённое подключение</div>
+      </form>
+      <form id="forgotForm" class="login-card hidden" novalidate>
+        <div class="brand-mark">X</div>
+        <h1>Восстановление</h1>
+        <p class="muted">Укажите почту аккаунта, мы пришлём код подтверждения</p>
+        <label for="forgotEmail">Email</label>
+        <input id="forgotEmail" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254">
+        <button id="forgotSubmit" class="primary-button full" type="submit">Получить код</button>
+        <div id="forgotError" class="error-text" aria-live="polite"></div>
+        <button id="forgotBack" class="plain-button" type="button">Назад ко входу</button>
+      </form>
+      <form id="codeForm" class="login-card hidden" novalidate>
+        <div class="brand-mark">X</div>
+        <h1 id="codeTitle">Код из письма</h1>
+        <p id="codeDescription" class="muted"></p>
+        <label for="codeInput">Шестизначный код</label>
+        <input id="codeInput" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <label id="codeNewLabel" class="hidden" for="codeNewPassword">Новый пароль</label>
+        <input id="codeNewPassword" class="hidden" type="password" autocomplete="new-password">
+        <label id="codeRepeatLabel" class="hidden" for="codeRepeatPassword">Повторите новый пароль</label>
+        <input id="codeRepeatPassword" class="hidden" type="password" autocomplete="new-password">
+        <button id="codeSubmit" class="primary-button full" type="submit">Подтвердить</button>
+        <div id="codeError" class="error-text" aria-live="polite"></div>
+        <div id="codeNote" class="ok-text" aria-live="polite"></div>
+        <button id="codeResend" class="plain-button" type="button"></button>
+        <button id="codeBack" class="plain-button" type="button">Назад</button>
+      </form>
+    </section>
+
+    <section id="messenger" class="messenger hidden">
+      <aside id="sidebar" class="sidebar">
+        <header class="side-header">
+          <div class="search-wrap">
+            <input id="searchInput" type="search" placeholder="Поиск" aria-label="Поиск" autocomplete="off">
+          </div>
+          <button id="menuButton" class="icon-button" type="button" aria-label="Меню" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 3.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4z"/></svg></button>
+        </header>
+        <div id="menuBackdrop" class="menu-backdrop hidden"></div>
+        <div id="menu" class="menu hidden">
+          <button id="appItem" class="menu-item with-icon" type="button"></button>
+          <button id="accountItem" class="menu-item with-icon" type="button"></button>
+          <button id="installItem" class="menu-item with-icon hidden" type="button"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Установить приложение</span></button>
+          <button id="logoutButton" class="logout-button" type="button">Выйти из аккаунта</button>
+        </div>
+        <div class="side-tabs">
+          <button class="tab active" data-tab="all" type="button">Все</button>
+          <button class="tab" data-tab="private" type="button">Личные</button>
+          <button class="tab" data-tab="groups" type="button">Группы</button>
+        </div>
+        <div id="chatList" class="chat-list"></div>
+        <button id="newChatButton" class="fab" type="button" aria-label="Новый диалог или группа" title="Новый диалог или группа"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+        <footer class="side-footer">
+          <span id="connectionStatus" class="status-dot offline"></span>
+          <span id="statusText">Нет соединения</span>
+          <span id="ping" class="ping hidden" title="Задержка ответа сервера"><span class="ping-bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="pingText"></span></span>
+        </footer>
+      </aside>
+
+      <main id="chatPanel" class="chat-panel">
+        <header class="chat-header">
+          <button id="backButton" class="icon-button back-button" type="button" aria-label="Назад"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <div class="avatar-wrap"><div class="avatar" id="chatAvatar">X</div><span id="chatDot" class="presence-dot hidden"></span></div>
+          <div class="chat-heading">
+            <div id="chatTitle" class="chat-title">Выберите чат</div>
+            <div id="chatSubtitle" class="chat-subtitle">AVORERXML</div>
+          </div>
+          <button id="chatMoreButton" class="icon-button" type="button" aria-label="Информация"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 3.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4z"/></svg></button>
+        </header>
+        <div id="emptyState" class="empty-state">
+          <div class="empty-logo">X</div>
+          <h2>Добро пожаловать в AVORERXML</h2>
+          <p>Выберите чат слева или начните новый диалог.</p>
+        </div>
+        <div id="messageArea" class="message-area hidden">
+          <button id="loadOlderButton" class="load-older hidden" type="button">Загрузить предыдущие сообщения</button>
+          <div id="messages" class="messages"></div>
+        </div>
+        <button id="scrollDownButton" class="scroll-down hidden" type="button" title="Вниз" aria-label="К последним сообщениям"></button>
+        <form id="sendForm" class="composer hidden">
+          <div id="replyBar" class="reply-bar hidden"><div class="reply-bar-text"><div id="replyBarName" class="reply-bar-name"></div><div id="replyBarSnippet" class="reply-bar-snippet"></div></div><button id="replyBarClose" class="reply-bar-close" type="button" aria-label="Отменить ответ"></button></div>
+          <div id="attachStrip" class="attach-strip hidden"></div>
+          <div class="composer-field">
+            <button id="attachButton" class="attach-button" type="button" title="Прикрепить" aria-label="Прикрепить" aria-haspopup="true" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.3-8.3"/></svg></button>
+            <div id="attachMenu" class="attach-menu hidden">
+              <!-- новый пункт (например, «Файл») — ещё один блок .attach-menu-item -->
+              <div class="attach-menu-item"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M5 18l5-5 3.500 3.500 2.500-2.500 4 4"/></svg><span>Фото</span><input id="attachPhotoInput" type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="Отправить фото"></div>
+              <div class="attach-menu-item"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12.500" height="12" rx="2.500"/><path d="M15.500 10.500l5.500-3v9l-5.500-3"/></svg><span>Видео</span><input id="attachVideoInput" type="file" multiple accept="video/mp4,video/webm,video/quicktime,.mov" aria-label="Отправить видео"></div>
+              <button id="attachStickerButton" class="attach-menu-item attach-stickers hidden" type="button" aria-haspopup="dialog">Стикеры</button>
+            </div>
+            <textarea id="messageInput" rows="1" maxlength="100000" placeholder="Сообщение" autocomplete="off"></textarea>
+          </div>
+          <button class="send-button" type="submit" aria-label="Отправить"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3 20.5L21.5 12 3 3.5 3 10l11 2-11 2z"/></svg></button>
+        </form>
+        <div id="readOnlyNotice" class="read-only-notice hidden">Писать могут только администраторы и модераторы.</div>
+      </main>
+    </section>
+  </div>
+
+  <div id="messageMenuBackdrop" class="message-menu-backdrop hidden"></div>
+  <div id="messageMenu" class="message-menu hidden" role="menu"></div>
+
+  <div id="modalLayer" class="modal-layer hidden">
+    <div class="modal-card">
+      <button id="modalClose" class="modal-close" type="button">×</button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+  <script src="js/config.js"></script>
+  <script src="js/push.js?v=1"></script>
+  <script src="js/avatars.js?v=2"></script>
+  <script src="js/media.js?v=21"></script>
+  <script src="vendor/lottie_light_canvas.min.js?v=5.13.0"></script>
+  <script src="js/stickers.js?v=1"></script>
+  <script src="js/app.js?v=84"></script>
+  <script src="js/emoji.js?v=3"></script>
+  <script src="js/install.js?v=1"></script>
+</body>
+</html>
