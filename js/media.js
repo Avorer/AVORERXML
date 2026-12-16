@@ -11,7 +11,8 @@
   var TILE_SIDE = 640, STRIP_SIDE = 128, THUMB_LONG = 1280;
   var PARALLEL = 2;                 // одновременных загрузок фото в ленту: старые устройства не тянут больше
   try { if ((navigator.hardwareConcurrency || 0) >= 4) PARALLEL = 4; } catch (e) {}   // современные телефоны и компьютеры (iPad 2 этого свойства не знает) качают быстрее
-  var KEEP_MAX = PARALLEL > 2 ? 200 : 60, keep = {}, keepOrder = [];   // готовые превью по id переживают смену чата: повторный вход показывает фото сразу
+  var KEEP_MAX = PARALLEL > 2 ? 200 : 60, keep = {}, keepOrder = [];
+  var POSTER_MAX = PARALLEL > 2 ? 60 : 20, posters = {}, posterOrder = [], POSTER_SIDE = 480;   // кадры видео по id: тоже переживают смену чата   // готовые превью по id переживают смену чата: повторный вход показывает фото сразу
   var IMAGE_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
   var VIDEO_TYPES = { "video/mp4": 1, "video/webm": 1, "video/quicktime": 1 };   // quicktime — видео .mov с iPhone и Mac
   var URLS = window.URL || window.webkitURL;
@@ -544,9 +545,40 @@
     try { video.removeAttribute("src"); video.load(); } catch (e) {}
     if (video.parentNode) video.parentNode.removeChild(video);
   }
+  function keepPoster(id, data) {
+    if (!posters[id]) { posterOrder.push(id); if (posterOrder.length > POSTER_MAX) delete posters[posterOrder.shift()]; }
+    posters[id] = data;
+  }
+  function applyPoster(tile, data) {
+    tile.style.backgroundImage = 'url("' + data + '")';
+    tile.setAttribute("data-probe", "done");
+  }
+  // Первый кадр ролика — в картинку: так превью видео не нужно грузить заново, а <video> с декодером освобождается сразу.
+  // Работает, если браузер дал рисовать кадр на canvas (нужен CORS) и кадр не пустой; иначе остаётся живое превью, как раньше.
+  function capturePoster(id, v, tile, ep) {
+    var w = v.videoWidth, h = v.videoHeight, scale, canvas, ctx, probe, px, i, bright = false, data = "";
+    if (!w || !h || ep !== epoch) return;
+    scale = Math.min(1, POSTER_SIDE / Math.max(w, h));
+    try {
+      canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(w * scale)); canvas.height = Math.max(1, Math.round(h * scale));
+      ctx = canvas.getContext("2d");
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      probe = document.createElement("canvas"); probe.width = probe.height = 8;
+      probe.getContext("2d").drawImage(canvas, 0, 0, 8, 8);
+      px = probe.getContext("2d").getImageData(0, 0, 8, 8).data;
+      for (i = 0; i < px.length; i += 4) if (px[i] > 14 || px[i + 1] > 14 || px[i + 2] > 14) { bright = true; break; }
+      if (bright) data = canvas.toDataURL("image/jpeg", 0.7);
+      canvas.width = canvas.height = 1;
+    } catch (e) { data = ""; }
+    if (data.indexOf("data:image") !== 0) return;
+    keepPoster(id, data);
+    if (document.body.contains(tile) && tile.getAttribute("data-state") !== "playing" && v.parentNode === tile) { applyPoster(tile, data); dropPreview(v); }
+  }
   function probeVideo(tile) {
-    var id = Number(tile.getAttribute("data-media")), ep = epoch, v, timer, done = false, known = vsize[id];
+    var id = Number(tile.getAttribute("data-media")), ep = epoch, v, timer, done = false, known = vsize[id], cors = PARALLEL > 2;   // кадр для кэша снимаем только на современных устройствах
     if (known) fitVideo(tile, known.w, known.h);
+    if (known && posters[id]) { applyPoster(tile, posters[id]); return; }   // кадр уже есть с прошлого захода в чат
     if (tile.getElementsByClassName("att-preview").length) return;
     tile.setAttribute("data-probe", "wait");
     function finish(ok) {
@@ -572,7 +604,12 @@
         v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
         v.setAttribute("preload", "metadata");
         v.onloadedmetadata = function () { finish(true); };
-        v.onerror = function () { finish(false); };
+        v.onerror = function () {
+          if (cors) { cors = false; try { v.removeAttribute("crossorigin"); v.src = url + "#t=0.1"; } catch (e) { finish(false); } return; }   // CORS не получился — как раньше, без кадра в кэш
+          finish(false);
+        };
+        if (cors) { try { v.crossOrigin = "anonymous"; } catch (e) { cors = false; } }
+        if (cors && v.addEventListener) v.addEventListener("loadeddata", function () { if (cors && done) capturePoster(id, v, tile, ep); }, false);
         timer = window.setTimeout(function () { finish(false); }, 15000);
         tile.insertBefore(v, tile.firstChild);
         previews.push(v);
