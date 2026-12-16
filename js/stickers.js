@@ -4,6 +4,23 @@
   var readToken, mediaPath, observer, changes, nodes = [], queue = [], active = 0;
   var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  // кеши в памяти: файлы стикеров (повторное открытие панели не качает их заново) и готовые неподвижные кадры
+  var blobs = {}, blobOrder = [], stills = {}, stillOrder = [], BLOB_MAX = 120, STILL_MAX = 400, drawing = Promise.resolve();
+  function remember(store, order, max, key, value) {
+    if (!Object.prototype.hasOwnProperty.call(store, key)) order.push(key);
+    store[key] = value;
+    while (order.length > max) delete store[order.shift()];
+  }
+  // тяжёлая отрисовка (разбор анимации, кадр видео) идёт по одной, с паузой между, чтобы интерфейс не подвисал
+  function schedule(job) {
+    var run = drawing.then(job).catch(function () {});
+    drawing = run.then(function () { return new Promise(function (resolve) { window.setTimeout(resolve, 16); }); });
+    return run;
+  }
+  function getSticker(id, token) {
+    if (Object.prototype.hasOwnProperty.call(blobs, id)) return Promise.resolve(blobs[id]);
+    return fetchSticker(id, token).then(function (blob) { remember(blobs, blobOrder, BLOB_MAX, id, blob); return blob; });
+  }
   function fetchSticker(id, token) {
     return new Promise(function (resolve, reject) {
       var xhr = new XMLHttpRequest();
@@ -49,7 +66,82 @@
     }
     if (item.url) window.URL.revokeObjectURL(item.url);
   }
+  function showStill(item, url) {
+    if (item.disposed) return;
+    var img = document.createElement("img");
+    img.alt = ""; img.draggable = false; img.setAttribute("aria-hidden", "true");
+    img.onerror = function () { if (!item.disposed) item.node.textContent = item.fallback; };
+    img.src = url;
+    item.node.textContent = "";
+    item.node.appendChild(img);
+  }
+  // в панели и окнах управления анимация не играет: берём один кадр и сохраняем его картинкой
+  function stillTgs(item, blob) {
+    return readAnimation(blob).then(function (animation) {
+      if (item.disposed) return;
+      if (!window.lottie) throw new Error("Lottie недоступен");
+      item.node.textContent = "";
+      var player = window.lottie.loadAnimation({ container: item.node, renderer: "canvas", loop: false, autoplay: false, animationData: animation });
+      item.animation = player;
+      return new Promise(function (resolve) {
+        var finished = false;
+        function done() {
+          if (finished) return;
+          finished = true;
+          var url = "";
+          try {
+            player.goToAndStop(0, true);
+            var canvas = item.node.getElementsByTagName("canvas")[0];
+            if (canvas) url = canvas.toDataURL("image/png");
+          } catch (error) {}
+          if (url && !item.disposed) {
+            remember(stills, stillOrder, STILL_MAX, item.id, url);
+            item.animation = null;
+            player.destroy();
+            showStill(item, url);
+          }
+          resolve();
+        }
+        player.addEventListener("DOMLoaded", done);
+        player.addEventListener("data_failed", function () { if (!item.disposed) item.node.textContent = item.fallback; resolve(); });
+        window.setTimeout(done, 3000);
+      });
+    });
+  }
+  function stillVideo(item, blob) {
+    return new Promise(function (resolve) {
+      var video = document.createElement("video"), url = window.URL.createObjectURL(blob), finished = false, timer;
+      function finish(snapshot) {
+        if (finished) return;
+        finished = true;
+        window.clearTimeout(timer);
+        video.onloadeddata = video.onseeked = video.onerror = null;
+        video.removeAttribute("src"); video.load();
+        window.URL.revokeObjectURL(url);
+        if (snapshot) { remember(stills, stillOrder, STILL_MAX, item.id, snapshot); showStill(item, snapshot); }
+        else if (!item.disposed) item.node.textContent = item.fallback;
+        resolve();
+      }
+      function capture() {
+        try {
+          var canvas = document.createElement("canvas"), width = 160, ratio = video.videoWidth ? video.videoHeight / video.videoWidth : 1;
+          canvas.width = width; canvas.height = Math.max(1, Math.round(width * ratio));
+          canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+          finish(canvas.toDataURL("image/png"));
+        } catch (error) { finish(""); }
+      }
+      video.muted = video.defaultMuted = true;
+      video.setAttribute("playsinline", ""); video.preload = "auto";
+      video.onerror = function () { finish(""); };
+      video.onloadeddata = function () { try { video.currentTime = 0.05; } catch (error) { capture(); } };
+      video.onseeked = capture;
+      timer = window.setTimeout(function () { finish(""); }, 6000);
+      video.src = url;
+    });
+  }
   function draw(item, blob) {
+    if (item.still && item.format === "tgs") return schedule(function () { return stillTgs(item, blob); });
+    if (item.still && item.format === "webm") return schedule(function () { return stillVideo(item, blob); });
     if (item.format === "tgs") {
       return readAnimation(blob).then(function (animation) {
         if (item.disposed) return;
@@ -89,7 +181,7 @@
   function load(item) {
     var token = readToken();
     active++;
-    fetchSticker(item.id, token).then(function (blob) {
+    getSticker(item.id, token).then(function (blob) {
       if (!item.disposed && token === readToken()) return draw(item, blob);
     }).catch(function () {
       if (!item.disposed) {
@@ -107,6 +199,9 @@
   }
   function visibility(item, visible) {
     item.visible = visible;
+    if (visible && item.still && !item.shown && Object.prototype.hasOwnProperty.call(stills, item.id)) {
+      item.shown = true; item.queued = true; showStill(item, stills[item.id]); return;   // кадр уже есть — без запроса
+    }
     if (visible && !item.queued) { item.queued = true; queue.push(item); pump(); }
     play(item);
   }
@@ -115,7 +210,8 @@
     var item = {
       node: node, id: Number(node.getAttribute("data-sticker-id")),
       format: node.getAttribute("data-sticker-format"), fallback: node.textContent,
-      visible: false, disposed: false, queued: false
+      visible: false, disposed: false, queued: false, shown: false,
+      still: node.hasAttribute("data-sticker-still")
     };
     node.axmlSticker = item;
     nodes.push(item);
@@ -157,14 +253,14 @@
   function watch(node) {
     if (changes && node) changes.observe(node, { childList: true, subtree: true });
   }
-  function html(sticker, escape) {
+  function html(sticker, escape, still) {
     var fallback = sticker.emoji || "Стикер", id = Number(sticker.id);
     return '<span class="sticker-art" role="img" aria-label="' + escape("Стикер " + (sticker.emoji || "")) +
-      '" data-sticker-id="' + id + '" data-sticker-format="' + escape(sticker.format) + '">' + escape(fallback) + '</span>';
+      '" data-sticker-id="' + id + '" data-sticker-format="' + escape(sticker.format) + '"' + (still ? ' data-sticker-still="1"' : '') + '>' + escape(fallback) + '</span>';
   }
 
   window.AvorerStickers = {
     init: init, watch: watch, html: html,
-    reset: function () { nodes.forEach(clear); nodes = []; queue = []; }
+    reset: function () { nodes.forEach(clear); nodes = []; queue = []; blobs = {}; blobOrder = []; stills = {}; stillOrder = []; }
   };
 }());
