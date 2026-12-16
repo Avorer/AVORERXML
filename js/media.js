@@ -10,6 +10,8 @@
   var STRIP_H = 76;                 // высота полосы предпросмотра над полем ввода (учитывается в app.js → fitInput)
   var TILE_SIDE = 640, STRIP_SIDE = 128, THUMB_LONG = 1280;
   var PARALLEL = 2;                 // одновременных загрузок фото в ленту: старые устройства не тянут больше
+  try { if ((navigator.hardwareConcurrency || 0) >= 4) PARALLEL = 4; } catch (e) {}   // современные телефоны и компьютеры (iPad 2 этого свойства не знает) качают быстрее
+  var KEEP_MAX = PARALLEL > 2 ? 200 : 60, keep = {}, keepOrder = [];   // готовые превью по id переживают смену чата: повторный вход показывает фото сразу
   var IMAGE_TYPES = { "image/jpeg": 1, "image/png": 1, "image/webp": 1 };
   var VIDEO_TYPES = { "video/mp4": 1, "video/webm": 1, "video/quicktime": 1 };   // quicktime — видео .mov с iPhone и Mac
   var URLS = window.URL || window.webkitURL;
@@ -286,8 +288,50 @@
   function uploadOne(item, mine, cb) {
     item.state = "uploading"; item.percent = 0; item.error = "";
     if (mine.attached) paintItemState(item);
+    prepareBody(item, function () { sendOne(item, mine, cb); });
+  }
+  // Крупные снимки с телефона (5-10 МБ, 4000+ пикселей) перед отправкой уменьшаем до 2560 px по длинной стороне: так они грузятся в разы быстрее
+  // и у получателей. Только JPEG и только там, где браузер сам применяет поворот EXIF при рисовании на canvas (иначе снимок мог бы лечь набок);
+  // при любой неудаче уходит оригинал.
+  var SEND_LONG = 2560, SEND_MIN_BYTES = 1500000;
+  function canResize() {
+    try {
+      var c = document.createElement("canvas");
+      return typeof c.toBlob === "function" && !!(window.CSS && CSS.supports && CSS.supports("image-orientation", "from-image"));
+    } catch (e) { return false; }
+  }
+  function prepareBody(item, cb) {
+    var file = item.file, url, img, done = false;
+    function finish(blob) {
+      if (done) return;
+      done = true; img.onload = img.onerror = null; freeUrl(url);
+      if (blob && blob.size && blob.size < file.size * 0.85) item.body = blob;
+      cb();
+    }
+    if (item.body || item.kind !== "image" || String(file.type).toLowerCase() !== "image/jpeg" || file.size < SEND_MIN_BYTES || !canResize()) { cb(); return; }
+    url = makeUrl(file);
+    if (!url) { cb(); return; }
+    img = new Image();
+    img.onload = function () {
+      var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, scale, canvas, ctx;
+      if (!w || !h) { finish(null); return; }
+      scale = Math.min(1, SEND_LONG / Math.max(w, h));
+      try {
+        canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(w * scale)); canvas.height = Math.max(1, Math.round(h * scale));
+        ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(function (blob) { canvas.width = canvas.height = 1; finish(blob); }, "image/jpeg", 0.86);
+      } catch (e) { finish(null); }
+    };
+    img.onerror = function () { finish(null); };
+    window.setTimeout(function () { finish(null); }, 20000);
+    img.src = url;
+  }
+  function sendOne(item, mine, cb) {
     http("POST", "/media/upload?type=" + item.kind, {
-      body: item.file, contentType: "application/octet-stream", timeout: 15 * 60000, isUpload: true,
+      body: item.body || item.file, contentType: "application/octet-stream", timeout: 15 * 60000, isUpload: true,
       progress: function (frac) {
         var p = Math.min(99, Math.round(frac * 100));
         if (p !== item.percent) { item.percent = p; if (mine.attached) paintItemState(item); }
@@ -426,7 +470,7 @@
     }
     return null;
   }
-  var probeQueue = [], probing = {}, probeFailed = {}, probeActive = 0, PROBE_PARALLEL = 3, PROBE_BYTES = 196608;
+  var probeQueue = [], probing = {}, probeFailed = {}, probeActive = 0, PROBE_PARALLEL = 3, PROBE_BYTES = 65536;
   function applyDims(id) {
     var area = el("messageArea"), nodes, i, tile, d = vsize[id];
     if (!area || !d) return;
@@ -551,8 +595,17 @@
 
   // Фото запрашиваются с заголовком авторизации, поэтому <img src> не подходит: берём blob и показываем через объектный URL.
   // e = { url, thumb, thumbDone, bad, loading, urlWait, thumbWait }
+  function keepThumb(id, e) {
+    if (!e.thumb || e.bad) return;
+    if (!keep[id]) { keepOrder.push(id); if (keepOrder.length > KEEP_MAX) delete keep[keepOrder.shift()]; }
+    keep[id] = { thumb: e.thumb, w: e.w, h: e.h };
+  }
   function wantImage(id, needThumb, cb) {
     var e = cache[id];
+    if (!e && needThumb && keep[id]) {
+      e = cache[id] = { url: "", thumb: keep[id].thumb, thumbDone: true, bad: false, loading: false, urlWait: [], thumbWait: [], w: keep[id].w, h: keep[id].h };
+      cb(null, e); return;
+    }
     if (e && (needThumb ? e.thumbDone : e.url)) { cb(null, e); return; }
     if (!e) e = cache[id] = { url: "", thumb: "", thumbDone: false, bad: false, loading: false, urlWait: [], thumbWait: [] };
     (needThumb ? e.thumbWait : e.urlWait).push(cb);
@@ -596,6 +649,7 @@
       if (ep !== epoch || cache[id] !== e) return;
       if (nw && nh) { e.w = nw; e.h = nh; setDim(id, nw, nh); }
       e.thumb = data; e.bad = !!bad; e.thumbDone = true; e.thumbing = false;
+      keepThumb(id, e);
       waits = e.thumbWait; e.thumbWait = [];
       for (k = 0; k < waits.length; k++) waits[k](null, e);
     });
