@@ -134,7 +134,8 @@
     // в другой вкладке мог войти кто-то ещё: чужой токен не стираем
     try { if (window.localStorage.getItem("avorerxml-token") === token) window.localStorage.removeItem("avorerxml-token"); } catch (e) {}
     token = "";
-    stickersAvailable = false; hide(el("attachStickerButton"));
+    stickersAvailable = false;
+    if (window.AvorerEmoji) { try { window.AvorerEmoji.setStickers(null); } catch (e) {} }
     window.AvorerStickers.reset();
     clearGroupAvatars();
     document.documentElement.className = document.documentElement.className.replace(/\s*\bhas-token\b/g, "");
@@ -2582,7 +2583,7 @@
     request("telegramStickerStatus").then(function () {
       if (token !== session) return;
       stickersAvailable = true;
-      show(el("attachStickerButton"));
+      if (window.AvorerEmoji) { try { window.AvorerEmoji.setStickers(stickerApi); } catch (e) {} }
     }).catch(function () {});
   }
   function telegramAnchor(url, label, id) {
@@ -2613,6 +2614,7 @@
     };
   }
   function telegramSettingsModal() {
+    if (window.AvorerEmoji) { try { window.AvorerEmoji.refreshStickers(); } catch (e) {} } // после импорта панель перечитает наборы
     openModal('<h3>Импорт из Telegram</h3><p id="telegramStatus" class="muted" aria-live="polite">Загрузка…</p>' +
       '<div id="telegramLinkAction"></div><button id="telegramBack" class="plain-button" type="button">Назад</button>');
     var serial = modalSerial;
@@ -2632,66 +2634,28 @@
     el("telegramBack").onclick = function () { accountModal(); };
     request("telegramStickerStatus").then(paint).catch(failure);
   }
-  function stickerPicker(set) {
-    if (!currentChat || !canSendToChat(currentChat)) return;
-    if (window.AvorerMedia) window.AvorerMedia.closeMenu();
-    openModal('<h3>' + escapeHtml(set ? set.title : "Стикеры") + '</h3><p id="stickerPickerStatus" class="muted" aria-live="polite">Загрузка…</p>' +
-      '<div id="stickerPickerItems" class="' + (set ? "sticker-grid" : "sticker-sets") + '"></div>' +
-      '<button id="stickerMore" class="outline-button full hidden" type="button">Показать ещё</button>' +
-      (set ? '<button id="stickerSetsBack" class="plain-button" type="button">Все наборы</button>' :
-        '<button id="stickerImportOpen" class="plain-button" type="button">Импорт из Telegram</button>'));
-    var serial = modalSerial, chatId = currentChat.id, version = chatVersion, cursor = 0, sending = false;
-    var status = el("stickerPickerStatus"), items = el("stickerPickerItems"), more = el("stickerMore");
-    function valid() { return serial === modalSerial && version === chatVersion; }
-    function sendSticker(id) {
-      if (!valid() || sending || !currentChat || !canSendToChat(currentChat)) return;
-      var payload = { chatId: chatId, stickerId: id }, quoted = replyTo;
-      if (quoted && quoted.chatId === chatId) payload.replyTo = quoted.id;
-      sending = true;
-      text(status, "Отправляем…");
-      request("send", payload).then(function (result) {
-        if (valid()) closeModal();
-        if (currentChat && currentChat.id === chatId) {
-          if (replyTo === quoted) clearReply();
-          addMessages([result.message]); scrollBottom(); scheduleRead();
-        }
-        previewSent(chatId, result.message); refreshLists();
-      }).catch(function (error) {
-        sending = false;
-        if (valid()) text(status, error.message);
-      });
-    }
-    function loadPage() {
-      var params = { after: cursor };
-      if (set) params.setId = set.id;
-      more.disabled = true;
-      request("stickerLibrary", params).then(function (result) {
-        if (!valid()) return;
-        result.items.forEach(function (item) {
-          var button = document.createElement("button");
-          button.type = "button";
-          button.className = set ? "sticker-cell" : "modal-action";
-          if (set) {
-            button.setAttribute("aria-label", "Отправить стикер " + (item.emoji || ""));
-            button.innerHTML = window.AvorerStickers.html(item, escapeHtml);
-            button.onclick = function () { sendSticker(item.id); };
-          } else {
-            text(button, item.title);
-            button.onclick = function () { stickerPicker(item); };
-          }
-          items.appendChild(button);
-        });
-        cursor = result.next;
-        text(status, items.children.length ? "" : set ? "В наборе пока нет стикеров." : "Стикеров пока нет. Их можно импортировать через бота.");
-        more.disabled = false;
-        if (cursor === null) hide(more); else show(more);
-      }).catch(function (error) { if (valid()) { text(status, error.message); more.disabled = false; } });
-    }
-    if (set) el("stickerSetsBack").onclick = function () { stickerPicker(); };
-    else el("stickerImportOpen").onclick = telegramSettingsModal;
-    more.onclick = loadPage;
-    loadPage();
+  // отправка стикера из панели «Стикеры / Эмодзи»: панель остаётся открытой, как в Telegram
+  var stickerSending = false;
+  function sendSticker(id) {
+    if (stickerSending || !currentChat || !canSendToChat(currentChat)) return;
+    var chatId = currentChat.id, payload = { chatId: chatId, stickerId: id }, quoted = replyTo;
+    if (quoted && quoted.chatId === chatId) payload.replyTo = quoted.id;
+    stickerSending = true;
+    request("send", payload).then(function (result) {
+      stickerSending = false;
+      if (currentChat && currentChat.id === chatId) {
+        if (replyTo === quoted) clearReply();
+        addMessages([result.message]); scrollBottom(); scheduleRead();
+      }
+      previewSent(chatId, result.message); refreshLists();
+    }).catch(function (error) { stickerSending = false; showError(error); });
   }
+  var stickerApi = {
+    library: function (params) { return request("stickerLibrary", params); },
+    html: function (item) { return window.AvorerStickers.html(item, escapeHtml); },
+    send: sendSticker,
+    importOpen: function () { telegramSettingsModal(); }
+  };
 
   /* ---------- открытие чата из Push-уведомления ---------- */
   // id чата на сервере — число; из адреса приходит строка, поэтому цифры приводим обратно к числу
@@ -3573,7 +3537,6 @@
     return false;
   };
   el("sendForm").onsubmit = sendMessage;
-  el("attachStickerButton").onclick = function () { stickerPicker(); };
   el("loadOlderButton").onclick = loadOlder;
   el("newChatButton").onclick = newChatModal;
   el("chatMoreButton").onclick = chatInfoModal;

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var readToken, mediaPath, observer, nodes = [], queue = [], active = 0;
+  var readToken, mediaPath, observer, changes, nodes = [], queue = [], active = 0;
   var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function fetchSticker(id, token) {
@@ -137,7 +137,7 @@
         if (item && !item.disposed) visibility(item, entry.isIntersecting);
       });
     });
-    var changes = new MutationObserver(function (mutations) {
+    changes = new MutationObserver(function (mutations) {
       var removed = false;
       mutations.forEach(function (change) {
         Array.prototype.forEach.call(change.addedNodes, scan);
@@ -153,6 +153,10 @@
     changes.observe(document.getElementById("messages"), { childList: true, subtree: true });
     changes.observe(document.getElementById("modalContent"), { childList: true, subtree: true });
   }
+  // ещё один контейнер, где появляются стикеры (панель «Стикеры / Эмодзи»)
+  function watch(node) {
+    if (changes && node) changes.observe(node, { childList: true, subtree: true });
+  }
   function html(sticker, escape) {
     var fallback = sticker.emoji || "Стикер", id = Number(sticker.id);
     return '<span class="sticker-art" role="img" aria-label="' + escape("Стикер " + (sticker.emoji || "")) +
@@ -160,7 +164,7 @@
   }
 
   window.AvorerStickers = {
-    init: init, html: html,
+    init: init, watch: watch, html: html,
     reset: function () { nodes.forEach(clear); nodes = []; queue = []; }
   };
 }());
