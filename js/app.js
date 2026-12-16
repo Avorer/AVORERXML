@@ -800,11 +800,14 @@
     return "";
   }
   // у смайла до трёх человек — их аватарки, больше — число (как в Telegram)
+  // в информационном канале реакции показываются только смайлом и числом, без людей (как в каналах Telegram)
+  function countOnlyReactions() { return !!currentChat && currentChat.type === "info"; }
   function chipHtml(r, mine) {
-    var n = r.users.length, inner = "", i;
-    if (n <= 3) for (i = 0; i < n; i++) inner += '<span class="avatar"' + avatarAttr(r.users[i].login) + '>' + avatars.html(r.users[i].login) + escapeHtml(String(r.users[i].login).charAt(0).toUpperCase()) + '</span>';
+    var n = r.users.length, inner = "", i, anon = countOnlyReactions();
+    if (anon) { inner = '<span class="rc-count">' + n + '</span>'; n = 4; }
+    else if (n <= 3) for (i = 0; i < n; i++) inner += '<span class="avatar"' + avatarAttr(r.users[i].login) + '>' + avatars.html(r.users[i].login) + escapeHtml(String(r.users[i].login).charAt(0).toUpperCase()) + '</span>';
     else inner = '<span class="rc-count">' + n + '</span>';
-    return '<button type="button" class="react-chip' + (mine ? ' mine' : '') + '" data-emoji="' + escapeHtml(r.emoji) + '" title="' + escapeHtml(reactionUsers(r).join(", ")) + '"><span class="rc-emoji">' + escapeHtml(r.emoji) + '</span>' +
+    return '<button type="button" class="react-chip' + (mine ? ' mine' : '') + '" data-emoji="' + escapeHtml(r.emoji) + '"' + (anon ? '' : ' title="' + escapeHtml(reactionUsers(r).join(", ")) + '"') + '><span class="rc-emoji">' + escapeHtml(r.emoji) + '</span>' +
       '<span class="rc-who' + (n <= 3 ? ' avs' : '') + '">' + inner + '</span></button>';
   }
   function reactionsHtml(m) {
@@ -851,7 +854,7 @@
   // «N реакций» → список, кто и что поставил, с вкладками по смайлам
   function reactionListHtml(m) {
     var list = m.reactions || [], total = 0, i, k, rows = [], html, tabs = "", row;
-    if (!list.length) return "";
+    if (!list.length || countOnlyReactions()) return "";
     for (i = 0; i < list.length; i++) total += list[i].users.length;
     html = '<button class="mm-views mm-react-views' + (reactListOpen ? ' open' : '') + '" type="button" aria-expanded="' + (reactListOpen ? 'true' : 'false') + '"><span>' +
       total + ' ' + plural(total, "реакция", "реакции", "реакций") + '</span><i class="mm-arrow"></i></button>';
