@@ -2617,7 +2617,7 @@
   // «Добавить стикерпак»: привязка и отвязка Telegram и краткая инструкция; back — куда вернуться по «Назад»
   function telegramSettingsModal(back) {
     if (window.AvorerEmoji) { try { window.AvorerEmoji.refreshStickers(); } catch (e) {} } // после импорта панель перечитает наборы
-    openModal('<h3>Добавить стикерпак</h3><div class="section-title first">Telegram</div><div class="invite-card account-card">' + fact("Статус", "загрузка…") + '</div>' +
+    openModal('<h3>Добавить стикерпак</h3><div class="invite-card account-card">' + fact("Статус", "загрузка…") + '</div>' +
       '<div id="telegramSteps"></div><div id="telegramLinkAction"></div><div id="telegramStatus" class="error-text" aria-live="polite"></div>' +
       '<button id="telegramBack" class="plain-button" type="button">' + (back ? "Назад" : "Закрыть") + '</button>');
     var serial = modalSerial;
@@ -2632,18 +2632,8 @@
       var card = el("modalContent").getElementsByClassName("invite-card")[0], bot = !!telegramAnchor(result.botUrl, "x", "x");
       card.innerHTML = fact("Статус", result.linked ? "подключён" : bot ? "не подключён" : "бот недоступен", result.linked ? "st-ok" : "st-bad");
       el("telegramSteps").innerHTML = !bot ? '<div class="account-hint">Бот импорта пока недоступен на сервере.</div>' : result.linked ?
-        '<div class="account-hint">Стикеры добавляются через Telegram-бота. Как это сделать:</div>' + steps([
-          "Нажмите «Открыть бота»: откроется Telegram.",
-          "Отправьте боту любой стикер из нужного набора.",
-          "Выберите «Весь набор», чтобы добавить пак целиком, или «Один стикер».",
-          "Через несколько секунд набор появится во вкладке «Стикеры» панели смайлов.",
-          "Чтобы подтянуть новые стикеры уже добавленного пака, отправьте боту стикер из него и нажмите «Обновить стикерпак»."]) +
-        '<div class="account-hint">«Отвязать Telegram» отключает бота от вашего аккаунта. Уже добавленные стикеры остаются.</div>' :
-        '<div class="account-hint">Стикеры добавляются через Telegram-бота. Сначала нужно привязать Telegram:</div>' + steps([
-          "Нажмите «Открыть бота»: откроется Telegram.",
-          "В боте нажмите «Запустить», затем кнопку «Войти в AXML».",
-          "Вернитесь на эту страницу, нажмите «Разрешить импорт», затем «Подтвердить в Telegram» и «Запустить» в боте.",
-          "После привязки отправьте боту стикер и выберите «Весь набор»."]);
+        steps(["Нажмите «Открыть бота».", "Отправьте боту стикер из нужного пака.", "Выберите «Весь набор»: пак появится во вкладке «Стикеры»."]) :
+        steps(["Нажмите «Открыть бота» и «Запустить».", "В боте нажмите «Войти в AXML».", "Подтвердите привязку здесь и в боте."]);
       el("telegramLinkAction").innerHTML = telegramAnchor(result.botUrl, "Открыть бота", "telegramBotUrl") +
         (result.linked ? actionButton("telegramRevoke", "notify-btn notify-off", "leave", "Отвязать Telegram") : "");
       if (el("telegramRevoke")) el("telegramRevoke").onclick = function () {
@@ -2679,6 +2669,8 @@
     library: function (params) { return request("stickerLibrary", params); },
     html: function (item) { return window.AvorerStickers.html(item, escapeHtml, true); },
     send: sendSticker,
+    recent: function () { return request("stickerRecent"); },
+    manageOpen: function () { stickerManageModal(); },
     importOpen: function () { telegramSettingsModal(null); }
   };
 

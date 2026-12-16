@@ -1091,3 +1091,47 @@ body.theme-green .sm-pack { border-color: #24302a; }
 body.theme-amber .sm-pack { border-color: #3a2b12; }
 body.theme-white .sm-pack { border-color: #31343a; }
 body.theme-synth .sm-pack { border-color: #3d1a5e; }
+
+/* панель стикеров: режимы (телефон / всплывающее окно / боковая колонка), вкладки и полоса паков */
+.tab-s .sp-emoji, .tab-e .sp-stickers { display: none; }
+.tab-s .sp-erase { display: none; }
+.emoji-panel:not(.has-st) .sp-switch, .emoji-panel:not(.has-st) .sp-tab[data-tab="s"] { display: none; }
+.sp-tabs { display: none; position: absolute; top: 0; left: 0; right: 0; height: 41px; text-align: center; font-size: 0; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+.sp-tab { -webkit-box-sizing: border-box; box-sizing: border-box; width: 50%; height: 41px; margin: 0; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #8a949e; font-family: inherit; font-size: 14px; font-weight: 600; }
+.emoji-panel:not(.has-st) .sp-tab { width: 100%; }
+.sp-tab.on { color: #3390ec; border-bottom-color: #3390ec; }
+.sp-bar { display: none; position: absolute; left: 0; right: 0; height: 47px; }
+.sp-bar-in { height: 47px; padding: 0 6px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; font-size: 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.sp-bar-in::-webkit-scrollbar { display: none; }
+.sp-bi { display: inline-block; position: relative; vertical-align: top; width: 38px; height: 38px; margin: 4px 2px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: #8a949e; text-align: center; }
+.sp-bi svg { display: block; margin: 7px auto 0; }
+.sp-bi .sticker-art { position: absolute; top: 3px; left: 3px; right: 3px; bottom: 3px; width: auto; height: auto; }
+.sp-bi.on { background: rgba(128, 128, 128, .25); color: #3390ec; }
+.sp-ph { display: block; width: 24px; height: 24px; margin: 7px auto 0; border-radius: 50%; background: rgba(128, 128, 128, .25); }
+.mode-phone .sp-gear { display: none; }
+.mode-phone .sp-tabs { display: none; }
+.mode-phone.tab-s .sp-bar { display: block; top: 0; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+.mode-phone.tab-s .sp-stickers { top: 48px; }
+.mode-pop .sp-switch, .mode-side .sp-switch, .mode-pop .sp-erase, .mode-side .sp-erase { display: none; }
+.mode-pop .sp-tabs, .mode-side .sp-tabs { display: block; }
+.mode-pop .sp-view, .mode-side .sp-view { top: 42px; padding-bottom: 8px; }
+.mode-pop.tab-s .sp-bar, .mode-side.tab-s .sp-bar { display: block; bottom: 0; border-top: 1px solid rgba(128, 128, 128, .25); }
+.mode-pop.tab-s .sp-stickers, .mode-side.tab-s .sp-stickers { bottom: 48px; }
+.emoji-panel.mode-pop { left: auto; right: 14px; width: 344px; height: 420px; max-height: 70%; z-index: 6; border: 1px solid rgba(128, 128, 128, .35); border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .28); }
+.emoji-panel.mode-side { left: auto; top: 0; right: 0; bottom: 0; width: 300px; height: auto; z-index: 5; border-top: 0; border-left: 1px solid rgba(128, 128, 128, .35); }
+.mode-side .sp-tile { width: 25%; }
+.mode-side .emoji-cell { width: 40px; margin: 1px; }
+body.sp-side .chat-panel { right: 300px; }
+
+/* «Управление стикерами»: на телефоне все 6 примеров в ряд, на ПК три */
+.sm-ex:nth-child(n+4) { display: none; }
+@media (max-width: 699px) {
+  .sm-body { display: block; }
+  .sm-examples { display: block; }
+  .sm-ex, .sm-ex:nth-child(n+4) { display: inline-block; width: 15%; height: 0; margin-right: 2%; padding-bottom: 15%; }
+  .sm-ex:nth-child(6) { margin-right: 0; }
+  .sm-side { display: -webkit-flex; display: flex; width: auto; margin: 10px 0 0; }
+  .sm-open { -webkit-flex: 1 1 auto; flex: 1 1 auto; width: auto; }
+  .sm-move { margin: 0 0 0 8px; }
+  .sm-arrow { -webkit-flex: 0 0 52px; flex: 0 0 52px; height: 40px; }
+}
