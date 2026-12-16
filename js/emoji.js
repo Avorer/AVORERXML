@@ -124,9 +124,11 @@
     }
 
     // вкладка «Стикеры»: наборы по порядку, у каждого название по центру и сетка стикеров
-    function note(text, withImport) {
-      return '<div class="sp-note">' + text + "</div>" + (withImport ? '<button type="button" class="sp-link" data-act="import">Импорт из Telegram</button>' : "");
-    }
+    // плитка вместо первого стикера: открывает окно привязки Telegram и добавления набора
+    var ADD_TILE = '<button type="button" class="sp-tile sp-add" data-act="import" aria-label="Добавить стикерпак"><span class="sp-add-in">' +
+      '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' +
+      '<span>Добавить стикерпак</span></span></button>';
+    function note(text) { return '<div class="sp-note">' + text + "</div>"; }
     function loadStickers() {
       if (!st || loading || loadedAt) return;
       loading = true; loadedAt = 1;
@@ -155,21 +157,18 @@
       }
       pageSets(0).then(function () {
         if (mine !== serial) return;
-        if (!sets.length) { loading = false; loadedAt = 0; stView.innerHTML = note("Стикеров пока нет. Их можно импортировать через бота.", true); return; }
+        if (!sets.length) { loading = false; loadedAt = 0; stView.innerHTML = '<div class="sp-tiles">' + ADD_TILE + "</div>" + note("Стикерпаков пока нет. Нажмите «Добавить стикерпак», чтобы импортировать их из Telegram."); return; }
         stView.innerHTML = "";
         var chain = Promise.resolve(), n;
         function section(set) {
           var title = make("div", "sp-title"), grid = make("div", "sp-tiles");
           title.appendChild(document.createTextNode(set.title));
           stView.appendChild(title); stView.appendChild(grid);
+          if (!stView.getElementsByClassName("sp-add").length) grid.innerHTML = ADD_TILE;
           chain = chain.then(function () { return pageItems(grid, set, 0); });
         }
         for (n = 0; n < sets.length; n++) section(sets[n]);
-        return chain.then(function () {
-          if (mine !== serial) return;
-          loading = false;
-          stView.insertAdjacentHTML("beforeend", '<button type="button" class="sp-link" data-act="import">Импорт из Telegram</button>');
-        });
+        return chain.then(function () { if (mine === serial) loading = false; });
       }).catch(fail);
     }
 

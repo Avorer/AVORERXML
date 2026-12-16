@@ -1122,7 +1122,8 @@
     shield: "M12 3l7.5 3v5.4c0 4.4-3.1 8-7.5 9.6-4.4-1.6-7.5-5.2-7.5-9.6V6z",
     shieldCheck: "M12 3l7.5 3v5.4c0 4.4-3.1 8-7.5 9.6-4.4-1.6-7.5-5.2-7.5-9.6V6z M8.8 12l2.4 2.4 4-4.6",
     star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
-    forward: "M15 14l5-5-5-5M20 9H9a5 5 0 00-5 5v6"
+    forward: "M15 14l5-5-5-5M20 9H9a5 5 0 00-5 5v6",
+    sticker: "M21 12a9 9 0 11-9-9h3a6 6 0 016 6zM8.5 13.5c.9 1.1 2 1.7 3.5 1.7s2.6-.6 3.5-1.7M9 9.5h.01M14 9.5h.01"
   };
   function icon(name, size) {
     size = size || 22;
@@ -2588,12 +2589,12 @@
   }
   function telegramAnchor(url, label, id) {
     if (typeof url !== "string" || !/^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}(?:\?start=axml_[A-Za-z0-9_-]{43})?$/.test(url)) return "";
-    return '<a id="' + id + '" class="outline-button full sticker-link" href="' + escapeHtml(url) +
-      '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+    return '<a id="' + id + '" class="notify-btn notify-on sticker-link" href="' + escapeHtml(url) +
+      '" target="_blank" rel="noopener noreferrer">' + icon("link") + '<span>' + label + '</span></a>';
   }
   function telegramAuthorizeModal() {
     openModal('<h3>Привязать Telegram</h3><p>Разрешить импорт стикеров в аккаунт <strong>' + escapeHtml(myLogin) +
-      '</strong>?</p><div id="telegramLinkAction"><button id="telegramAuthorize" class="primary-button full" type="button">Разрешить импорт</button></div>' +
+      '</strong>?</p><div id="telegramLinkAction">' + actionButton("telegramAuthorize", "notify-btn notify-on", "link", "Разрешить импорт") + '</div>' +
       '<p id="telegramStatus" class="error-text" aria-live="polite"></p><button id="telegramCancel" class="plain-button" type="button">Закрыть</button>');
     var serial = modalSerial;
     el("telegramCancel").onclick = function () { clearTelegramLink(); closeModal(); };
@@ -2613,26 +2614,50 @@
       });
     };
   }
-  function telegramSettingsModal() {
+  // «Добавить стикерпак»: привязка и отвязка Telegram и краткая инструкция; back — куда вернуться по «Назад»
+  function telegramSettingsModal(back) {
     if (window.AvorerEmoji) { try { window.AvorerEmoji.refreshStickers(); } catch (e) {} } // после импорта панель перечитает наборы
-    openModal('<h3>Импорт из Telegram</h3><p id="telegramStatus" class="muted" aria-live="polite">Загрузка…</p>' +
-      '<div id="telegramLinkAction"></div><button id="telegramBack" class="plain-button" type="button">Назад</button>');
+    openModal('<h3>Добавить стикерпак</h3><div class="section-title first">Telegram</div><div class="invite-card account-card">' + fact("Статус", "загрузка…") + '</div>' +
+      '<div id="telegramSteps"></div><div id="telegramLinkAction"></div><div id="telegramStatus" class="error-text" aria-live="polite"></div>' +
+      '<button id="telegramBack" class="plain-button" type="button">' + (back ? "Назад" : "Закрыть") + '</button>');
     var serial = modalSerial;
-    function failure(error) { if (serial === modalSerial) text(el("telegramStatus"), error.message); }
+    function failure(error) { if (serial === modalSerial) text(el("telegramStatus"), error.message || "Не удалось выполнить действие."); }
+    function steps(list) {
+      var html = '<ol class="sticker-steps">', i;
+      for (i = 0; i < list.length; i++) html += "<li>" + list[i] + "</li>";
+      return html + "</ol>";
+    }
     function paint(result) {
       if (serial !== modalSerial) return;
-      text(el("telegramStatus"), result.linked ? "Telegram подключён. Отправьте стикер боту, чтобы добавить его в библиотеку."
-        : result.botUrl ? "Откройте бота, чтобы привязать Telegram и импортировать стикеры." : "Бот импорта пока недоступен.");
+      var card = el("modalContent").getElementsByClassName("invite-card")[0], bot = !!telegramAnchor(result.botUrl, "x", "x");
+      card.innerHTML = fact("Статус", result.linked ? "подключён" : bot ? "не подключён" : "бот недоступен", result.linked ? "st-ok" : "st-bad");
+      el("telegramSteps").innerHTML = !bot ? '<div class="account-hint">Бот импорта пока недоступен на сервере.</div>' : result.linked ?
+        '<div class="account-hint">Стикеры добавляются через Telegram-бота. Как это сделать:</div>' + steps([
+          "Нажмите «Открыть бота»: откроется Telegram.",
+          "Отправьте боту любой стикер из нужного набора.",
+          "Выберите «Весь набор», чтобы добавить пак целиком, или «Один стикер».",
+          "Через несколько секунд набор появится во вкладке «Стикеры» панели смайлов.",
+          "Чтобы подтянуть новые стикеры уже добавленного пака, отправьте боту стикер из него и нажмите «Обновить стикерпак»."]) +
+        '<div class="account-hint">«Отвязать Telegram» отключает бота от вашего аккаунта. Уже добавленные стикеры остаются.</div>' :
+        '<div class="account-hint">Стикеры добавляются через Telegram-бота. Сначала нужно привязать Telegram:</div>' + steps([
+          "Нажмите «Открыть бота»: откроется Telegram.",
+          "В боте нажмите «Запустить», затем кнопку «Войти в AXML».",
+          "Вернитесь на эту страницу, нажмите «Разрешить импорт», затем «Подтвердить в Telegram» и «Запустить» в боте.",
+          "После привязки отправьте боту стикер и выберите «Весь набор»."]);
       el("telegramLinkAction").innerHTML = telegramAnchor(result.botUrl, "Открыть бота", "telegramBotUrl") +
-        (result.linked ? '<button id="telegramRevoke" type="button" class="outline-button full">Отключить Telegram</button>' : "");
+        (result.linked ? actionButton("telegramRevoke", "notify-btn notify-off", "leave", "Отвязать Telegram") : "");
       if (el("telegramRevoke")) el("telegramRevoke").onclick = function () {
         var button = this;
-        button.disabled = true;
+        button.disabled = true; text(el("telegramStatus"), "");
         request("telegramStickerRevoke").then(paint).catch(function (error) { button.disabled = false; failure(error); });
       };
     }
-    el("telegramBack").onclick = function () { accountModal(); };
-    request("telegramStickerStatus").then(paint).catch(failure);
+    el("telegramBack").onclick = function () { if (back) back(); else closeModal(); };
+    request("telegramStickerStatus").then(paint).catch(function (error) {
+      if (serial !== modalSerial) return;
+      el("modalContent").getElementsByClassName("invite-card")[0].innerHTML = fact("Статус", "не удалось загрузить");
+      failure(error);
+    });
   }
   // отправка стикера из панели «Стикеры / Эмодзи»: панель остаётся открытой, как в Telegram
   var stickerSending = false;
@@ -2652,9 +2677,9 @@
   }
   var stickerApi = {
     library: function (params) { return request("stickerLibrary", params); },
-    html: function (item) { return window.AvorerStickers.html(item, escapeHtml); },
+    html: function (item) { return window.AvorerStickers.html(item, escapeHtml, true); },
     send: sendSticker,
-    importOpen: function () { telegramSettingsModal(); }
+    importOpen: function () { telegramSettingsModal(null); }
   };
 
   /* ---------- открытие чата из Push-уведомления ---------- */
@@ -2966,6 +2991,99 @@
     el("themeToggle").onclick = function () { setThemesOpen(el("themeList").className.indexOf("hidden") >= 0); };
     applyTheme(currentTheme());
   }
+  /* ---------- управление стикерами ---------- */
+  function stickerCount(n) {
+    var m10 = n % 10, m100 = n % 100;
+    return n + (m10 === 1 && m100 !== 11 ? " стикер" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? " стикера" : " стикеров");
+  }
+  var CHEVRON_UP = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
+  var CHEVRON_DOWN = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  function refreshStickerPanel() { if (window.AvorerEmoji) { try { window.AvorerEmoji.refreshStickers(); } catch (e) {} } }
+  // список установленных паков: название, примеры, «Открыть» и стрелки порядка (он же порядок в панели стикеров)
+  function stickerManageModal() {
+    openModal('<h3>Управление стикерами</h3><div id="smBody"><p class="muted">Загрузка…</p></div><div id="smMsg" class="error-text" aria-live="polite"></div>' +
+      '<button id="smBack" class="plain-button" type="button">Назад</button>');
+    var serial = modalSerial, busy = false, items = [];
+    function paint() {
+      var html = "", i, j, set;
+      if (!items.length) {
+        html = '<div class="account-hint">Стикерпаков пока нет. Добавьте их через Telegram-бота.</div><div class="sm-empty">' +
+          actionButton("smAdd", "notify-btn notify-on", "sticker", "Добавить стикерпак") + '</div>';
+      } else {
+        html = '<div class="account-hint sm-hint">Порядок паков здесь совпадает с порядком в панели стикеров. Стрелками можно сдвинуть пак выше или ниже.</div>';
+        for (i = 0; i < items.length; i++) {
+          set = items[i];
+          html += '<div class="sm-pack"><div class="sm-head"><span class="sm-title">' + escapeHtml(set.title) + '</span><span class="sm-count">' + stickerCount(set.count) + '</span></div>' +
+            '<div class="sm-body"><div class="sm-examples">';
+          for (j = 0; j < set.examples.length; j++) html += '<span class="sm-ex">' + window.AvorerStickers.html(set.examples[j], escapeHtml, true) + '</span>';
+          html += '</div><div class="sm-side"><button class="sm-open" type="button" data-open="' + i + '">Открыть</button><div class="sm-move">' +
+            '<button class="sm-arrow" type="button" data-move="up" data-i="' + i + '" aria-label="Выше"' + (i === 0 ? " disabled" : "") + '>' + CHEVRON_UP + '</button>' +
+            '<button class="sm-arrow" type="button" data-move="down" data-i="' + i + '" aria-label="Ниже"' + (i === items.length - 1 ? " disabled" : "") + '>' + CHEVRON_DOWN + '</button>' +
+            '</div></div></div></div>';
+        }
+      }
+      el("smBody").innerHTML = html;
+      if (el("smAdd")) el("smAdd").onclick = function () { telegramSettingsModal(stickerManageModal); };
+    }
+    el("smBack").onclick = function () { appModal(); };
+    el("smBody").onclick = function (event) {
+      var n = event.target || event.srcElement, open, dir;
+      while (n && n !== el("smBody") && !(n.getAttribute && (n.getAttribute("data-open") || n.getAttribute("data-move")))) n = n.parentNode;
+      if (!n || n === el("smBody") || busy) return;
+      open = n.getAttribute("data-open"); dir = n.getAttribute("data-move");
+      if (open !== null) { stickerPackModal(items[Number(open)]); return; }
+      if (n.disabled) return;
+      busy = true; text(el("smMsg"), "");
+      request("stickerSetMove", { setId: items[Number(n.getAttribute("data-i"))].id, direction: dir }).then(function (result) {
+        busy = false;
+        if (serial !== modalSerial) return;
+        items = result.items; paint(); refreshStickerPanel();
+      }).catch(function (error) { busy = false; if (serial === modalSerial) text(el("smMsg"), error.message || "Не удалось изменить порядок."); });
+    };
+    request("stickerSets").then(function (result) {
+      if (serial !== modalSerial) return;
+      items = result.items; paint();
+    }).catch(function (error) {
+      if (serial !== modalSerial) return;
+      el("smBody").innerHTML = "";
+      text(el("smMsg"), error.message || "Не удалось загрузить стикеры.");
+    });
+  }
+  // один пак: все стикеры и «Удалить пак» (с подтверждением вторым нажатием)
+  function stickerPackModal(set) {
+    openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div id="spGrid" class="sp-tiles sm-grid"></div>' +
+      '<div id="spMsg" class="error-text" aria-live="polite"></div><div id="spAction">' + actionButton("spDelete", "notify-btn notify-off", "trash", "Удалить пак") + '</div>' +
+      '<button id="spBack" class="plain-button" type="button">Назад</button>');
+    var serial = modalSerial, armed = false, timer = null, busy = false;
+    function load(after) {
+      request("stickerLibrary", { setId: set.id, after: after }).then(function (result) {
+        if (serial !== modalSerial) return;
+        var html = "", i;
+        for (i = 0; i < result.items.length; i++) html += '<span class="sp-tile sm-tile">' + window.AvorerStickers.html(result.items[i], escapeHtml, true) + '</span>';
+        el("spGrid").insertAdjacentHTML("beforeend", html);
+        if (result.next !== null) load(result.next);
+      }).catch(function (error) { if (serial === modalSerial) text(el("spMsg"), error.message || "Не удалось загрузить стикеры."); });
+    }
+    load(0);
+    el("spBack").onclick = function () { window.clearTimeout(timer); stickerManageModal(); };
+    el("spDelete").onclick = function () {
+      var label = this.getElementsByTagName("span")[0];
+      if (busy) return;
+      if (!armed) {
+        armed = true; label.textContent = "Нажмите ещё раз для удаления";
+        timer = window.setTimeout(function () { armed = false; if (serial === modalSerial) label.textContent = "Удалить пак"; }, 4000);
+        return;
+      }
+      window.clearTimeout(timer); busy = true; text(el("spMsg"), "");
+      request("stickerSetRemove", { setId: set.id }).then(function () {
+        refreshStickerPanel();
+        if (serial === modalSerial) stickerManageModal();
+      }).catch(function (error) {
+        busy = false; armed = false; label.textContent = "Удалить пак";
+        if (serial === modalSerial) text(el("spMsg"), error.message || "Не удалось удалить пак.");
+      });
+    };
+  }
   /* ---------- уведомления (Web Push) ---------- */
   var PUSH_UNSUPPORTED = {
     "insecure": "Уведомления работают только на защищённом соединении (https).",
@@ -2980,10 +3098,12 @@
   function appModal(message, isError) {
     var serial;
     openModal('<h3>Приложение</h3><div class="section-title first">Темы</div>' + themesHtml() +
+      (stickersAvailable ? '<div class="action-list sm-entry">' + actionButton("stickerManageOpen", "modal-action", "sticker", "Управление стикерами") + '</div>' : '') +
       '<div class="section-title">Уведомления</div><div class="invite-card account-card">' + fact("Статус", "загрузка…") + '</div>' +
       '<div class="account-hint notify-hint">Когда придёт новое сообщение, на устройство поступит уведомление, даже если сайт закрыт. В уведомлении только имя отправителя — текст сообщения не передаётся.</div>' +
       '<div id="notifyAction"></div><div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>');
     bindThemes();
+    if (el("stickerManageOpen")) el("stickerManageOpen").onclick = function () { stickerManageModal(); };
     serial = modalSerial;
     text(el("notifyMsg"), message || "");
     function paint(info) {
@@ -3108,7 +3228,7 @@
     el("profileLinkOpen").onclick = loadProfileLink;
     el("changeLoginOpen").onclick = loginChangeModal;
     el("changePasswordOpen").onclick = passwordChangeModal;
-    if (el("telegramStickersOpen")) el("telegramStickersOpen").onclick = telegramSettingsModal;
+    if (el("telegramStickersOpen")) el("telegramStickersOpen").onclick = function () { telegramSettingsModal(function () { accountModal(); }); };
     // панель со ссылкой не переживает закрытие окна: при новом открытии её нужно запросить заново
     if (keepLink && profileUrl) renderProfileLink(profileUrl);
     if (el("changeEmailOpen")) el("changeEmailOpen").onclick = emailChangeModal;
