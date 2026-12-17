@@ -5,17 +5,28 @@
   var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // кеши в памяти: файлы стикеров (повторное открытие панели не качает их заново) и готовые неподвижные кадры
-  var blobs = {}, blobOrder = [], stills = {}, stillOrder = [], BLOB_MAX = 120, STILL_MAX = 400, drawing = Promise.resolve();
+  var blobs = {}, blobOrder = [], stills = {}, stillOrder = [], BLOB_MAX = 120, STILL_MAX = 400;
   function remember(store, order, max, key, value) {
     if (!Object.prototype.hasOwnProperty.call(store, key)) order.push(key);
     store[key] = value;
     while (order.length > max) delete store[order.shift()];
   }
-  // тяжёлая отрисовка (разбор анимации, кадр видео) идёт по одной, с паузой между, чтобы интерфейс не подвисал
-  function schedule(job) {
-    var run = drawing.then(job).catch(function () {});
-    drawing = run.then(function () { return new Promise(function (resolve) { window.setTimeout(resolve, 16); }); });
-    return run;
+  // тяжёлая отрисовка (разбор анимации, кадр видео): не больше трёх одновременно, с паузой между, чтобы интерфейс не подвисал
+  var drawActive = 0, drawQueue = [], DRAW_MAX = 3;
+  function nextDraw() {
+    while (drawActive < DRAW_MAX && drawQueue.length) drawQueue.shift()();
+  }
+  function schedule(item, job) {
+    return new Promise(function (resolve) {
+      drawQueue.push(function () {
+        drawActive++;
+        var run = item.disposed ? Promise.resolve() : Promise.resolve().then(job);
+        run.catch(function () {}).then(function () {
+          window.setTimeout(function () { drawActive--; resolve(); nextDraw(); }, 10);
+        });
+      });
+      nextDraw();
+    });
   }
   function getSticker(id, token) {
     if (Object.prototype.hasOwnProperty.call(blobs, id)) return Promise.resolve(blobs[id]);
@@ -104,7 +115,7 @@
         }
         player.addEventListener("DOMLoaded", done);
         player.addEventListener("data_failed", function () { if (!item.disposed) item.node.textContent = item.fallback; resolve(); });
-        window.setTimeout(done, 3000);
+        window.setTimeout(done, 1500);
       });
     });
   }
@@ -135,13 +146,13 @@
       video.onerror = function () { finish(""); };
       video.onloadeddata = function () { try { video.currentTime = 0.05; } catch (error) { capture(); } };
       video.onseeked = capture;
-      timer = window.setTimeout(function () { finish(""); }, 6000);
+      timer = window.setTimeout(function () { finish(""); }, 2500);
       video.src = url;
     });
   }
   function draw(item, blob) {
-    if (item.still && item.format === "tgs") return schedule(function () { return stillTgs(item, blob); });
-    if (item.still && item.format === "webm") return schedule(function () { return stillVideo(item, blob); });
+    if (item.still && item.format === "tgs") return schedule(item, function () { return stillTgs(item, blob); });
+    if (item.still && item.format === "webm") return schedule(item, function () { return stillVideo(item, blob); });
     if (item.format === "tgs") {
       return readAnimation(blob).then(function (animation) {
         if (item.disposed) return;
@@ -179,19 +190,22 @@
     play(item);
   }
   function load(item) {
-    var token = readToken();
+    var token = readToken(), released = false;
+    function release() { if (!released) { released = true; active--; pump(); } }   // слот загрузки освобождается сразу после скачивания, не после отрисовки
     active++;
     getSticker(item.id, token).then(function (blob) {
+      release();
       if (!item.disposed && token === readToken()) return draw(item, blob);
     }).catch(function () {
+      release();
       if (!item.disposed) {
         item.node.textContent = item.fallback;
         item.node.title = "Не удалось показать стикер";
       }
-    }).then(function () { active--; pump(); });
+    });
   }
   function pump() {
-    while (active < 4 && queue.length) {
+    while (active < 6 && queue.length) {
       var item = queue.shift();
       if (!item.disposed && item.visible) load(item);
       else item.queued = false;

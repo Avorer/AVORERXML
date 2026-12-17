@@ -2619,7 +2619,7 @@
     if (window.AvorerEmoji) { try { window.AvorerEmoji.refreshStickers(); } catch (e) {} } // после импорта панель перечитает наборы
     openModal('<h3>Добавить стикерпак</h3><div class="invite-card account-card">' + fact("Статус", "загрузка…") + '</div>' +
       '<div id="telegramSteps"></div><div id="telegramLinkAction"></div><div id="telegramStatus" class="error-text" aria-live="polite"></div>' +
-      '<button id="telegramBack" class="plain-button" type="button">' + (back ? "Назад" : "Закрыть") + '</button>');
+      '<button id="telegramBack" class="outline-button" type="button">' + (back ? "Назад" : "Закрыть") + '</button>');
     var serial = modalSerial;
     function failure(error) { if (serial === modalSerial) text(el("telegramStatus"), error.message || "Не удалось выполнить действие."); }
     function steps(list) {
@@ -2994,7 +2994,7 @@
   // список установленных паков: название, примеры, «Открыть» и стрелки порядка (он же порядок в панели стикеров)
   function stickerManageModal() {
     openModal('<h3>Управление стикерами</h3><div id="smBody"><p class="muted">Загрузка…</p></div><div id="smMsg" class="error-text" aria-live="polite"></div>' +
-      '<button id="smBack" class="plain-button" type="button">Назад</button>');
+      '<button id="smBack" class="outline-button" type="button">Назад</button>');
     var serial = modalSerial, busy = false, items = [];
     function paint() {
       var html = "", i, j, set;
@@ -3045,7 +3045,7 @@
   function stickerPackModal(set) {
     openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div id="spGrid" class="sp-tiles sm-grid"></div>' +
       '<div id="spMsg" class="error-text" aria-live="polite"></div><div id="spAction">' + actionButton("spDelete", "notify-btn notify-off", "trash", "Удалить пак") + '</div>' +
-      '<button id="spBack" class="plain-button" type="button">Назад</button>');
+      '<button id="spBack" class="outline-button" type="button">Назад</button>');
     var serial = modalSerial, armed = false, timer = null, busy = false;
     function load(after) {
       request("stickerLibrary", { setId: set.id, after: after }).then(function (result) {
