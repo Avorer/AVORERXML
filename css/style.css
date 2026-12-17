@@ -1145,7 +1145,9 @@ body.theme-synth .sm-pack { border-color: #3d1a5e; }
 /* стикер в чате без пузыря: время поверх стикера (на телефоне всегда, на ПК при наведении) */
 .sticker-live { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
 .message.sticker-only { padding: 0; min-width: 0; overflow: visible; background: none !important; }
-body .chat-panel .message.sticker-only:not(.menu-target) { -webkit-box-shadow: none !important; box-shadow: none !important; }
+body .chat-panel .message.sticker-only, body .chat-panel .message.sticker-only.menu-target { -webkit-box-shadow: none !important; box-shadow: none !important; }
+/* выделенный стикер подсвечивается заливкой, а не рамкой пузыря: углы стикера не выходят за рамку */
+body .chat-panel .message.sticker-only.menu-target { background: rgba(51, 144, 236, .3) !important; border-radius: 12px; }
 .message.sticker-only .message-sticker { width: 170px; height: 170px; margin: 0; cursor: pointer; }
 .message.sticker-only .message-time { position: absolute; right: 6px; top: 148px; margin: 0; padding: 1px 7px; border-radius: 10px; background: rgba(0, 0, 0, .45); color: #fff !important; }
 .message.sticker-only:not(.media-only) .reactions { margin: 4px 0 0; padding: 0; }
