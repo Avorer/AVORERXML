@@ -305,6 +305,24 @@
     button.addEventListener("mouseleave", leave, false);
     panel.addEventListener("mouseenter", enter, false);
     panel.addEventListener("mouseleave", leave, false);
+    // телефон: свайп по панели влево/вправо переключает «Стикеры» и «Эмодзи» (полоса паков листается сама)
+    var swipe = null;
+    panel.addEventListener("touchstart", function (event) {
+      var t = event.touches && event.touches[0], n = event.target;
+      swipe = null;
+      if (!t || mode !== "phone" || !st || event.touches.length !== 1) return;
+      while (n && n !== panel) { if (n === bar) return; n = n.parentNode; }
+      swipe = { x: t.clientX, y: t.clientY };
+    }, false);
+    panel.addEventListener("touchend", function (event) {
+      var t = event.changedTouches && event.changedTouches[0], dx, dy;
+      if (!swipe || !t) return;
+      dx = t.clientX - swipe.x; dy = t.clientY - swipe.y; swipe = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      if (dx < 0 && tab === "s") setTab("e");
+      else if (dx > 0 && tab === "e") setTab("s");
+    }, false);
+    panel.addEventListener("touchcancel", function () { swipe = null; }, false);
     // телефон: прокрутка чата или нажатие на него (мимо клавиатуры и панели) убирает панель и клавиатуру
     var chatArea = document.getElementById("messageArea");
     function dismiss() {
