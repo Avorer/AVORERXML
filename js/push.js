@@ -245,7 +245,7 @@
 
     // Передаём в Windows только имя отправителя и название чата — текст сообщения не передаётся.
     notifyDesktop: function (data) {
-      if (!isDesktopHost() || !flagGet() || !data || typeof data.sender !== "string") return;
+      if (!isDesktopHost() || !flagGet() || !data || typeof data.sender !== "string" || data.chatId === undefined || data.chatId === null) return;
       var sender = data.sender.replace(/[\r\n]/g, " ").slice(0, 64);
       var chatName = typeof data.chatName === "string" ? data.chatName.replace(/[\r\n]/g, " ").slice(0, 80) : "";
       var key = String(data.messageId || "");
@@ -255,7 +255,7 @@
         var keys = Object.keys(desktopNotified);
         if (keys.length > 200) delete desktopNotified[keys[0]];
       }
-      try { window.chrome.webview.postMessage({ type: "avorerxml-notification", sender: sender, chatName: chatName }); } catch (e) {}
+      try { window.chrome.webview.postMessage({ type: "avorerxml-notification", sender: sender, chatName: chatName, chatId: String(data.chatId) }); } catch (e) {}
     },
 
     // Сеанс закончился (в том числе принудительно): подписку в браузере не трогаем, чтобы после повторного входа она синхронизировалась
