@@ -1082,7 +1082,8 @@
   }
   var modalCleanup = null; // освобождает то, что принадлежало прежнему окну
   function cleanupModal() { if (modalCleanup) { modalCleanup(); modalCleanup = null; } }
-  function openModal(html) { cleanupModal(); groupSettingsPainter = null; stopResend(); closeMessageMenu(); modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
+  function fitModal(on) { var card = el("modalContent").parentNode; card.className = card.className.replace(/\s*\bfit\b/, "") + (on ? " fit" : ""); }
+  function openModal(html) { cleanupModal(); fitModal(false); groupSettingsPainter = null; stopResend(); closeMessageMenu(); modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
   function closeModal() { cleanupModal(); groupSettingsPainter = null; stopResend(); modalSerial += 1; modalView = ""; hide(el("modalLayer")); scheduleRead(); }
   // крестик: на окне вступления это отказ от приглашения
   function userCloseModal() { if (modalView === "join") forgetInvite(); closeModal(); }
@@ -2994,8 +2995,9 @@
   function refreshStickerPanel() { if (window.AvorerEmoji) { try { window.AvorerEmoji.refreshStickers(); } catch (e) {} } }
   // список установленных паков: название, примеры, «Открыть» и стрелки порядка (он же порядок в панели стикеров)
   function stickerManageModal() {
-    openModal('<h3>Управление стикерами</h3><div id="smBody"><p class="muted">Загрузка…</p></div><div id="smMsg" class="error-text" aria-live="polite"></div>' +
+    openModal('<h3>Управление стикерами</h3><div id="smBody" class="sm-scroll"><p class="muted">Загрузка…</p></div><div id="smMsg" class="error-text" aria-live="polite"></div>' +
       '<button id="smBack" class="outline-button" type="button">Назад</button>');
+    fitModal(true);
     var serial = modalSerial, busy = false, items = [];
     function paint() {
       var html = "", i, j, set;
@@ -3044,9 +3046,10 @@
   }
   // один пак: все стикеры и «Удалить пак» (с подтверждением вторым нажатием)
   function stickerPackModal(set) {
-    openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div id="spGrid" class="sp-tiles sm-grid"></div>' +
+    openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div id="spGrid" class="sp-tiles sm-grid sm-scroll"></div>' +
       '<div id="spMsg" class="error-text" aria-live="polite"></div><div id="spAction">' + actionButton("spDelete", "notify-btn notify-off", "trash", "Удалить пак") + '</div>' +
       '<button id="spBack" class="outline-button" type="button">Назад</button>');
+    fitModal(true);
     var serial = modalSerial, armed = false, timer = null, busy = false;
     function load(after) {
       request("stickerLibrary", { setId: set.id, after: after }).then(function (result) {
@@ -3087,8 +3090,9 @@
       if (!pack.set) return;   // отдельный стикер без набора
       var set = pack.set, installed = pack.installed, armed = false, timer = null, busy = false, serial, html = "", i;
       for (i = 0; i < pack.items.length; i++) html += '<span class="sp-tile sm-tile">' + window.AvorerStickers.html(pack.items[i], escapeHtml, true) + '</span>';
-      openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div class="sp-tiles sm-grid">' + html + '</div>' +
+      openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div class="sp-tiles sm-grid sm-scroll">' + html + '</div>' +
         '<div id="cpMsg" class="error-text" aria-live="polite"></div><div id="cpAction"></div><button id="cpClose" class="outline-button" type="button">Закрыть</button>');
+      fitModal(true);
       serial = modalSerial;
       function paint() {
         el("cpAction").innerHTML = installed ? actionButton("cpDelete", "notify-btn notify-off", "trash", "Удалить стикеры") :
