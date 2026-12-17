@@ -107,8 +107,11 @@
     if (e.kind) return e;
     if (isConflict(e)) return fail("Уведомления на этом устройстве уже привязаны к другому аккаунту. Войдите в тот аккаунт и отключите их там, затем включите здесь.", "conflict");
     if (e.name === "NotAllowedError") return fail("Браузер не разрешил уведомления. Проверьте настройки сайта.", "denied");
-    if (e.name === "AbortError" || e.name === "InvalidStateError" || e.name === "NotSupportedError") return fail("Браузер не смог оформить подписку на уведомления. Попробуйте позже.", "error");
-    return fail(e.message || "Не удалось выполнить действие.");
+    if (e.name === "AbortError" || e.name === "InvalidStateError" || e.name === "NotSupportedError" || e.name === "TypeError") {
+      var detail = e && e.message ? String(e.message) : "";
+      return fail("Не удалось создать Push-подписку (" + e.name + ")" + (detail ? ": " + detail : ". Проверьте поддержку Push API в приложении."), "error");
+    }
+    return fail((e.name ? e.name + ": " : "") + (e.message || "Не удалось выполнить действие."));
   }
 
   /* ---------- публичный интерфейс ---------- */
