@@ -28,9 +28,35 @@
       nextDraw();
     });
   }
+  // постоянный кеш в браузере (Cache Storage): файлы и кадры стикеров переживают перезагрузку страницы и не качаются заново;
+  // где его нет (старые iOS), работает только кеш в памяти
+  var persist = null, putCount = 0, CACHE_KEEP = 1000;
+  try { if (window.caches && window.caches.open && window.Response) persist = window.caches.open("avorerxml-stickers-v1"); } catch (error) { persist = null; }
+  function pGet(key, asText) {
+    if (!persist) return Promise.resolve(null);
+    return persist.then(function (cache) { return cache.match(key); }).then(function (response) {
+      return response ? (asText ? response.text() : response.blob()) : null;
+    }).catch(function () { return null; });
+  }
+  function pPut(key, body) {
+    if (!persist) return;
+    persist.then(function (cache) {
+      return cache.put(key, new window.Response(body)).then(function () {
+        if (++putCount % 80 !== 0) return;
+        return cache.keys().then(function (keys) {          // старые записи уходят, чтобы кеш не рос бесконечно
+          var extra = keys.length - CACHE_KEEP, n;
+          for (n = 0; n < extra; n++) cache.delete(keys[n]);
+        });
+      });
+    }).catch(function () {});
+  }
+  function keepStill(id, url) { remember(stills, stillOrder, STILL_MAX, id, url); pPut("./__sticker/t" + id, url); }
   function getSticker(id, token) {
     if (Object.prototype.hasOwnProperty.call(blobs, id)) return Promise.resolve(blobs[id]);
-    return fetchSticker(id, token).then(function (blob) { remember(blobs, blobOrder, BLOB_MAX, id, blob); return blob; });
+    return pGet("./__sticker/f" + id, false).then(function (saved) {
+      if (saved) { remember(blobs, blobOrder, BLOB_MAX, id, saved); return saved; }
+      return fetchSticker(id, token).then(function (blob) { remember(blobs, blobOrder, BLOB_MAX, id, blob); pPut("./__sticker/f" + id, blob); return blob; });
+    });
   }
   function fetchSticker(id, token) {
     return new Promise(function (resolve, reject) {
@@ -107,7 +133,7 @@
             if (canvas) url = canvas.toDataURL("image/png");
           } catch (error) {}
           if (url && !item.disposed) {
-            remember(stills, stillOrder, STILL_MAX, item.id, url);
+            keepStill(item.id, url);
             item.animation = null;
             player.destroy();
             showStill(item, url);
@@ -130,7 +156,7 @@
         video.onloadeddata = video.onseeked = video.onerror = null;
         video.removeAttribute("src"); video.load();
         window.URL.revokeObjectURL(url);
-        if (snapshot) { remember(stills, stillOrder, STILL_MAX, item.id, snapshot); showStill(item, snapshot); }
+        if (snapshot) { keepStill(item.id, snapshot); showStill(item, snapshot); }
         else if (!item.disposed) item.node.textContent = item.fallback;
         resolve();
       }
@@ -291,6 +317,20 @@
     }
     if (visible && item.still && !item.shown && Object.prototype.hasOwnProperty.call(stills, item.id)) {
       item.shown = true; item.queued = true; showStill(item, stills[item.id]); loadBlobForLive(item); return;   // кадр уже есть — без запроса
+    }
+    if (visible && item.still && !item.shown && !item.queued && persist) {      // кадр мог остаться в постоянном кеше с прошлого раза
+      if (!item.checking) {
+        item.checking = true;
+        pGet("./__sticker/t" + item.id, true).then(function (url) {
+          item.checking = false;
+          if (item.disposed || item.shown || item.queued) return;
+          if (url) {
+            remember(stills, stillOrder, STILL_MAX, item.id, url);
+            item.shown = true; item.queued = true; showStill(item, url); loadBlobForLive(item);
+          } else if (item.visible) { item.queued = true; queue.push(item); pump(); }
+        });
+      }
+      return;
     }
     if (visible && !item.queued) { item.queued = true; queue.push(item); pump(); }
     play(item);
