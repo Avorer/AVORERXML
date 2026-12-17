@@ -1200,3 +1200,5 @@ body.theme-synth .sp-bi.on { color: #ff5fae; }
 .sticker-preview.on .sticker-preview-box { -webkit-transform: scale(1); transform: scale(1); }
 .sticker-preview-box .sticker-art { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: auto; height: auto; }
 @media (min-width: 700px) { .sticker-preview-box { width: 260px; height: 260px; } }
+.sticker-holding .sp-tile, .sticker-holding .sp-tile:hover, .sticker-holding .sp-tile:active { background: transparent; }
+.sticker-holding .sp-tile.held-tile { background: rgba(128, 128, 128, .25); }
