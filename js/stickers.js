@@ -389,6 +389,92 @@
       '" data-sticker-id="' + id + '" data-sticker-format="' + escape(sticker.format) + '"' + (still ? ' data-sticker-still="' + (still === "live" ? "live" : "1") + '"' : '') + '>' + escape(fallback) + '</span>';
   }
 
+  // удержание стикера в меню увеличивает его, как в Telegram: пока кнопка/палец зажаты, можно вести по другим стикерам;
+  // отпустили — увеличение закрывается (отправка/нажатие при этом не срабатывают). Работает везде, где стикеры лежат плитками
+  var HOLD_MS = 350, HOLD_MOVE = 10, hold = null, preview = null, previewId = 0, lastHeld = 0;
+  var TILE_RE = /(^|\s)(sp-tile|sm-tile|sm-ex)(\s|$)/;
+  function esc(text) { return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function tileOf(node) {
+    while (node && node !== document.body && node.nodeType === 1) {
+      if (typeof node.className === "string" && TILE_RE.test(node.className) && node.querySelector(".sticker-art[data-sticker-id]")) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+  function tileAt(x, y) { return tileOf(document.elementFromPoint(x, y)); }
+  function showPreview(tile) {
+    var art = tile.querySelector(".sticker-art[data-sticker-id]"), id = Number(art.getAttribute("data-sticker-id")), label;
+    if (!preview) {
+      preview = document.createElement("div");
+      preview.className = "sticker-preview";
+      preview.setAttribute("aria-hidden", "true");
+      preview.innerHTML = '<div class="sticker-preview-emoji"></div><div class="sticker-preview-box"></div>';
+      document.body.appendChild(preview);
+    }
+    if (id === previewId && preview.className.indexOf(" on") >= 0) return;
+    previewId = id;
+    label = (art.getAttribute("aria-label") || "").replace(/^Стикер\s*/, "");
+    preview.firstChild.textContent = label;
+    preview.lastChild.innerHTML = html({ id: id, emoji: label, format: art.getAttribute("data-sticker-format") }, esc);
+    if (preview.className.indexOf(" on") < 0) preview.className = "sticker-preview on";
+    preview.className = "sticker-preview on";
+  }
+  function hidePreview() {
+    if (!preview) return;
+    preview.className = "sticker-preview";
+    preview.lastChild.innerHTML = "";
+    previewId = 0;
+  }
+  function holdBegin(tile, x, y) {
+    holdCancel();
+    hold = { tile: tile, x: x, y: y, active: false, timer: 0 };
+    hold.timer = window.setTimeout(function () { if (hold) { hold.active = true; showPreview(hold.tile); } }, HOLD_MS);
+  }
+  function holdCancel() { if (hold) { window.clearTimeout(hold.timer); hold = null; } }
+  function holdMove(x, y) {
+    var tile;
+    if (!hold) return;
+    if (!hold.active) { if (Math.abs(x - hold.x) > HOLD_MOVE || Math.abs(y - hold.y) > HOLD_MOVE) holdCancel(); return; }
+    tile = tileAt(x, y);
+    if (tile && tile !== hold.tile) { hold.tile = tile; showPreview(tile); }
+  }
+  function holdEnd() {
+    var was = hold && hold.active;
+    holdCancel();
+    if (was) { lastHeld = new Date().getTime(); hidePreview(); }
+  }
+  document.addEventListener("mousedown", function (event) {
+    var tile = event.button === 0 ? tileOf(event.target) : null;
+    if (tile) holdBegin(tile, event.clientX, event.clientY);
+  }, false);
+  document.addEventListener("mousemove", function (event) { holdMove(event.clientX, event.clientY); }, false);
+  document.addEventListener("mouseup", holdEnd, false);
+  document.addEventListener("touchstart", function (event) {
+    var target = event.target, tile = event.touches.length === 1 ? tileOf(target) : null, touch;
+    if (!tile) { holdCancel(); return; }
+    touch = event.touches[0];
+    holdBegin(tile, touch.clientX, touch.clientY);
+    function move(e) {
+      var t = e.touches[0];
+      if (t) holdMove(t.clientX, t.clientY);
+      if (hold && hold.active && e.cancelable) e.preventDefault();      // пока идёт увеличение, список не прокручивается
+    }
+    function stop() {
+      target.removeEventListener("touchmove", move, false);
+      target.removeEventListener("touchend", stop, false);
+      target.removeEventListener("touchcancel", stop, false);
+      holdEnd();
+    }
+    target.addEventListener("touchmove", move, false);
+    target.addEventListener("touchend", stop, false);
+    target.addEventListener("touchcancel", stop, false);
+  }, false);
+  document.addEventListener("click", function (event) {
+    if (lastHeld && new Date().getTime() - lastHeld < 400) { lastHeld = 0; event.stopPropagation(); event.preventDefault(); }
+  }, true);
+  document.addEventListener("contextmenu", function (event) { if (hold || tileOf(event.target)) event.preventDefault(); }, false);
+  document.addEventListener("dragstart", function (event) { if (tileOf(event.target)) event.preventDefault(); }, false);
+
   window.AvorerStickers = {
     init: init, watch: watch, html: html,
     reset: function () { nodes.forEach(clear); nodes = []; queue = []; blobs = {}; blobOrder = []; stills = {}; stillOrder = []; }
