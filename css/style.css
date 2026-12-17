@@ -1107,7 +1107,7 @@ body.theme-synth .sm-pack { border-color: #3d1a5e; }
 .emoji-panel:not(.has-st) .sp-tab { width: 100%; }
 .sp-tab.on { color: #3390ec; border-bottom-color: #3390ec; }
 .sp-bar { display: none; position: absolute; left: 0; right: 0; height: 47px; }
-.sp-bar-in { height: 47px; padding: 0 6px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; font-size: 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.sp-bar-in { position: relative; height: 47px; padding: 0 6px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; font-size: 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .sp-bar-in::-webkit-scrollbar { display: none; }
 .sp-bi { display: inline-block; position: relative; vertical-align: top; width: 38px; height: 38px; margin: 4px 2px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: #8a949e; text-align: center; }
 .sp-bi svg { position: absolute; top: 50%; left: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
@@ -1157,4 +1157,37 @@ body .chat-panel .message.sticker-only.menu-target { background: rgba(51, 144, 2
 @media (hover: hover) and (pointer: fine) {
   .message.sticker-only .message-time { opacity: 0; -webkit-transition: opacity .15s; transition: opacity .15s; }
   .message.sticker-only:hover .message-time, .message.sticker-only.menu-target .message-time { opacity: 1; }
+}
+/* шестерёнка в полосе паков закреплена слева, паки прокручиваются правее неё */
+.sp-bar .sp-gear { display: none; position: absolute; top: 0; left: 6px; z-index: 1; margin: 4px 0; }
+.sp-bar.has-gear .sp-gear { display: block; }
+.sp-bar.has-gear .sp-bar-in { margin-left: 48px; padding-left: 0; }
+/* яркая кнопка действия под цвет темы */
+.notify-accent { background: #3390ec; color: #fff; border-color: #2b7cd3; }
+.notify-accent svg { color: #fff; }
+.notify-accent:active { -webkit-filter: brightness(.88); filter: brightness(.88); }
+body.theme-green .notify-accent { background: #4cf08a; color: #07140c; border-color: #2fbf68; }
+body.theme-green .notify-accent svg { color: #07140c; }
+body.theme-amber .notify-accent { background: #ffb000; color: #1a1200; border-color: #cc8d00; }
+body.theme-amber .notify-accent svg { color: #1a1200; }
+body.theme-white .notify-accent { background: #ffffff; color: #111316; border-color: #cfd3d8; }
+body.theme-white .notify-accent svg { color: #111316; }
+body.theme-synth .notify-accent { background: #ff5fae; color: #2a0620; border-color: #d63f8e; }
+body.theme-synth .notify-accent svg { color: #2a0620; }
+.sm-one { width: 150px; margin: 6px auto 14px; }
+.sm-one .sp-tile { width: 100%; }
+/* вкладки, полоса паков: цвет акцента темы */
+body.theme-green .sp-tab.on { color: #4cf08a; border-bottom-color: #4cf08a; }
+body.theme-green .sp-bi.on { color: #4cf08a; }
+body.theme-amber .sp-tab.on { color: #ffb000; border-bottom-color: #ffb000; }
+body.theme-amber .sp-bi.on { color: #ffb000; }
+body.theme-white .sp-tab.on { color: #ffffff; border-bottom-color: #ffffff; }
+body.theme-white .sp-bi.on { color: #ffffff; }
+body.theme-synth .sp-tab.on { color: #ff5fae; border-bottom-color: #ff5fae; }
+body.theme-synth .sp-bi.on { color: #ff5fae; }
+@media (hover: hover) {
+  body.theme-green .sp-bi:hover { color: #4cf08a; }
+  body.theme-amber .sp-bi:hover { color: #ffb000; }
+  body.theme-white .sp-bi:hover { color: #ffffff; }
+  body.theme-synth .sp-bi:hover { color: #ff5fae; }
 }

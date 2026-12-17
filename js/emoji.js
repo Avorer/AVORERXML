@@ -62,7 +62,8 @@
     seg(pill, "sp-seg", "s", "Стикеры"); seg(pill, "sp-seg", "e", "Эмодзи");
     sw.appendChild(pill);
     erase.type = "button"; erase.setAttribute("aria-label", "Стереть"); erase.setAttribute("data-act", "erase"); erase.innerHTML = BACK;
-    bar.appendChild(barIn);
+    var gear = make("button", "sp-bi sp-gear"); gear.type = "button"; gear.setAttribute("aria-label", "Управление стикерами"); gear.setAttribute("data-act", "manage"); gear.innerHTML = GEAR;
+    bar.appendChild(gear); bar.appendChild(barIn);                // шестерёнка закреплена слева и не прокручивается вместе с паками
     panel.appendChild(tabs); panel.appendChild(stView); panel.appendChild(emView); panel.appendChild(bar); panel.appendChild(sw); panel.appendChild(erase);
     chatPanel.appendChild(panel);
     if (window.AvorerStickers && window.AvorerStickers.watch) { window.AvorerStickers.watch(stView); window.AvorerStickers.watch(barIn); }
@@ -177,6 +178,7 @@
       recent = next.slice(0, RECENT_MAX);
       renderRecent();
     }
+    function setGear(on) { bar.className = bar.className.replace(/\s*\bhas-gear\b/, "") + (on ? " has-gear" : ""); }
     function barItem(label, inner, jump) {
       var b = make("button", "sp-bi"); b.type = "button"; b.setAttribute("aria-label", label);
       b.setAttribute(jump === "manage" ? "data-act" : "data-jump", jump); b.innerHTML = inner;
@@ -245,7 +247,7 @@
         if (mine !== serial) return;
         recent = done[1] || [];
         stView.innerHTML = "";
-        if (st.manageOpen) barItem("Управление стикерами", GEAR, "manage").className += " sp-gear";
+        setGear(!!st.manageOpen);
         var n;
         function section(title, key) {
           var head = make("div", "sp-title"), grid = make("div", "sp-tiles");
@@ -303,6 +305,14 @@
     button.addEventListener("mouseleave", leave, false);
     panel.addEventListener("mouseenter", enter, false);
     panel.addEventListener("mouseleave", leave, false);
+    // телефон: прокрутка чата или нажатие на него (мимо клавиатуры и панели) убирает панель и клавиатуру
+    var chatArea = document.getElementById("messageArea");
+    function dismiss() {
+      if (!touch || desktop()) return;
+      if (open && mode === "phone") hide();
+      try { if (document.activeElement === input) input.blur(); } catch (e3) {}
+    }
+    if (chatArea) { chatArea.addEventListener("touchmove", dismiss, false); chatArea.addEventListener("click", dismiss, false); }
     // на телефоне при касании поля поднимается клавиатура — панель прячем, иначе она окажется под ней
     input.addEventListener("focus", function () { if (touch && open && mode === "phone") hide(); }, false);
 
@@ -315,7 +325,7 @@
       close: function () { if (mode !== "side") hide(); },   // боковая колонка остаётся открытой, пока её не закроют значком
       // набор стикеров приходит из app.js после входа; null — выход из аккаунта или стикеры недоступны
       setStickers: function (api) {
-        serial++; loading = false; loadedAt = 0; st = api || null; stView.innerHTML = ""; barIn.innerHTML = ""; sections = []; recent = []; recentGrid = null;
+        serial++; loading = false; loadedAt = 0; st = api || null; setGear(false); stView.innerHTML = ""; barIn.innerHTML = ""; sections = []; recent = []; recentGrid = null;
         tab = st ? "s" : "e"; scrollTop.s = scrollTop.e = 0; paint();
         if (open && tab === "s") loadStickers();
       },

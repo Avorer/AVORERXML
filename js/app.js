@@ -1125,6 +1125,7 @@
     shieldCheck: "M12 3l7.5 3v5.4c0 4.4-3.1 8-7.5 9.6-4.4-1.6-7.5-5.2-7.5-9.6V6z M8.8 12l2.4 2.4 4-4.6",
     star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
     forward: "M15 14l5-5-5-5M20 9H9a5 5 0 00-5 5v6",
+    plus: "M12 5v14M5 12h14",
     sticker: "M21 12a9 9 0 11-9-9h3a6 6 0 016 6zM8.5 13.5c.9 1.1 2 1.7 3.5 1.7s2.6-.6 3.5-1.7M9 9.5h.01M14 9.5h.01"
   };
   function icon(name, size) {
@@ -3080,38 +3081,50 @@
       });
     };
   }
-  // набор стикера из чата: все стикеры, «Добавить стикеры» или «Удалить стикеры» (удаление подтверждается вторым нажатием)
+  // набор стикера из чата: все стикеры, «Добавить стикеры» или «Удалить стикеры» (удаление подтверждается вторым нажатием).
+  // Стикер без набора можно добавить в «Отдельные стикеры» или убрать оттуда
   var packOpening = false;
-  function chatStickerPackModal(stickerId) {
+  function chatStickerPackModal(stickerId, format) {
     if (packOpening) return;
     packOpening = true;
     request("stickerPack", { stickerId: stickerId }).then(function (pack) {
       packOpening = false;
-      if (!pack.set) return;   // отдельный стикер без набора
-      var set = pack.set, installed = pack.installed, armed = false, timer = null, busy = false, serial, html = "", i;
-      for (i = 0; i < pack.items.length; i++) html += '<span class="sp-tile sm-tile">' + window.AvorerStickers.html(pack.items[i], escapeHtml, true) + '</span>';
-      openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div class="sp-tiles sm-grid sm-scroll">' + html + '</div>' +
-        '<div id="cpMsg" class="error-text" aria-live="polite"></div><div id="cpAction"></div><button id="cpClose" class="outline-button" type="button">Закрыть</button>');
+      var single = !pack.set;
+      if (single && !pack.single) return;
+      var set = pack.set, installed = single ? pack.single.installed : pack.installed, armed = false, timer = null, busy = false, serial, html = "", i;
+      var noun = single ? "стикер" : "стикеры";
+      if (single) {
+        openModal('<h3>Отдельный стикер</h3><div class="account-hint sm-sub">Не входит ни в один набор. Добавленные по одному стикеры хранятся в «Отдельных стикерах».</div>' +
+          '<div class="sm-one"><span class="sp-tile sm-tile">' + window.AvorerStickers.html({ id: stickerId, emoji: "", format: format || "png" }, escapeHtml, true) + '</span></div>' +
+          '<div id="cpMsg" class="error-text" aria-live="polite"></div><div id="cpAction"></div><button id="cpClose" class="outline-button" type="button">Закрыть</button>');
+      } else {
+        for (i = 0; i < pack.items.length; i++) html += '<span class="sp-tile sm-tile">' + window.AvorerStickers.html(pack.items[i], escapeHtml, true) + '</span>';
+        openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div class="sp-tiles sm-grid sm-scroll">' + html + '</div>' +
+          '<div id="cpMsg" class="error-text" aria-live="polite"></div><div id="cpAction"></div><button id="cpClose" class="outline-button" type="button">Закрыть</button>');
+      }
       fitModal(true);
       serial = modalSerial;
       function paint() {
-        el("cpAction").innerHTML = installed ? actionButton("cpDelete", "notify-btn notify-off", "trash", "Удалить стикеры") :
-          actionButton("cpAdd", "notify-btn notify-on", "sticker", "Добавить стикеры");
+        el("cpAction").innerHTML = installed ? actionButton("cpDelete", "notify-btn notify-off", "trash", "Удалить " + noun) :
+          actionButton("cpAdd", "notify-btn notify-accent", "plus", "Добавить " + noun);
         el(installed ? "cpDelete" : "cpAdd").onclick = act;
       }
       function act() {
-        var label = this.getElementsByTagName("span")[0];
+        var label = this.getElementsByTagName("span")[0], request_;
         if (busy) return;
         if (installed && !armed) {
           armed = true; label.textContent = "Нажмите ещё раз для удаления";
-          timer = window.setTimeout(function () { armed = false; if (serial === modalSerial) label.textContent = "Удалить стикеры"; }, 4000);
+          timer = window.setTimeout(function () { armed = false; if (serial === modalSerial) label.textContent = "Удалить " + noun; }, 4000);
           return;
         }
         window.clearTimeout(timer); busy = true; text(el("cpMsg"), "");
-        request(installed ? "stickerSetRemove" : "stickerSetAdd", { setId: set.id }).then(function () {
+        request_ = single ? request(installed ? "stickerSingleRemove" : "stickerSingleAdd", { stickerId: stickerId }) :
+          request(installed ? "stickerSetRemove" : "stickerSetAdd", { setId: set.id });
+        request_.then(function () {
           refreshStickerPanel();
           if (serial === modalSerial) closeModal();
-          flash((installed ? "Набор «" + set.title + "» удалён" : "Набор «" + set.title + "» добавлен") + ". Он " + (installed ? "убран из" : "появился в") + " панели стикеров", 3500);
+          if (single) flash(installed ? "Стикер удалён из «Отдельных стикеров»" : "Стикер добавлен в «Отдельные стикеры»", 3500);
+          else flash((installed ? "Набор «" + set.title + "» удалён" : "Набор «" + set.title + "» добавлен") + ". Он " + (installed ? "убран из" : "появился в") + " панели стикеров", 3500);
         }).catch(function (error) {
           busy = false; armed = false;
           if (serial === modalSerial) { text(el("cpMsg"), error.message || "Не удалось выполнить действие."); paint(); }
@@ -3743,7 +3756,7 @@
     while (node && node !== this && !hasClassName(node, "message-sticker")) node = node.parentNode;
     if (!node || node === this) return;
     art = node.getElementsByTagName("span")[0];
-    if (art && art.getAttribute("data-sticker-id")) chatStickerPackModal(Number(art.getAttribute("data-sticker-id")));
+    if (art && art.getAttribute("data-sticker-id")) chatStickerPackModal(Number(art.getAttribute("data-sticker-id")), art.getAttribute("data-sticker-format"));
   });
   function hasClassName(node, name) { return (" " + node.className + " ").indexOf(" " + name + " ") >= 0; }
   el("scrollDownButton").onclick = function () { scrollBottom(); updateScrollDown(); scheduleRead(); };
