@@ -1014,7 +1014,8 @@
     window.AvorerPush.notifyDesktop({
       messageId: message.id,
       sender: sender,
-      chatName: data.chat && data.chat.name ? data.chat.name : ""
+      chatName: data.chat && data.chat.name ? data.chat.name : "",
+      chatId: message.chatId
     });
   }
 
@@ -2735,6 +2736,15 @@
     // не вошли или нет связи: чат откроется после входа / переподключения (см. afterLogin)
     if (token && socket && socket.readyState === 1 && el("messenger").className.indexOf("hidden") < 0) openPendingChat();
   }
+  if (window.chrome && window.chrome.webview && window.chrome.webview.addEventListener) {
+    try {
+      window.chrome.webview.addEventListener("message", function (event) {
+        var data = event && event.data;
+        if (data && data.type === "avorerxml-open-chat") onPushChat(data.chatId);
+      });
+    } catch (e) {}
+  }
+
   if ("serviceWorker" in window.navigator) {
     try {
       window.navigator.serviceWorker.addEventListener("message", function (event) {
