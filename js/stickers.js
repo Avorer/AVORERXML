@@ -67,6 +67,7 @@
     }
   }
   function clear(item) {
+    stopLive(item);
     item.disposed = true;
     if (observer) observer.unobserve(item.node);
     if (item.animation) item.animation.destroy();
@@ -150,9 +151,80 @@
       video.src = url;
     });
   }
+  // «живые» стикеры панели: сначала неподвижный кадр, затем (пока есть свободные места) зацикленная анимация.
+  // Одновременно играет ограниченное число стикеров, чтобы интерфейс не лагал; остальные остаются кадрами.
+  var liveCount = 0, liveWait = [];
+  var LIVE_MAX = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches ? 20 : 8;
+  function stillImage(item) { return item.node.getElementsByTagName("img")[0]; }
+  function wantLive(item) {
+    if (!item.live || item.disposed || item.running || !item.visible || !item.blob || reducedMotion || !item.shown) return;
+    if (item.format !== "tgs" && item.format !== "webm") return;
+    if (liveCount >= LIVE_MAX) { if (liveWait.indexOf(item) < 0) liveWait.push(item); return; }
+    startLive(item);
+  }
+  function pumpLive() {
+    while (liveCount < LIVE_MAX && liveWait.length) {
+      var next = liveWait.shift();
+      if (next.visible && !next.disposed && !next.running) { wantLive(next); }
+    }
+  }
+  function stopLive(item) {
+    var at = liveWait.indexOf(item);
+    if (at >= 0) liveWait.splice(at, 1);
+    if (!item.running) return;
+    item.running = false;
+    liveCount--;
+    if (item.animation) { item.animation.destroy(); item.animation = null; }
+    if (item.video) { item.video.pause(); item.video.removeAttribute("src"); item.video.load(); item.video = null; }
+    if (item.liveBox && item.liveBox.parentNode) item.liveBox.parentNode.removeChild(item.liveBox);
+    item.liveBox = null;
+    var img = stillImage(item);
+    if (img) img.style.visibility = "";
+    if (item.liveUrl) { window.URL.revokeObjectURL(item.liveUrl); item.liveUrl = ""; }
+  }
+  function startLive(item) {
+    item.running = true; liveCount++;
+    var box = document.createElement("span");
+    box.className = "sticker-live";
+    item.liveBox = box;
+    function cancelled() { return item.disposed || !item.visible || !item.running; }
+    function fail() { if (item.running) stopLive(item); pumpLive(); }
+    if (item.format === "tgs") {
+      schedule(item, function () {
+        if (cancelled()) return;
+        return readAnimation(item.blob).then(function (animation) {
+          if (cancelled() || !window.lottie) { if (!cancelled()) fail(); return; }
+          item.node.appendChild(box);
+          var player = window.lottie.loadAnimation({ container: box, renderer: "canvas", loop: true, autoplay: true, animationData: animation });
+          item.animation = player;
+          player.addEventListener("DOMLoaded", function () { var img = stillImage(item); if (img && item.running) img.style.visibility = "hidden"; });
+          player.addEventListener("data_failed", fail);
+        });
+      }).then(function () { if (item.running && !item.animation) fail(); }, fail);
+    } else {
+      var video = document.createElement("video");
+      video.muted = video.defaultMuted = true; video.loop = true; video.preload = "auto";
+      video.setAttribute("playsinline", ""); video.setAttribute("aria-hidden", "true");
+      video.onplaying = function () { var img = stillImage(item); if (img && item.running) img.style.visibility = "hidden"; };
+      video.onerror = fail;
+      item.liveUrl = window.URL.createObjectURL(item.blob);
+      video.src = item.liveUrl;
+      item.video = video;
+      box.appendChild(video);
+      item.node.appendChild(box);
+      var playback = video.play();
+      if (playback && playback.catch) playback.catch(function () {});
+    }
+  }
+  function loadBlobForLive(item) {            // кадр уже был, а файла в памяти нет — берём из кеша браузера или сети
+    var token = readToken();
+    if (item.blob || !token) return wantLive(item);
+    getSticker(item.id, token).then(function (blob) { item.blob = blob; wantLive(item); }, function () {});
+  }
   function draw(item, blob) {
-    if (item.still && item.format === "tgs") return schedule(item, function () { return stillTgs(item, blob); });
-    if (item.still && item.format === "webm") return schedule(item, function () { return stillVideo(item, blob); });
+    if (item.live && item.still) item.blob = blob;
+    if (item.still && item.format === "tgs") return schedule(item, function () { return stillTgs(item, blob); }).then(function () { item.shown = true; wantLive(item); });
+    if (item.still && item.format === "webm") return schedule(item, function () { return stillVideo(item, blob); }).then(function () { item.shown = true; wantLive(item); });
     if (item.format === "tgs") {
       return readAnimation(blob).then(function (animation) {
         if (item.disposed) return;
@@ -213,8 +285,12 @@
   }
   function visibility(item, visible) {
     item.visible = visible;
+    if (item.live) {
+      if (!visible) { stopLive(item); pumpLive(); return; }
+      if (item.shown) { loadBlobForLive(item); return; }
+    }
     if (visible && item.still && !item.shown && Object.prototype.hasOwnProperty.call(stills, item.id)) {
-      item.shown = true; item.queued = true; showStill(item, stills[item.id]); return;   // кадр уже есть — без запроса
+      item.shown = true; item.queued = true; showStill(item, stills[item.id]); loadBlobForLive(item); return;   // кадр уже есть — без запроса
     }
     if (visible && !item.queued) { item.queued = true; queue.push(item); pump(); }
     play(item);
@@ -225,7 +301,7 @@
       node: node, id: Number(node.getAttribute("data-sticker-id")),
       format: node.getAttribute("data-sticker-format"), fallback: node.textContent,
       visible: false, disposed: false, queued: false, shown: false,
-      still: node.hasAttribute("data-sticker-still")
+      still: node.hasAttribute("data-sticker-still"), live: node.getAttribute("data-sticker-still") === "live", running: false, blob: null
     };
     node.axmlSticker = item;
     nodes.push(item);
@@ -270,7 +346,7 @@
   function html(sticker, escape, still) {
     var fallback = sticker.emoji || "Стикер", id = Number(sticker.id);
     return '<span class="sticker-art" role="img" aria-label="' + escape("Стикер " + (sticker.emoji || "")) +
-      '" data-sticker-id="' + id + '" data-sticker-format="' + escape(sticker.format) + '"' + (still ? ' data-sticker-still="1"' : '') + '>' + escape(fallback) + '</span>';
+      '" data-sticker-id="' + id + '" data-sticker-format="' + escape(sticker.format) + '"' + (still ? ' data-sticker-still="' + (still === "live" ? "live" : "1") + '"' : '') + '>' + escape(fallback) + '</span>';
   }
 
   window.AvorerStickers = {
