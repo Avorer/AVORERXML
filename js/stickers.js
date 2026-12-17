@@ -402,7 +402,15 @@
     return null;
   }
   function tileAt(x, y) { return tileOf(document.elementFromPoint(x, y)); }
+  var heldTile = null;
+  function markHeld(tile) {        // подсветка идёт за пальцем, а не остаётся на первом нажатом стикере (класс на html: body.className читает переключатель тем)
+    if (heldTile) heldTile.className = heldTile.className.replace(/\s*\bheld-tile\b/, "");
+    heldTile = tile;
+    if (tile) tile.className += " held-tile";
+    document.documentElement.className = document.documentElement.className.replace(/\s*\bsticker-holding\b/, "") + (tile ? " sticker-holding" : "");
+  }
   function showPreview(tile) {
+    markHeld(tile);
     var art = tile.querySelector(".sticker-art[data-sticker-id]"), id = Number(art.getAttribute("data-sticker-id")), label;
     if (!preview) {
       preview = document.createElement("div");
@@ -421,6 +429,7 @@
     preview.className = "sticker-preview on";
   }
   function hidePreview() {
+    markHeld(null);
     if (!preview) return;
     preview.className = "sticker-preview";
     preview.lastChild.innerHTML = "";
