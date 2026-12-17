@@ -10,6 +10,7 @@
   var request = null;
   var cfg = null;                            // { enabled, publicKey } — ответ pushConfig
   var started = false, syncing = false, busy = false;
+  var desktopNotified = {};
   var syncedFor = "";                        // endpoint, уже отправленный серверу в этом сеансе страницы
   var conflict = false;                      // подписка этого браузера принадлежит другому аккаунту
 
@@ -33,9 +34,14 @@
     return out;
   }
 
+  function isDesktopHost() {
+    return !!(window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function");
+  }
+
   // { ok: true } или { ok: false, reason: insecure | ios-install | ios-old | no-sw | no-push }
   function support() {
     try {
+      if (isDesktopHost()) return { ok: true, desktop: true };
       if (!window.isSecureContext) return { ok: false, reason: "insecure" };
       var hasSw = "serviceWorker" in window.navigator, hasPush = "PushManager" in window, hasNote = "Notification" in window;
       // на iPhone/iPad Web Push есть только у сайта, добавленного на экран «Домой» (iOS/iPadOS 16.4+)
@@ -124,6 +130,7 @@
     state: function () {
       var s = support();
       if (!s.ok) return Promise.resolve({ status: "unsupported", reason: s.reason });
+      if (s.desktop) return Promise.resolve({ status: flagGet() ? "on" : "off", desktop: true });
       if (window.Notification.permission === "denied") return Promise.resolve({ status: "denied" });
       return getSubscription().then(function (r) {
         var on = !!r.sub && window.Notification.permission === "granted";
@@ -136,6 +143,7 @@
 
     // После успешного входа: берём конфигурацию и синхронизируем уже существующую подписку. Новую без действия пользователя не создаём.
     onLogin: function () {
+      if (isDesktopHost()) return Promise.resolve();
       if (started || !request || !support().ok) return Promise.resolve();
       started = true;
       return loadConfig(true).then(function () { return Push.sync(); }).catch(function () { started = false; });
@@ -166,6 +174,7 @@
     enable: function () {
       var s = support();
       if (!s.ok) return Promise.reject(fail("Этот браузер не поддерживает уведомления.", "unsupported"));
+      if (s.desktop) { flagSet(true); return Promise.resolve(); }
       if (busy) return Promise.reject(fail("Подождите, предыдущее действие ещё выполняется.", "busy"));
       busy = true;
       var regPromise = null, publicKey = null;
@@ -208,6 +217,7 @@
     disable: function () {
       var s = support();
       if (!s.ok) return Promise.reject(fail("Этот браузер не поддерживает уведомления.", "unsupported"));
+      if (s.desktop) { flagSet(false); desktopNotified = {}; return Promise.resolve(); }
       if (busy) return Promise.reject(fail("Подождите, предыдущее действие ещё выполняется.", "busy"));
       busy = true;
       return getSubscription().then(function (r) {
@@ -231,6 +241,21 @@
         return request("pushUnsubscribe", { endpoint: sub.endpoint }).catch(function () {}).then(function () { return sub.unsubscribe(); });
       }).catch(function () {}).then(function () { flagSet(false); conflict = false; syncedFor = ""; });
       return Promise.race([work, new Promise(function (resolve) { window.setTimeout(resolve, timeout || 3000); })]);
+    },
+
+    // Передаём в Windows только имя отправителя и название чата — текст сообщения не передаётся.
+    notifyDesktop: function (data) {
+      if (!isDesktopHost() || !flagGet() || !data || typeof data.sender !== "string") return;
+      var sender = data.sender.replace(/[\r\n]/g, " ").slice(0, 64);
+      var chatName = typeof data.chatName === "string" ? data.chatName.replace(/[\r\n]/g, " ").slice(0, 80) : "";
+      var key = String(data.messageId || "");
+      if (!sender || (key && desktopNotified[key])) return;
+      if (key) {
+        desktopNotified[key] = true;
+        var keys = Object.keys(desktopNotified);
+        if (keys.length > 200) delete desktopNotified[keys[0]];
+      }
+      try { window.chrome.webview.postMessage({ type: "avorerxml-notification", sender: sender, chatName: chatName }); } catch (e) {}
     },
 
     // Сеанс закончился (в том числе принудительно): подписку в браузере не трогаем, чтобы после повторного входа она синхронизировалась
