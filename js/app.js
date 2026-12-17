@@ -1004,7 +1004,22 @@
       if (done) done(false);
     });
   }
+  function notifyDesktopMessage(data) {
+    var message = data && data.message;
+    if (!message || !message.from || message.from === myLogin || !window.AvorerPush) return;
+    var focused = !document.hidden && (!document.hasFocus || document.hasFocus());
+    if (focused && currentChat && String(currentChat.id) === String(message.chatId)) return;
+    var sender = String(message.from);
+    if (sender.toLowerCase() === "axmlai") sender = "ИИ Асистент";
+    window.AvorerPush.notifyDesktop({
+      messageId: message.id,
+      sender: sender,
+      chatName: data.chat && data.chat.name ? data.chat.name : ""
+    });
+  }
+
   function handleEvent(data) {
+    if (data.type === "message") notifyDesktopMessage(data);
     if (data.type === "typing") { onTyping(data); return; }
     if (data.type === "reactions") { if (currentChat && data.chatId === currentChat.id && knownIds[data.messageId]) setReactions(data.messageId, data.reactions); return; }
     if (data.type === "ai_status") { setAiOnline(!!data.online); return; }
