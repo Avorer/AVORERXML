@@ -410,6 +410,7 @@
       preview.setAttribute("aria-hidden", "true");
       preview.innerHTML = '<div class="sticker-preview-emoji"></div><div class="sticker-preview-box"></div>';
       document.body.appendChild(preview);
+      watch(preview.lastChild);                                          // наблюдатель следит только за подключёнными контейнерами
     }
     if (id === previewId && preview.className.indexOf(" on") >= 0) return;
     previewId = id;
