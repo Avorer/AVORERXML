@@ -3056,7 +3056,7 @@
       request("stickerLibrary", { setId: set.id, after: after }).then(function (result) {
         if (serial !== modalSerial) return;
         var html = "", i;
-        for (i = 0; i < result.items.length; i++) html += '<span class="sp-tile sm-tile">' + window.AvorerStickers.html(result.items[i], escapeHtml, true) + '</span>';
+        for (i = 0; i < result.items.length; i++) html += '<span class="sp-tile sm-tile">' + window.AvorerStickers.html(result.items[i], escapeHtml, "live") + '</span>';
         el("spGrid").insertAdjacentHTML("beforeend", html);
         if (result.next !== null) load(result.next);
       }).catch(function (error) { if (serial === modalSerial) text(el("spMsg"), error.message || "Не удалось загрузить стикеры."); });
@@ -3095,10 +3095,10 @@
       var noun = single ? "стикер" : "стикеры";
       if (single) {
         openModal('<h3>Отдельный стикер</h3><div class="account-hint sm-sub">Не входит ни в один набор. Добавленные по одному стикеры хранятся в «Отдельных стикерах».</div>' +
-          '<div class="sm-one"><span class="sp-tile sm-tile">' + window.AvorerStickers.html({ id: stickerId, emoji: "", format: format || "png" }, escapeHtml, true) + '</span></div>' +
+          '<div class="sm-one"><span class="sp-tile sm-tile">' + window.AvorerStickers.html({ id: stickerId, emoji: "", format: format || "png" }, escapeHtml, "live") + '</span></div>' +
           '<div id="cpMsg" class="error-text" aria-live="polite"></div><div id="cpAction"></div><button id="cpClose" class="outline-button" type="button">Закрыть</button>');
       } else {
-        for (i = 0; i < pack.items.length; i++) html += '<span class="sp-tile sm-tile">' + window.AvorerStickers.html(pack.items[i], escapeHtml, true) + '</span>';
+        for (i = 0; i < pack.items.length; i++) html += '<span class="sp-tile sm-tile">' + window.AvorerStickers.html(pack.items[i], escapeHtml, "live") + '</span>';
         openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div class="sp-tiles sm-grid sm-scroll">' + html + '</div>' +
           '<div id="cpMsg" class="error-text" aria-live="polite"></div><div id="cpAction"></div><button id="cpClose" class="outline-button" type="button">Закрыть</button>');
       }
@@ -3148,7 +3148,7 @@
   function appModal(message, isError) {
     var serial;
     openModal('<h3>Приложение</h3><div class="section-title first">Темы</div>' + themesHtml() +
-      (stickersAvailable ? '<div class="action-list sm-entry">' + actionButton("stickerManageOpen", "modal-action", "sticker", "Управление стикерами") + '</div>' : '') +
+      (stickersAvailable ? '<div class="section-title">Чаты</div><div class="action-list">' + actionButton("stickerManageOpen", "modal-action", "sticker", "Управление стикерами") + '</div>' : '') +
       '<div class="section-title">Уведомления</div><div class="invite-card account-card">' + fact("Статус", "загрузка…") + '</div>' +
       '<div class="account-hint notify-hint">Когда придёт новое сообщение, на устройство поступит уведомление, даже если сайт закрыт. В уведомлении только имя отправителя — текст сообщения не передаётся.</div>' +
       '<div id="notifyAction"></div><div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>');

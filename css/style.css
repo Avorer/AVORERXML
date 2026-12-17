@@ -1138,9 +1138,9 @@ body.theme-synth .sm-pack { border-color: #3d1a5e; }
   .sm-ex, .sm-ex:nth-child(n+4) { display: inline-block; width: 15%; height: 0; margin-right: 2%; padding-bottom: 15%; }
   .sm-ex:nth-child(6) { margin-right: 0; }
   .sm-side { display: -webkit-flex; display: flex; width: auto; margin: 10px 0 0; }
-  .sm-open { -webkit-flex: 1 1 auto; flex: 1 1 auto; width: auto; }
-  .sm-move { margin: 0 0 0 8px; }
-  .sm-arrow { -webkit-flex: 0 0 52px; flex: 0 0 52px; height: 40px; }
+  .sm-open { -webkit-flex: 1 1 0; flex: 1 1 0; width: auto; min-width: 0; }
+  .sm-move { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin: 0 0 0 8px; }
+  .sm-arrow { -webkit-flex: 0 0 48px; flex: 0 0 48px; width: 48px; min-width: 0; height: 40px; padding: 0; }
 }
 /* стикер в чате без пузыря: время поверх стикера (на телефоне всегда, на ПК при наведении) */
 .sticker-live { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
