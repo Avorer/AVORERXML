@@ -3,9 +3,9 @@
    Ещё воркер принимает Web Push: показывает «Новое сообщение от …» (без текста сообщения) и по нажатию открывает нужный чат.
    Стратегия: сначала сеть, при её отсутствии — копия из кэша. Так обновления сайта приходят сразу.
    Написан без async/await, чтобы работать в старых Chrome/Android WebView. */
-var CACHE = "avorerxml-shell-v86";
-var SHELL = ["./", "index.html", "css/style.css?v=95", "js/config.js", "js/push.js?v=1", "js/emoji.js?v=11", "js/avatars.js?v=2", "js/media.js?v=21", "js/app.js?v=93",
-             "js/stickers.js?v=7", "vendor/lottie_light_canvas.min.js?v=5.13.0",
+var CACHE = "avorerxml-shell-v87";
+var SHELL = ["./", "index.html", "css/style.css?v=96", "js/config.js", "js/push.js?v=1", "js/emoji.js?v=11", "js/avatars.js?v=2", "js/media.js?v=21", "js/app.js?v=93",
+             "js/stickers.js?v=8", "vendor/lottie_light_canvas.min.js?v=5.13.0",
              "img/chat-doodle.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", function (event) {

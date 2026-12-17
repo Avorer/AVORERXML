@@ -1191,3 +1191,12 @@ body.theme-synth .sp-bi.on { color: #ff5fae; }
   body.theme-white .sp-bi:hover { color: #ffffff; }
   body.theme-synth .sp-bi:hover { color: #ff5fae; }
 }
+/* увеличение стикера при удержании в меню */
+.sp-tile, .sm-tile, .sm-ex { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.sticker-preview { color: #fff; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 200; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; background: rgba(0, 0, 0, .5); pointer-events: none; opacity: 0; visibility: hidden; -webkit-transition: opacity .12s, visibility 0s .12s; transition: opacity .12s, visibility 0s .12s; }
+.sticker-preview.on { opacity: 1; visibility: visible; -webkit-transition: opacity .12s; transition: opacity .12s; }
+.sticker-preview-emoji { min-height: 40px; margin-bottom: 8px; font-size: 32px; line-height: 40px; }
+.sticker-preview-box { position: relative; width: 220px; height: 220px; font-size: 90px; -webkit-transform: scale(.85); transform: scale(.85); -webkit-transition: -webkit-transform .12s; transition: transform .12s; }
+.sticker-preview.on .sticker-preview-box { -webkit-transform: scale(1); transform: scale(1); }
+.sticker-preview-box .sticker-art { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: auto; height: auto; }
+@media (min-width: 700px) { .sticker-preview-box { width: 260px; height: 260px; } }
