@@ -154,7 +154,7 @@
   // «живые» стикеры панели: сначала неподвижный кадр, затем (пока есть свободные места) зацикленная анимация.
   // Одновременно играет ограниченное число стикеров, чтобы интерфейс не лагал; остальные остаются кадрами.
   var liveCount = 0, liveWait = [];
-  var LIVE_MAX = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches ? 20 : 8;
+  var LIVE_MAX = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches ? 48 : 16;
   function stillImage(item) { return item.node.getElementsByTagName("img")[0]; }
   function wantLive(item) {
     if (!item.live || item.disposed || item.running || !item.visible || !item.blob || reducedMotion || !item.shown) return;

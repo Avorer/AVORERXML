@@ -2356,12 +2356,12 @@
 
   // короткая плашка внизу экрана: исчезает сама и ничего не закрывает
   var flashTimer = null;
-  function flash(message) {
+  function flash(message, ms) {
     var node = el("flash");
     if (!node) { node = document.createElement("div"); node.id = "flash"; node.className = "flash hidden"; node.setAttribute("role", "status"); document.body.appendChild(node); }
     text(node, message); node.className = "flash";
     window.clearTimeout(flashTimer);
-    flashTimer = window.setTimeout(function () { node.className = "flash hidden"; }, 1700);
+    flashTimer = window.setTimeout(function () { node.className = "flash hidden"; }, ms || 1700);
   }
   function showToast(message) { openModal('<p>' + escapeHtml(message) + '</p><button id="toastOk" class="primary-button full" type="button">ОК</button>'); el("toastOk").onclick = closeModal; }
   /* ---------- ссылки-приглашения: управление ---------- */
@@ -3111,7 +3111,7 @@
         request(installed ? "stickerSetRemove" : "stickerSetAdd", { setId: set.id }).then(function () {
           refreshStickerPanel();
           if (serial === modalSerial) closeModal();
-          flash(installed ? "Набор удалён" : "Набор добавлен");
+          flash((installed ? "Набор «" + set.title + "» удалён" : "Набор «" + set.title + "» добавлен") + ". Он " + (installed ? "убран из" : "появился в") + " панели стикеров", 3500);
         }).catch(function (error) {
           busy = false; armed = false;
           if (serial === modalSerial) { text(el("cpMsg"), error.message || "Не удалось выполнить действие."); paint(); }
