@@ -789,7 +789,8 @@
     var d = new Date(m.time), time = "", media = !!(window.AvorerMedia && window.AvorerMedia.has(m));
     var role = currentChat && currentChat.type === "group" ? roleLabel(m.senderRole) : "";
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
-    return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (media ? ' has-media' : '') + (media && !m.text ? ' media-only' : '') + (media && !(!mine && currentChat && currentChat.type === "group" || mine && role) && !m.forwardedFrom ? ' media-flush' : '') + '" data-id="' + Number(m.id) + '">' +
+    var stickerOnly = !!m.sticker && !m.text && !media && !m.forwardedFrom && !(m.replyTo && m.replyTo.id);   // стикер без пузыря, как в Telegram
+    return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (stickerOnly ? ' sticker-only' : '') + (media ? ' has-media' : '') + (media && !m.text ? ' media-only' : '') + (media && !(!mine && currentChat && currentChat.type === "group" || mine && role) && !m.forwardedFrom ? ' media-flush' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" || mine && role ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + (role ? roleBadgeHtml(m.senderRole) : '') + '</div>': '') +
       forwardedHtml(m) + replyHtml(m) + (media ? window.AvorerMedia.html(m) : '') +
       (m.sticker ? '<div class="message-sticker">' + window.AvorerStickers.html(m.sticker, escapeHtml) + '</div>' : '') +
@@ -2667,7 +2668,7 @@
   }
   var stickerApi = {
     library: function (params) { return request("stickerLibrary", params); },
-    html: function (item) { return window.AvorerStickers.html(item, escapeHtml, true); },
+    html: function (item, live) { return window.AvorerStickers.html(item, escapeHtml, live ? "live" : true); },
     send: sendSticker,
     recent: function () { return request("stickerRecent"); },
     manageOpen: function () { stickerManageModal(); },
@@ -3075,6 +3076,46 @@
         if (serial === modalSerial) text(el("spMsg"), error.message || "Не удалось удалить пак.");
       });
     };
+  }
+  // набор стикера из чата: все стикеры, «Добавить стикеры» или «Удалить стикеры» (удаление подтверждается вторым нажатием)
+  var packOpening = false;
+  function chatStickerPackModal(stickerId) {
+    if (packOpening) return;
+    packOpening = true;
+    request("stickerPack", { stickerId: stickerId }).then(function (pack) {
+      packOpening = false;
+      if (!pack.set) return;   // отдельный стикер без набора
+      var set = pack.set, installed = pack.installed, armed = false, timer = null, busy = false, serial, html = "", i;
+      for (i = 0; i < pack.items.length; i++) html += '<span class="sp-tile sm-tile">' + window.AvorerStickers.html(pack.items[i], escapeHtml, true) + '</span>';
+      openModal('<h3>' + escapeHtml(set.title) + '</h3><div class="account-hint sm-sub">' + stickerCount(set.count) + '</div><div class="sp-tiles sm-grid">' + html + '</div>' +
+        '<div id="cpMsg" class="error-text" aria-live="polite"></div><div id="cpAction"></div><button id="cpClose" class="outline-button" type="button">Закрыть</button>');
+      serial = modalSerial;
+      function paint() {
+        el("cpAction").innerHTML = installed ? actionButton("cpDelete", "notify-btn notify-off", "trash", "Удалить стикеры") :
+          actionButton("cpAdd", "notify-btn notify-on", "sticker", "Добавить стикеры");
+        el(installed ? "cpDelete" : "cpAdd").onclick = act;
+      }
+      function act() {
+        var label = this.getElementsByTagName("span")[0];
+        if (busy) return;
+        if (installed && !armed) {
+          armed = true; label.textContent = "Нажмите ещё раз для удаления";
+          timer = window.setTimeout(function () { armed = false; if (serial === modalSerial) label.textContent = "Удалить стикеры"; }, 4000);
+          return;
+        }
+        window.clearTimeout(timer); busy = true; text(el("cpMsg"), "");
+        request(installed ? "stickerSetRemove" : "stickerSetAdd", { setId: set.id }).then(function () {
+          refreshStickerPanel();
+          if (serial === modalSerial) closeModal();
+          flash(installed ? "Набор удалён" : "Набор добавлен");
+        }).catch(function (error) {
+          busy = false; armed = false;
+          if (serial === modalSerial) { text(el("cpMsg"), error.message || "Не удалось выполнить действие."); paint(); }
+        });
+      }
+      paint();
+      el("cpClose").onclick = function () { window.clearTimeout(timer); closeModal(); };
+    }).catch(function () { packOpening = false; });
   }
   /* ---------- уведомления (Web Push) ---------- */
   var PUSH_UNSUPPORTED = {
@@ -3691,6 +3732,14 @@
     var node = event.target;
     while (node && node !== this && !(node.getAttribute && node.getAttribute("data-reply"))) node = node.parentNode;
     if (node && node !== this && !hasClassName(node, "deleted")) jumpToMessage(Number(node.getAttribute("data-reply")));
+  });
+  // нажатие на стикер в чате открывает его набор
+  el("messages").addEventListener("click", function (event) {
+    var node = event.target, art;
+    while (node && node !== this && !hasClassName(node, "message-sticker")) node = node.parentNode;
+    if (!node || node === this) return;
+    art = node.getElementsByTagName("span")[0];
+    if (art && art.getAttribute("data-sticker-id")) chatStickerPackModal(Number(art.getAttribute("data-sticker-id")));
   });
   function hasClassName(node, name) { return (" " + node.className + " ").indexOf(" " + name + " ") >= 0; }
   el("scrollDownButton").onclick = function () { scrollBottom(); updateScrollDown(); scheduleRead(); };

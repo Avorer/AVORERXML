@@ -715,9 +715,9 @@ body.theme-synth .notify-on svg { color: #ff5fae; }
 .sp-pill { display: inline-block; padding: 3px; border-radius: 22px; background: rgba(238, 240, 243, .94); box-shadow: 0 2px 10px rgba(0, 0, 0, .18); pointer-events: auto; white-space: nowrap; }
 .sp-seg { display: inline-block; height: 38px; padding: 0 18px; border: 0; border-radius: 19px; background: transparent; color: #222; font-size: 15px; line-height: 38px; }
 .sp-seg.on { background: rgba(128, 128, 128, .28); }
-.sp-erase { position: absolute; right: 12px; bottom: 10px; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 23px; background: rgba(238, 240, 243, .94); color: #222; box-shadow: 0 2px 10px rgba(0, 0, 0, .18); text-align: center; }
+.sp-erase { position: absolute; right: 12px; bottom: 6px; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 23px; background: rgba(238, 240, 243, .94); color: #222; box-shadow: 0 2px 10px rgba(0, 0, 0, .18); text-align: center; }
 .sp-erase.hidden { display: none; }
-.sp-erase svg { display: block; margin: 0 auto; }
+.sp-erase svg { position: absolute; top: 50%; left: 50%; margin: -13px 0 0 -13px; }
 @media (hover: hover) { .emoji-cell:hover, .sp-tile:hover { background: rgba(128, 128, 128, .22); } .sp-seg:hover { background: rgba(128, 128, 128, .18); } }
 .emoji-cell:active, .sp-tile:active { background: rgba(128, 128, 128, .25); }
 body.dark .sp-pill, body.theme-green .sp-pill, body.theme-amber .sp-pill, body.theme-white .sp-pill, body.theme-synth .sp-pill, body.dark .sp-erase, body.theme-green .sp-erase, body.theme-amber .sp-erase, body.theme-white .sp-erase, body.theme-synth .sp-erase { background: rgba(38, 44, 52, .94); }
@@ -1104,7 +1104,7 @@ body.theme-synth .sm-pack { border-color: #3d1a5e; }
 .sp-bar-in { height: 47px; padding: 0 6px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; font-size: 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .sp-bar-in::-webkit-scrollbar { display: none; }
 .sp-bi { display: inline-block; position: relative; vertical-align: top; width: 38px; height: 38px; margin: 4px 2px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: #8a949e; text-align: center; }
-.sp-bi svg { display: block; width: 24px; height: 24px; margin: 7px auto 0; }
+.sp-bi svg { position: absolute; top: 50%; left: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
 .sp-bi .sticker-art { position: absolute; top: 3px; left: 3px; right: 3px; bottom: 3px; width: auto; height: auto; }
 .sp-bi.on { background: rgba(128, 128, 128, .25); color: #3390ec; }
 @media (hover: hover) { .sp-bi:hover { background: rgba(128, 128, 128, .2); color: #3390ec; } .sp-bi.on:hover { background: rgba(128, 128, 128, .3); } }
@@ -1135,4 +1135,18 @@ body.theme-synth .sm-pack { border-color: #3d1a5e; }
   .sm-open { -webkit-flex: 1 1 auto; flex: 1 1 auto; width: auto; }
   .sm-move { margin: 0 0 0 8px; }
   .sm-arrow { -webkit-flex: 0 0 52px; flex: 0 0 52px; height: 40px; }
+}
+/* стикер в чате без пузыря: время поверх стикера (на телефоне всегда, на ПК при наведении) */
+.sticker-live { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+.message.sticker-only { padding: 0; min-width: 0; overflow: visible; background: none !important; }
+body .chat-panel .message.sticker-only:not(.menu-target) { -webkit-box-shadow: none !important; box-shadow: none !important; }
+.message.sticker-only .message-sticker { width: 170px; height: 170px; margin: 0; cursor: pointer; }
+.message.sticker-only .message-time { position: absolute; right: 6px; top: 148px; margin: 0; padding: 1px 7px; border-radius: 10px; background: rgba(0, 0, 0, .45); color: #fff !important; }
+.message.sticker-only:not(.media-only) .reactions { margin: 4px 0 0; padding: 0; }
+.message.sticker-only.mine:not(.media-only) .reactions { padding: 0; }
+.message.sticker-only .reactions + .message-time { position: absolute; height: auto; margin: 0; line-height: 14px; pointer-events: auto; }
+.message.sticker-only .message-author { display: inline-block; margin: 0 0 3px; padding: 1px 8px; border-radius: 10px; background: rgba(0, 0, 0, .45); color: #fff !important; font-size: 13px; }
+@media (hover: hover) and (pointer: fine) {
+  .message.sticker-only .message-time { opacity: 0; -webkit-transition: opacity .15s; transition: opacity .15s; }
+  .message.sticker-only:hover .message-time, .message.sticker-only.menu-target .message-time { opacity: 1; }
 }
