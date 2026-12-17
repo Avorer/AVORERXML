@@ -272,7 +272,7 @@ body.theme-green .message.mine a, body.theme-amber .message.mine a, body.theme-w
 .mm-title { padding: 5px 14px; font-size: 14px; font-weight: 700; word-wrap: break-word; }
 .mm-count { float: right; margin-left: 8px; font-weight: 400; opacity: .65; }
 .mm-empty { padding: 6px 14px; font-size: 14px; opacity: .65; }
-.mm-readers, .sp-view { max-height: 220px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.mm-readers { max-height: 220px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .mm-reader { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 5px 14px; }
 .mm-reader .avatar { -webkit-flex-shrink: 0; flex-shrink: 0; width: 30px; height: 30px; line-height: 30px; margin-right: 10px; font-size: 13px; }
 .mm-name { min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1104,9 +1104,11 @@ body.theme-synth .sm-pack { border-color: #3d1a5e; }
 .sp-bar-in { height: 47px; padding: 0 6px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; font-size: 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .sp-bar-in::-webkit-scrollbar { display: none; }
 .sp-bi { display: inline-block; position: relative; vertical-align: top; width: 38px; height: 38px; margin: 4px 2px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: #8a949e; text-align: center; }
-.sp-bi svg { display: block; margin: 7px auto 0; }
+.sp-bi svg { display: block; width: 24px; height: 24px; margin: 7px auto 0; }
 .sp-bi .sticker-art { position: absolute; top: 3px; left: 3px; right: 3px; bottom: 3px; width: auto; height: auto; }
 .sp-bi.on { background: rgba(128, 128, 128, .25); color: #3390ec; }
+@media (hover: hover) { .sp-bi:hover { background: rgba(128, 128, 128, .2); color: #3390ec; } .sp-bi.on:hover { background: rgba(128, 128, 128, .3); } }
+.sp-bi:active { background: rgba(128, 128, 128, .28); }
 .sp-ph { display: block; width: 24px; height: 24px; margin: 7px auto 0; border-radius: 50%; background: rgba(128, 128, 128, .25); }
 .mode-phone .sp-gear { display: none; }
 .mode-phone .sp-tabs { display: none; }
@@ -1121,7 +1123,6 @@ body.theme-synth .sm-pack { border-color: #3d1a5e; }
 .emoji-panel.mode-side { left: auto; top: 0; right: 0; bottom: 0; width: 300px; height: auto; z-index: 5; border-top: 0; border-left: 1px solid rgba(128, 128, 128, .35); }
 .mode-side .sp-tile { width: 25%; }
 .mode-side .emoji-cell { width: 40px; margin: 1px; }
-body.sp-side .chat-panel { right: 300px; }
 
 /* «Управление стикерами»: на телефоне все 6 примеров в ряд, на ПК три */
 .sm-ex:nth-child(n+4) { display: none; }
