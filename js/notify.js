@@ -1,0 +1,397 @@
+/* Уведомления AVORERXML: окно «Уведомления и звуки» (вид Telegram Desktop на компьютере и Telegram на телефоне),
+   исключения по чатам, звук и всплывающее уведомление внутри приложения.
+   Общие настройки (выключатель, личные чаты, группы, исключения, имя и текст) хранит сервер — по ним он решает, слать ли push.
+   Звук, громкость и вибрация — только на этом устройстве. ES5, всё в try/catch: без Notify мессенджер работает как раньше. */
+(function () {
+  "use strict";
+
+  var api = null, state = null, loadingPromise = null;
+  var LOCAL_KEY = "avorerxml-notify-local";
+  var local = readLocal();
+  var audio = null, toastTimer = 0, lastSoundAt = 0;
+
+  function readLocal() {
+    var out = { sound: true, volume: 100, vibrate: true, flash: true }, raw, data, key;
+    try { raw = window.localStorage.getItem(LOCAL_KEY); data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+    if (data && typeof data === "object") for (key in out) if (out.hasOwnProperty(key) && typeof data[key] === typeof out[key]) out[key] = data[key];
+    out.volume = Math.max(0, Math.min(100, Math.round(Number(out.volume)) || 0));
+    return out;
+  }
+  function saveLocal() { try { window.localStorage.setItem(LOCAL_KEY, JSON.stringify(local)); } catch (e) {} }
+  function esc(s) { return api.escapeHtml(s); }
+  function isPhone() {
+    try { return !!(window.matchMedia && window.matchMedia("(max-width: 700px), (hover: none)").matches); } catch (e) { return false; }
+  }
+  function isDesktopHost() { return !!(window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function"); }
+  function plural(n) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return n + " исключение";
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return n + " исключения";
+    return n + " исключений";
+  }
+
+  /* ---------- состояние на сервере ---------- */
+  function load(force) {
+    if (state && !force) return Promise.resolve(state);
+    if (loadingPromise) return loadingPromise;
+    loadingPromise = api.request("notifySettings", {}).then(function (r) {
+      state = { settings: r.settings, exceptions: r.exceptions || [] };
+      loadingPromise = null;
+      return state;
+    }, function (e) { loadingPromise = null; throw e; });
+    return loadingPromise;
+  }
+  function apply(result) { state = { settings: result.settings, exceptions: result.exceptions || [] }; return state; }
+  function save(patch) {
+    var prev = state;
+    state = { settings: merge(state.settings, patch), exceptions: state.exceptions };   // сразу показываем результат, сервер подтвердит
+    return api.request("notifySettingsSet", patch).then(apply, function (e) { state = prev; throw e; });
+  }
+  function merge(a, b) { var out = {}, k; for (k in a) if (a.hasOwnProperty(k)) out[k] = a[k]; for (k in b) if (b.hasOwnProperty(k)) out[k] = b[k]; return out; }
+  function setException(chatId, mode) {
+    return api.request("notifyException", { chatId: chatId, mode: mode }).then(apply);
+  }
+
+  // исключения категории, которые что-то меняют: выключенные чаты при включённой категории и наоборот
+  function categoryOn(key) { return !!(state.settings.enabled && state.settings[key]); }
+  function exceptionsOf(key) {
+    var type = key === "dm" ? "dm" : "group", want = state.settings[key] ? "off" : "on", out = [], i;
+    for (i = 0; i < state.exceptions.length; i++) if (state.exceptions[i].type === type && state.exceptions[i].mode === want) out.push(state.exceptions[i]);
+    return out;
+  }
+  // off — серый, on — зелёный, mixed — жёлтый: уведомления приходят, но что-то отключено или изменено
+  function categoryMode(key) {
+    if (!categoryOn(key)) return "off";
+    return exceptionsOf(key).length ? "mixed" : "on";
+  }
+  function masterMode() {
+    var s = state.settings, dm = exceptionsOf("dm"), groups = exceptionsOf("groups");
+    if (!s.enabled) return "off";
+    if (!s.dm && !s.groups && !dm.length && !groups.length) return "off";
+    return s.dm && s.groups && !dm.length && !groups.length ? "on" : "mixed";
+  }
+  function categorySub(key) {
+    var n = exceptionsOf(key).length, on = state.settings.enabled && state.settings[key];
+    return (on ? "Включены" : "Отключены") + (n ? ", " + plural(n) : "");
+  }
+
+  /* ---------- разметка ---------- */
+  function toggle(id, mode, label) {
+    return '<button id="' + id + '" class="ns-toggle ns-t-' + mode + '" type="button" role="switch" aria-checked="' + (mode === "off" ? "false" : "true") + '" aria-label="' + esc(label) + '"><span class="ns-knob"></span></button>';
+  }
+  function head(title, back) {
+    return '<div class="ns-head">' + (back ? '<button id="nsBack" class="ns-back" type="button" aria-label="Назад">' + api.icon("back", 22) + '</button>' : '') + '<h3 class="ns-title">' + esc(title) + '</h3></div>';
+  }
+  function row(opts) {
+    // opts: id, iconName, iconClass, name, sub, toggleHtml, link (строка открывает страницу), extra
+    return '<div id="' + opts.id + '" class="ns-row' + (opts.link ? ' ns-link' : '') + (opts.cls ? ' ' + opts.cls : '') + '"' + (opts.link ? ' role="button" tabindex="0"' : '') + '>' +
+      (opts.iconName ? '<span class="ns-ico ' + (opts.iconClass || "") + '">' + api.icon(opts.iconName, 22) + '</span>' : '') +
+      '<span class="ns-text"><span class="ns-name">' + opts.name + '</span>' + (opts.sub ? '<span class="ns-sub">' + opts.sub + '</span>' : '') + '</span>' +
+      (opts.toggleHtml ? '<span class="ns-sep"></span>' + opts.toggleHtml : '') + (opts.chevron ? '<span class="ns-chev">' + api.icon("chevron", 16) + '</span>' : '') + '</div>';
+  }
+  function section(title) { return '<div class="ns-section">' + esc(title) + '</div>'; }
+  function wrap(inner) { return '<div class="ns ' + (isPhone() ? "ns-phone" : "ns-pc") + '">' + inner + '</div>'; }
+
+  function previewHtml() {
+    var s = state.settings, title = s.showName ? "Алиса" : "AXML", body = s.showText ? "Привет! Как дела? 😊" : "Новое сообщение";
+    return '<div class="ns-preview"><div class="ns-pv-card"><div class="ns-pv-av' + (s.showName ? '' : ' app') + '">' + (s.showName ? "А" : "AX") + '</div>' +
+      '<div class="ns-pv-text"><b>' + esc(title) + '</b><span>' + esc(body) + '</span></div></div>' +
+      '<div class="ns-chips">' + chip("nsChipName", s.showName, "Имя") + chip("nsChipText", s.showText, "Текст") + '</div></div>';
+  }
+  function chip(id, on, label) {
+    return '<button id="' + id + '" class="ns-chip' + (on ? ' on' : '') + '" type="button" aria-pressed="' + (on ? "true" : "false") + '"><span class="ns-check">' + (on ? api.icon("check", 14) : "") + '</span>' + label + '</button>';
+  }
+
+  /* ---------- главная страница ---------- */
+  function mainPage(back, deviceInfo) {
+    var phone = isPhone(), html, s = state.settings, desktop = isDesktopHost();
+    var deviceRow = deviceInfo && deviceInfo.status !== "unsupported" ? row({
+      id: "nsDevice", iconName: "bell", iconClass: "c-blue", cls: "ns-static",
+      name: phone ? "Уведомления на устройстве" : "Уведомления на рабочем столе",
+      sub: deviceInfo.status === "denied" ? "Заблокированы в браузере" : deviceInfo.status === "conflict" ? "Привязаны к другому аккаунту" : deviceInfo.status === "server-off" ? "Недоступны на сервере" : "",
+      toggleHtml: toggle("nsDeviceToggle", deviceInfo.status === "on" ? "on" : "off", "Уведомления на устройстве")
+    }) : "";
+    var unsupported = deviceInfo && deviceInfo.status === "unsupported" ? '<div class="ns-hint">' + esc(api.unsupportedText(deviceInfo.reason)) + '</div>' : "";
+    var flashRow = desktop ? row({ id: "nsFlash", iconName: "taskbar", cls: "ns-static", name: "Анимация иконки на панели задач", toggleHtml: toggle("nsFlashToggle", local.flash ? "on" : "off", "Анимация иконки на панели задач") }) : "";
+    var soundRow = row({ id: "nsSound", iconName: "speaker", iconClass: "c-green", cls: "ns-static", name: "Звук", toggleHtml: toggle("nsSoundToggle", local.sound ? "on" : "off", "Звук") });
+    var vibrateRow = phone && window.navigator && window.navigator.vibrate ? row({ id: "nsVibrate", iconName: "vibrate", iconClass: "c-purple", cls: "ns-static", name: "Вибрация", toggleHtml: toggle("nsVibrateToggle", local.vibrate ? "on" : "off", "Вибрация") }) : "";
+    var volume = '<div class="ns-volume"><div class="ns-vol-head"><span>Громкость</span><span id="nsVolLabel">' + local.volume + '%</span></div><input id="nsVolume" type="range" min="0" max="100" step="1" value="' + local.volume + '" aria-label="Громкость"></div>';
+    var master = row({ id: "nsMaster", cls: "ns-static ns-master", name: "Показывать уведомления", sub: "На всех устройствах", toggleHtml: toggle("nsMasterToggle", masterMode(), "Показывать уведомления") });
+    var cats = row({ id: "nsDm", link: true, iconName: "user", iconClass: "c-blue", name: "Личные чаты", sub: categorySub("dm"), toggleHtml: toggle("nsDmToggle", categoryMode("dm"), "Личные чаты"), chevron: phone }) +
+      row({ id: "nsGroups", link: true, iconName: "members", iconClass: "c-green", name: "Группы", sub: categorySub("groups"), toggleHtml: toggle("nsGroupsToggle", categoryMode("groups"), "Группы"), chevron: phone });
+    if (phone) {
+      html = head("Уведомления", back) + '<div class="ns-scroll sm-scroll">' +
+        '<div class="ns-card">' + master + '</div>' +
+        section("Уведомления о сообщениях") + '<div class="ns-card">' + cats + '</div>' +
+        section("Это устройство") + '<div class="ns-card">' + deviceRow + '</div>' + unsupported +
+        section("Уведомления в приложении") + '<div class="ns-card">' + soundRow + vibrateRow +
+          row({ id: "nsText", cls: "ns-static", name: "Показывать текст", toggleHtml: toggle("nsTextToggle", s.showText ? "on" : "off", "Показывать текст") }) + '</div>' +
+        '<div class="ns-card ns-card-gap">' + row({ id: "nsNames", cls: "ns-static", name: "Имена в уведомлениях", toggleHtml: toggle("nsNamesToggle", s.showName ? "on" : "off", "Имена в уведомлениях") }) + '</div>' +
+        '</div>';
+    } else {
+      html = head("Уведомления и звуки", back) + '<div class="ns-scroll sm-scroll">' + master + '<div class="ns-band"></div>' +
+        section("Общие настройки") + deviceRow + unsupported + flashRow + soundRow +
+        '<div class="ns-section ns-section-vol">Громкость</div>' + volume.replace('<div class="ns-vol-head"><span>Громкость</span>', '<div class="ns-vol-head"><span></span>') +
+        '<div class="ns-band ns-band-dark">' + previewHtml() + '</div>' +
+        section("Уведомления из чатов") + cats + '</div>';
+    }
+    return wrap(html);
+  }
+
+  function bindMain(back, deviceInfo) {
+    var serial = api.serial();
+    function again() { if (serial === api.serial()) showMain(back); }
+    function fail(e) {
+      if (serial !== api.serial()) return;
+      if (e && e.code === "auth") { api.signOut("Сессия завершена. Войдите снова."); return; }
+      api.flash((e && e.message) || "Не удалось сохранить настройку.", 3500);
+      showMain(back);
+    }
+    function stop(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); }
+    function onToggle(id, handler) { var node = el(id); if (node) node.onclick = function (ev) { stop(ev); handler(); }; }
+    if (el("nsBack")) el("nsBack").onclick = back;
+    onToggle("nsMasterToggle", function () {
+      var anyCategory = state.settings.dm || state.settings.groups;
+      // включение: общий выключатель и, если обе категории были выключены, обе категории; исключения сохраняются
+      save(masterMode() === "off" ? { enabled: true, dm: anyCategory ? state.settings.dm : true, groups: anyCategory ? state.settings.groups : true } : { enabled: false }).then(again, fail);
+      again();
+    });
+    onToggle("nsDmToggle", function () { save(categoryOn("dm") ? { dm: false } : { dm: true, enabled: true }).then(again, fail); again(); });
+    onToggle("nsGroupsToggle", function () { save(categoryOn("groups") ? { groups: false } : { groups: true, enabled: true }).then(again, fail); again(); });
+    if (el("nsDm")) el("nsDm").onclick = function () { showCategory("dm", back); };
+    if (el("nsGroups")) el("nsGroups").onclick = function () { showCategory("groups", back); };
+    onToggle("nsSoundToggle", function () { local.sound = !local.sound; saveLocal(); if (local.sound) playSound(true); again(); });
+    onToggle("nsVibrateToggle", function () { local.vibrate = !local.vibrate; saveLocal(); if (local.vibrate) vibrate(); again(); });
+    onToggle("nsFlashToggle", function () { local.flash = !local.flash; saveLocal(); again(); });
+    onToggle("nsTextToggle", function () { save({ showText: !state.settings.showText }).then(again, fail); again(); });
+    onToggle("nsNamesToggle", function () { save({ showName: !state.settings.showName }).then(again, fail); again(); });
+    if (el("nsChipName")) el("nsChipName").onclick = function () { save({ showName: !state.settings.showName }).then(again, fail); again(); };
+    if (el("nsChipText")) el("nsChipText").onclick = function () { save({ showText: !state.settings.showText }).then(again, fail); again(); };
+    onToggle("nsDeviceToggle", function () {
+      // вызов прямо в клике: так браузер разрешает показать запрос на уведомления
+      var action = deviceInfo.status === "on" ? window.AvorerPush.disable : window.AvorerPush.enable, promise;
+      try { promise = action(); } catch (e) { promise = Promise.reject(e); }
+      promise.then(again, fail);
+    });
+    if (el("nsVolume")) {
+      el("nsVolume").oninput = function () {
+        local.volume = Math.round(Number(this.value)) || 0;
+        text(el("nsVolLabel"), local.volume + "%");
+        var track = this; track.setAttribute("style", sliderStyle(local.volume));
+      };
+      el("nsVolume").onchange = function () { saveLocal(); playSound(true); };
+      el("nsVolume").setAttribute("style", sliderStyle(local.volume));
+    }
+  }
+  function sliderStyle(v) { return "background-size: " + v + "% 100%;"; }
+  function el(id) { return document.getElementById(id); }
+  function text(node, value) { if (node) node.textContent = value; }
+
+  function showMain(back) {
+    function paint(info) {
+      api.openModal(mainPage(back, info));
+      api.fitModal(true);
+      bindMain(back, info);
+    }
+    var deviceInfoPromise = window.AvorerPush ? window.AvorerPush.state() : Promise.resolve({ status: "unsupported", reason: "no-push" });
+    Promise.all([load(false), deviceInfoPromise]).then(function (r) { paint(r[1]); }, function (e) {
+      if (e && e.code === "auth") { api.signOut("Сессия завершена. Войдите снова."); return; }
+      api.openModal(wrap(head("Уведомления", back) + '<div class="ns-scroll"><div class="ns-hint">Не удалось загрузить настройки. Проверьте соединение и откройте окно ещё раз.</div></div>'));
+      if (el("nsBack")) el("nsBack").onclick = back;
+    });
+  }
+
+  /* ---------- страница категории и добавление исключения ---------- */
+  function chatsOf(key) {
+    var all = api.chats(), out = [], i, c;
+    for (i = 0; i < all.length; i++) {
+      c = all[i];
+      if (key === "dm" ? c.type === "user" : c.type === "group") out.push(c);
+    }
+    return out;
+  }
+  function avatarOf(item) {
+    var initial = esc(String(item.name || "?").charAt(0).toUpperCase());
+    if (item.type === "group") return '<div class="avatar group ns-av">' + (api.groupAvatar(item.chatId, item.avatarUrl) || initial) + '</div>';
+    return '<div class="avatar ns-av"' + api.avatarAttr(item.name) + '>' + initial + '</div>';
+  }
+  function showCategory(key, back) {
+    var title = key === "dm" ? "Личные чаты" : "Группы", serialAtOpen;
+    load(false).then(function () {
+      var on = !!state.settings[key] && state.settings.enabled, list = exceptionsOf(key), html, i, chat, byId = {}, all = chatsOf(key);
+      for (i = 0; i < all.length; i++) byId[all[i].chatId] = all[i];
+      html = head(title, true) + '<div class="ns-scroll sm-scroll">' + section(key === "dm" ? "Уведомления из личных чатов" : "Уведомления из групп") +
+        row({ id: "nsCatToggleRow", cls: "ns-static", iconName: "bell", iconClass: "c-blue", name: "Включить уведомления", toggleHtml: toggle("nsCatToggle", on ? "on" : "off", "Включить уведомления") }) +
+        '<div class="ns-band"></div>' +
+        '<button id="nsAdd" class="ns-add" type="button"><span class="ns-ico">' + api.icon(key === "dm" ? "invite" : "plus", 22) + '</span><span>Добавить исключение</span></button>';
+      for (i = 0; i < list.length; i++) {
+        chat = byId[list[i].chatId] || { type: list[i].type === "dm" ? "user" : "group", name: list[i].name, chatId: list[i].chatId, avatarUrl: list[i].avatarUrl };
+        html += '<div class="ns-row ns-ex">' + avatarOf(chat) + '<span class="ns-text"><span class="ns-name">' + esc(list[i].name) + '</span><span class="ns-sub">' + (list[i].mode === "on" ? "Уведомления" : "Без уведомлений") + '</span></span>' +
+          '<button class="ns-remove" type="button" data-chat="' + list[i].chatId + '">Убрать</button></div>';
+      }
+      html += '</div>';
+      api.openModal(wrap(html));
+      api.fitModal(true);
+      api.refreshAvatars();
+      serialAtOpen = api.serial();
+      el("nsBack").onclick = function () { showMain(back); };
+      el("nsCatToggle").onclick = function () {
+        var patch = {}; patch[key] = !on; if (!on) patch.enabled = true;
+        save(patch).then(function () { if (serialAtOpen === api.serial()) showCategory(key, back); }, function (e) { api.flash((e && e.message) || "Не удалось сохранить настройку.", 3500); });
+        showCategory(key, back);
+      };
+      el("nsAdd").onclick = function () { showAdd(key, back); };
+      var buttons = document.getElementsByClassName("ns-remove"), n;
+      for (n = 0; n < buttons.length; n++) buttons[n].onclick = function () {
+        var id = Number(this.getAttribute("data-chat"));
+        this.disabled = true;
+        setException(id, null).then(function () { if (serialAtOpen === api.serial()) showCategory(key, back); }, function (e) { api.flash((e && e.message) || "Не удалось убрать исключение.", 3500); });
+      };
+    }, function () { showMain(back); });
+  }
+  function showAdd(key, back) {
+    var defaultOn = !!state.settings[key] && state.settings.enabled, taken = {}, i, list = [], all = chatsOf(key), html, serialAtOpen;
+    for (i = 0; i < exceptionsOf(key).length; i++) taken[exceptionsOf(key)[i].chatId] = true;
+    for (i = 0; i < all.length; i++) if (!taken[all[i].chatId]) list.push(all[i]);
+    html = '<div class="ns-head"><button id="nsBack" class="ns-back" type="button" aria-label="Назад">' + api.icon("back", 22) + '</button><h3 class="ns-title">Добавить исключение</h3></div><div class="ns-scroll sm-scroll">' +
+      '<div class="ns-hint">' + (defaultOn ? "Выберите чат, из которого уведомления приходить не будут." : "Выберите чат, из которого уведомления будут приходить.") + '</div>';
+    if (!list.length) html += '<div class="ns-hint">Подходящих чатов нет.</div>';
+    for (i = 0; i < list.length; i++) html += '<button class="ns-row ns-pick" type="button" data-chat="' + list[i].chatId + '">' + avatarOf(list[i]) + '<span class="ns-text"><span class="ns-name">' + esc(list[i].name) + '</span></span></button>';
+    html += '</div>';
+    api.openModal(wrap(html));
+    api.fitModal(true);
+    api.refreshAvatars();
+    serialAtOpen = api.serial();
+    el("nsBack").onclick = function () { showCategory(key, back); };
+    var picks = document.getElementsByClassName("ns-pick"), n;
+    for (n = 0; n < picks.length; n++) picks[n].onclick = function () {
+      var id = Number(this.getAttribute("data-chat"));
+      setException(id, defaultOn ? "off" : "on").then(function () { if (serialAtOpen === api.serial()) showCategory(key, back); }, function (e) { api.flash((e && e.message) || "Не удалось добавить исключение.", 3500); });
+    };
+  }
+
+  /* ---------- звук и вибрация ---------- */
+  function audioContext() {
+    var Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!audio) { if (!Ctor) return null; try { audio = new Ctor(); } catch (e) { return null; } }
+    try { if (audio.state === "suspended" && audio.resume) audio.resume(); } catch (e2) {}
+    return audio;
+  }
+  function playSound(force) {
+    var now = new Date().getTime(), ctx, gain, volume = local.volume / 100;
+    if (!force && (!local.sound || now - lastSoundAt < 1200)) return;
+    if (!volume) return;
+    lastSoundAt = now;
+    ctx = audioContext();
+    if (!ctx) return;
+    try {
+      var t = ctx.currentTime, notes = [[880, 0], [1318.5, 0.11]], i, osc;
+      for (i = 0; i < notes.length; i++) {
+        osc = ctx.createOscillator(); gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.value = notes[i][0];
+        gain.gain.setValueAtTime(0.0001, t + notes[i][1]);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.25 * volume), t + notes[i][1] + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + notes[i][1] + 0.28);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t + notes[i][1]); osc.stop(t + notes[i][1] + 0.3);
+      }
+    } catch (e) {}
+  }
+  function vibrate() { try { if (window.navigator.vibrate) window.navigator.vibrate(40); } catch (e) {} }
+  // iOS и Safari разрешают звук только после касания: готовим AudioContext при первом нажатии
+  function unlock() {
+    audioContext();
+    document.removeEventListener("click", unlock, true);
+    document.removeEventListener("touchend", unlock, true);
+  }
+
+  /* ---------- входящее сообщение ---------- */
+  function categoryKeyOf(chat) { return chat && chat.type === "group" ? "groups" : "dm"; }
+  // нужно ли показывать уведомление по этому чату (решение по настройкам аккаунта)
+  function allowed(chat, chatId) {
+    var key, i, mode = null;
+    if (!state) return true;                       // настройки ещё не загрузились: ведём себя как раньше
+    if (!state.settings.enabled) return false;
+    key = categoryKeyOf(chat);
+    for (i = 0; i < state.exceptions.length; i++) if (String(state.exceptions[i].chatId) === String(chatId)) mode = state.exceptions[i].mode;
+    if (mode === "on") return true;
+    if (mode === "off") return false;
+    return !!state.settings[key];
+  }
+  function previewText(message) {
+    var t = message && typeof message.text === "string" ? message.text.replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "") : "";
+    if (t) return t.length > 120 ? t.slice(0, 120) + "…" : t;
+    if (message && message.sticker) return "Стикер";
+    if (message && message.attachments && message.attachments.length) return message.attachments[0].mediaType === "video" ? "Видео" : "Фото";
+    return "";
+  }
+  function senderLabel(login) { return String(login).toLowerCase() === "axmlai" ? "ИИ Асистент" : String(login); }
+
+  // data — событие WebSocket {type:"message", message, chat}; ctx: { chatItem, viewing }
+  // viewing — этот чат сейчас открыт на виду. Возвращает true, если уведомление показано или передано системе.
+  function incoming(data, ctx) {
+    var message = data && data.message, chat = ctx && ctx.chatItem, name, text, s;
+    if (!state || !message || !message.from) return false;
+    if (ctx.viewing || !allowed(chat || data.chat, message.chatId)) return false;
+    s = state.settings;
+    name = senderLabel(message.from);
+    text = s.showText ? previewText(message) : "";
+    var chatName = chat && chat.type === "group" ? chat.name : (data.chat && data.chat.type === "group" && data.chat.name ? data.chat.name : "");
+    playSound(false);
+    if (local.vibrate && isPhone()) vibrate();
+    if (isDesktopHost() && (!ctx.windowActive)) {
+      return "desktop";   // окно скрыто или не в фокусе: системное уведомление покажет приложение
+    }
+    if (ctx.windowActive) toast({ chatId: message.chatId, name: s.showName ? (chatName || name) : "AXML", sub: s.showName && chatName ? name : "", text: text || "Новое сообщение", login: s.showName ? name : "", group: !!chatName });
+    return true;
+  }
+  // данные для системного уведомления приложения для Windows: имя/название и текст по настройкам
+  function desktopPayload(data, chatItem) {
+    var s = state.settings, message = data.message, name = senderLabel(message.from);
+    var chatName = chatItem && chatItem.type === "group" ? chatItem.name : "";
+    return {
+      messageId: message.id, chatId: message.chatId,
+      sender: s.showName ? name : "", chatName: s.showName ? chatName : "",
+      text: s.showText ? previewText(message) : "", flash: local.flash
+    };
+  }
+
+  /* ---------- уведомление внутри приложения ---------- */
+  function toast(info) {
+    var node = el("nsToast"), initial = esc(String(info.name || "A").charAt(0).toUpperCase());
+    if (!node) { node = document.createElement("div"); node.id = "nsToast"; node.className = "ns-toast hidden"; document.body.appendChild(node); }
+    node.innerHTML = '<button class="ns-toast-body" type="button"><span class="avatar ns-toast-av' + (info.group ? " group" : "") + '"' + (info.login && !info.group ? api.avatarAttr(info.login) : "") + '>' + initial + '</span>' +
+      '<span class="ns-toast-text"><b>' + esc(info.name) + '</b>' + (info.sub ? '<i>' + esc(info.sub) + '</i>' : '') + '<span>' + esc(info.text) + '</span></span></button>' +
+      '<button class="ns-toast-x" type="button" aria-label="Закрыть">×</button>';
+    api.refreshAvatars(node);
+    node.className = "ns-toast";
+    node.getElementsByClassName("ns-toast-body")[0].onclick = function () { hideToast(); api.openChat(info.chatId); };
+    node.getElementsByClassName("ns-toast-x")[0].onclick = hideToast;
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(hideToast, 6000);
+  }
+  function hideToast() {
+    var node = el("nsToast");
+    window.clearTimeout(toastTimer);
+    if (node && node.className.indexOf("hidden") < 0) node.className = "ns-toast hidden";
+  }
+
+  /* ---------- публичный интерфейс ---------- */
+  window.AvorerNotify = {
+    // api: request, escapeHtml, icon, avatarAttr, refreshAvatars(node?), groupAvatar(id, url), chats(), openChat(id), openModal, fitModal, serial, flash, signOut, unsupportedText
+    init: function (options) {
+      api = options;
+      document.addEventListener("click", unlock, true);
+      document.addEventListener("touchend", unlock, true);
+    },
+    onLogin: function () { state = null; load(true).catch(function () {}); },
+    reset: function () { state = null; loadingPromise = null; hideToast(); },
+    refresh: function () { if (state) load(true).catch(function () {}); else load(false).catch(function () {}); },
+    // свежие настройки с сервера (с другого устройства их могли поменять); при ошибке показываем сохранённые
+    open: function (back) { load(true).then(function () { showMain(back); }, function () { showMain(back); }); },
+    incoming: incoming,
+    desktopPayload: desktopPayload,
+    ready: function () { return !!state; },
+    sound: playSound
+  };
+}());

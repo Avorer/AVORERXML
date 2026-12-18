@@ -788,7 +788,9 @@
       '<button type="button" class="att-viewer-nav att-viewer-prev" data-act="prev" aria-label="Предыдущее фото"></button>' +
       '<button type="button" class="att-viewer-nav att-viewer-next" data-act="next" aria-label="Следующее фото"></button>' +
       '<button type="button" class="att-viewer-close" data-act="close" aria-label="Закрыть"></button>' +
-      '<button type="button" class="att-viewer-save" data-act="save" aria-label="Скачать фото" title="Скачать"></button>' +
+      '<button type="button" class="att-viewer-save" data-act="save" aria-label="Скачать фото" title="Сохранить на устройство"></button>' +
+      (canCopyImage() ? '<button type="button" class="att-viewer-copy" data-act="copy" aria-label="Копировать фото" title="Копировать фото"></button>' : '') +
+      '<div class="att-viewer-toast hidden"></div>' +
       '<div class="att-viewer-count"></div>';
     box.onclick = function (event) {
       var node = event.target, act = "";
@@ -797,6 +799,7 @@
       if (act === "prev") { step(-1); return; }
       if (act === "next") { step(1); return; }
       if (act === "save") { if (viewerState) download([{ id: viewerState.ids[viewerState.index], mediaType: "image" }]); return; }
+      if (act === "copy") { if (viewerState) copyImage(viewerState.ids[viewerState.index]); return; }
       closeViewer();
     };
     bindSwipe(box);
@@ -895,6 +898,57 @@
     viewer.className = "att-viewer hidden";
     img = viewer.getElementsByClassName("att-viewer-img")[0];
     if (img) { img.onload = img.onerror = null; img.removeAttribute("src"); }
+  }
+
+  /* ---------- копирование открытого фото ---------- */
+  var viewerToastTimer = 0;
+  function viewerToast(message) {
+    var node = viewer && viewer.getElementsByClassName("att-viewer-toast")[0];
+    if (!node) return;
+    node.textContent = message; node.className = "att-viewer-toast";
+    window.clearTimeout(viewerToastTimer);
+    viewerToastTimer = window.setTimeout(function () { node.className = "att-viewer-toast hidden"; }, 1800);
+  }
+  function hostCopy() { return !!(window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function" && window.AvorerDesktopHost); }
+  function canCopyImage() {
+    try { return hostCopy() || !!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem); } catch (e) { return false; }
+  }
+  // буфер обмена принимает только PNG: остальные форматы переводим через canvas
+  function toPng(blob, cb) {
+    var URLAPI = window.URL || window.webkitURL, url, img;
+    if (blob.type === "image/png") { cb(blob); return; }
+    if (!URLAPI) { cb(null); return; }
+    url = URLAPI.createObjectURL(blob); img = new Image();
+    img.onload = function () {
+      var canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      try { canvas.getContext("2d").drawImage(img, 0, 0); canvas.toBlob(function (png) { URLAPI.revokeObjectURL(url); cb(png); }, "image/png"); }
+      catch (e) { URLAPI.revokeObjectURL(url); cb(null); }
+    };
+    img.onerror = function () { URLAPI.revokeObjectURL(url); cb(null); };
+    img.src = url;
+  }
+  function copyImage(id) {
+    wantImage(id, false, function (err, e) {
+      if (err) { viewerToast("Не удалось скопировать фото."); return; }
+      blobOf(e.url, function (blob) {
+        if (!blob) { viewerToast("Не удалось скопировать фото."); return; }
+        toPng(blob, function (png) {
+          var reader;
+          if (!png) { viewerToast("Не удалось скопировать фото."); return; }
+          if (hostCopy()) {   // приложение для компьютера кладёт картинку в буфер сама: надёжнее, чем разрешения браузера
+            reader = new FileReader();
+            reader.onload = function () { try { window.chrome.webview.postMessage({ type: "avorerxml-copy-image", dataUrl: String(reader.result) }); viewerToast("Фото скопировано"); } catch (x) { viewerToast("Не удалось скопировать фото."); } };
+            reader.onerror = function () { viewerToast("Не удалось скопировать фото."); };
+            reader.readAsDataURL(png);
+            return;
+          }
+          try {
+            navigator.clipboard.write([new window.ClipboardItem({ "image/png": png })]).then(function () { viewerToast("Фото скопировано"); }, function () { viewerToast("Не удалось скопировать фото."); });
+          } catch (x) { viewerToast("Не удалось скопировать фото."); }
+        });
+      });
+    });
   }
 
   /* ---------- скачивание ---------- */

@@ -3,8 +3,8 @@
    Ещё воркер принимает Web Push: показывает «Новое сообщение от …» (без текста сообщения) и по нажатию открывает нужный чат.
    Стратегия: сначала сеть, при её отсутствии — копия из кэша. Так обновления сайта приходят сразу.
    Написан без async/await, чтобы работать в старых Chrome/Android WebView. */
-var CACHE = "avorerxml-shell-v91";
-var SHELL = ["./", "index.html", "css/style.css?v=97", "js/config.js", "js/push.js?v=1", "js/emoji.js?v=11", "js/avatars.js?v=2", "js/media.js?v=22", "js/app.js?v=93",
+var CACHE = "avorerxml-shell-v93";
+var SHELL = ["./", "index.html", "css/style.css?v=98", "js/config.js", "js/push.js?v=2", "js/notify.js?v=1", "js/emoji.js?v=11", "js/avatars.js?v=2", "js/media.js?v=24", "js/app.js?v=94",
              "js/stickers.js?v=11", "vendor/lottie_light_canvas.min.js?v=5.13.0",
              "img/chat-doodle.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
@@ -59,8 +59,13 @@ self.addEventListener("push", function (event) {
   try { data = event.data ? event.data.json() : {}; } catch (e) { return; }
   if (!data || data.type !== "message" || data.chatId === undefined || data.chatId === null || data.chatId === "") return;
 
-  var sender = typeof data.senderName === "string" && data.senderName ? data.senderName.slice(0, 64) : "пользователя";
+  // Имя, название группы и текст приходят, только если пользователь включил их в настройках уведомлений
+  var sender = typeof data.senderName === "string" ? data.senderName.slice(0, 64) : "";
+  var chatName = typeof data.chatName === "string" ? data.chatName.slice(0, 80) : "";
+  var preview = typeof data.text === "string" ? data.text.slice(0, 160) : "";
   if (sender.toLowerCase() === "axmlai") sender = "ИИ Асистент";   // служебный логин ассистента людям не показываем
+  var title = chatName || sender || "AXML";
+  var body = preview ? (chatName && sender ? sender + ": " + preview : preview) : (chatName && sender ? sender + ": новое сообщение" : "Новое сообщение");
   var icon = new URL("icons/icon-192.png", self.registration.scope).href;   // существующий значок проекта; отдельного монохромного badge в проекте нет
 
   event.waitUntil(
@@ -72,8 +77,8 @@ self.addEventListener("push", function (event) {
           if (list[i].visibilityState === "visible" && list[i].focused) return;
         }
       }
-      // всё в заголовке: название сайта браузер и так показывает отдельной строкой, второй раз его не повторяем
-      return self.registration.showNotification("Новое сообщение от " + sender, {
+      return self.registration.showNotification(title, {
+        body: body,
         icon: icon,
         tag: "avorerxml-chat-" + data.chatId,   // новые сообщения одного чата заменяют предыдущее уведомление
         renotify: true,
