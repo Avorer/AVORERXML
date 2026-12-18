@@ -190,7 +190,7 @@
   function showMain(back) {
     function paint(info) {
       api.openModal(mainPage(back, info));
-      api.fitModal(true);
+      api.fitModal(true, "ns-host");
       bindMain(back, info);
     }
     var deviceInfoPromise = window.AvorerPush ? window.AvorerPush.state() : Promise.resolve({ status: "unsupported", reason: "no-push" });
@@ -231,7 +231,7 @@
       }
       html += '</div>';
       api.openModal(wrap(html));
-      api.fitModal(true);
+      api.fitModal(true, "ns-host");
       api.refreshAvatars();
       serialAtOpen = api.serial();
       el("nsBack").onclick = function () { showMain(back); };
@@ -259,7 +259,7 @@
     for (i = 0; i < list.length; i++) html += '<button class="ns-row ns-pick" type="button" data-chat="' + list[i].chatId + '">' + avatarOf(list[i]) + '<span class="ns-text"><span class="ns-name">' + esc(list[i].name) + '</span></span></button>';
     html += '</div>';
     api.openModal(wrap(html));
-    api.fitModal(true);
+    api.fitModal(true, "ns-host");
     api.refreshAvatars();
     serialAtOpen = api.serial();
     el("nsBack").onclick = function () { showCategory(key, back); };
@@ -342,7 +342,7 @@
     if (isDesktopHost() && (!ctx.windowActive)) {
       return "desktop";   // окно скрыто или не в фокусе: системное уведомление покажет приложение
     }
-    if (ctx.windowActive) toast({ chatId: message.chatId, name: s.showName ? (chatName || name) : "AXML", sub: s.showName && chatName ? name : "", text: text || "Новое сообщение", login: s.showName ? name : "", group: !!chatName });
+    if (ctx.windowActive) toast({ chatId: message.chatId, name: s.showName ? (chatName || name) : "AXML", sub: s.showName && chatName ? name : "", text: text || "Новое сообщение", login: s.showName && !chatName ? message.from : "", group: !!chatName, chat: chat || data.chat });
     return true;
   }
   // данные для системного уведомления приложения для Windows: имя/название и текст по настройкам
@@ -360,7 +360,7 @@
   function toast(info) {
     var node = el("nsToast"), initial = esc(String(info.name || "A").charAt(0).toUpperCase());
     if (!node) { node = document.createElement("div"); node.id = "nsToast"; node.className = "ns-toast hidden"; document.body.appendChild(node); }
-    node.innerHTML = '<button class="ns-toast-body" type="button"><span class="avatar ns-toast-av' + (info.group ? " group" : "") + '"' + (info.login && !info.group ? api.avatarAttr(info.login) : "") + '>' + initial + '</span>' +
+    node.innerHTML = '<button class="ns-toast-body" type="button"><span class="avatar ns-toast-av' + (info.group ? " group" : "") + '"' + (info.login && !info.group ? api.avatarAttr(info.login) : "") + '>' + (info.group && info.chat ? (api.groupAvatar(info.chatId, info.chat.avatarUrl) || initial) : initial) + '</span>' +
       '<span class="ns-toast-text"><b>' + esc(info.name) + '</b>' + (info.sub ? '<i>' + esc(info.sub) + '</i>' : '') + '<span>' + esc(info.text) + '</span></span></button>' +
       '<button class="ns-toast-x" type="button" aria-label="Закрыть">×</button>';
     api.refreshAvatars(node);

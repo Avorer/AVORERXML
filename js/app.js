@@ -1112,7 +1112,7 @@
   }
   var modalCleanup = null; // освобождает то, что принадлежало прежнему окну
   function cleanupModal() { if (modalCleanup) { modalCleanup(); modalCleanup = null; } }
-  function fitModal(on) { var card = el("modalContent").parentNode; card.className = card.className.replace(/\s*\bfit\b/, "") + (on ? " fit" : ""); }
+  function fitModal(on, extra) { var card = el("modalContent").parentNode; card.className = card.className.replace(/\s*\b(fit|ns-host)\b/g, "") + (on ? " fit" + (extra ? " " + extra : "") : ""); }
   function openModal(html) { cleanupModal(); fitModal(false); groupSettingsPainter = null; stopResend(); closeMessageMenu(); modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
   function closeModal() { cleanupModal(); groupSettingsPainter = null; stopResend(); modalSerial += 1; modalView = ""; hide(el("modalLayer")); scheduleRead(); }
   // крестик: на окне вступления это отказ от приглашения
