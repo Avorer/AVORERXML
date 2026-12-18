@@ -478,6 +478,10 @@
     closeMenu();
     resetHistory();
     currentChat = result.chat; canLoadMore = !!result.more;
+    // Убираем уже показанное уведомление Windows, когда пользователь открыл этот чат.
+    if (window.chrome && window.chrome.webview && window.chrome.webview.postMessage) {
+      try { window.chrome.webview.postMessage({ type: "avorerxml-dismiss-chat-notifications", chatId: String(currentChat.id) }); } catch (e) {}
+    }
     if (currentChat.type === "info") currentChat.name = "Информационный канал";
     if (currentChat.type === "dm" && isAiDialog(currentChat) && typeof currentChat.aiOnline === "boolean") setAiOnline(currentChat.aiOnline);
     if (currentChat.type === "dm" && isAiDialog(currentChat)) { currentChat.isAi = true; currentChat.login = AI_LOGIN; currentChat.name = AI_NAME; }
