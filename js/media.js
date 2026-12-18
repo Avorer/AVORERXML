@@ -575,8 +575,21 @@
     keepPoster(id, data);
     if (document.body.contains(tile) && tile.getAttribute("data-state") !== "playing" && v.parentNode === tile) { applyPoster(tile, data); dropPreview(v); }
   }
+  // В приложении для Windows (WebView2) причину сбоя превью пишем в журнал приложения; в браузере ничего не делает.
+  function hostLog(id, v, url) {
+    var host = window.chrome && window.chrome.webview, info;
+    if (!host || !host.postMessage) return;
+    try {
+      info = "превью видео " + id + " не открылось: код " + (v && v.error ? v.error.code : "-") + (v && v.error && v.error.message ? " (" + v.error.message + ")" : "") +
+        ", readyState " + (v ? v.readyState : "-") + ", networkState " + (v ? v.networkState : "-") +
+        (url ? ", " + String(url).split("?")[0] : ", без адреса") +
+        ", h264=" + (v && v.canPlayType ? v.canPlayType('video/mp4; codecs="avc1.42E01E"') : "?") +
+        ", hevc=" + (v && v.canPlayType ? v.canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"') : "?");
+      host.postMessage({ type: "avorerxml-log", message: info });
+    } catch (e) {}
+  }
   function probeVideo(tile) {
-    var id = Number(tile.getAttribute("data-media")), ep = epoch, v, timer, done = false, known = vsize[id], cors = PARALLEL > 2;   // кадр для кэша снимаем только на современных устройствах
+    var id = Number(tile.getAttribute("data-media")), ep = epoch, v, timer, done = false, known = vsize[id], cors = PARALLEL > 2, url0 = "";   // кадр для кэша снимаем только на современных устройствах
     if (known) fitVideo(tile, known.w, known.h);
     if (known && posters[id]) { applyPoster(tile, posters[id]); return; }   // кадр уже есть с прошлого захода в чат
     if (tile.getElementsByClassName("att-preview").length) return;
@@ -590,12 +603,14 @@
         fitVideo(tile, v.videoWidth, v.videoHeight);
         tile.setAttribute("data-probe", "done");
       } else {
+        hostLog(id, v, url0);
         if (v) dropPreview(v);
         tile.setAttribute("data-probe", known ? "done" : "");
-        if (!known) { tile.removeAttribute("data-probe"); retryLater(tile); }
+        if (!known) { fitVideo(tile, 16, 9); tile.removeAttribute("data-probe"); retryLater(tile); }   // размер так и не узнали: пузырь хотя бы по ширине плитки, без пустоты справа
       }
     }
     fetchAccess(id, function (err, url) {
+      url0 = url;
       if (err || ep !== epoch) { finish(false); return; }
       try {
         v = document.createElement("video");
