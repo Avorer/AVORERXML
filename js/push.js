@@ -19,6 +19,10 @@
 
   function fail(message, kind) { var e = new Error(message); e.kind = kind || "error"; return e; }
   function flagGet() { try { return window.localStorage.getItem(FLAG) === "1"; } catch (e) { return false; } }
+  // В приложении для компьютера уведомления включены по умолчанию (иначе их никто не находит): храним только «выключил сам»
+  var FLAG_OFF = "avorerxml-desktop-notify-off";
+  function desktopOff() { try { return window.localStorage.getItem(FLAG_OFF) === "1"; } catch (e) { return false; } }
+  function desktopSet(on) { try { if (on) window.localStorage.removeItem(FLAG_OFF); else window.localStorage.setItem(FLAG_OFF, "1"); } catch (e) {} }
   function flagSet(on) { try { if (on) window.localStorage.setItem(FLAG, "1"); else window.localStorage.removeItem(FLAG); } catch (e) {} }
   function standalone() {
     return window.navigator.standalone === true ||
@@ -130,7 +134,7 @@
     state: function () {
       var s = support();
       if (!s.ok) return Promise.resolve({ status: "unsupported", reason: s.reason });
-      if (s.desktop) return Promise.resolve({ status: flagGet() ? "on" : "off", desktop: true });
+      if (s.desktop) return Promise.resolve({ status: desktopOff() ? "off" : "on", desktop: true });
       if (window.Notification.permission === "denied") return Promise.resolve({ status: "denied" });
       return getSubscription().then(function (r) {
         var on = !!r.sub && window.Notification.permission === "granted";
@@ -174,7 +178,7 @@
     enable: function () {
       var s = support();
       if (!s.ok) return Promise.reject(fail("Этот браузер не поддерживает уведомления.", "unsupported"));
-      if (s.desktop) { flagSet(true); return Promise.resolve(); }
+      if (s.desktop) { desktopSet(true); return Promise.resolve(); }
       if (busy) return Promise.reject(fail("Подождите, предыдущее действие ещё выполняется.", "busy"));
       busy = true;
       var regPromise = null, publicKey = null;
@@ -217,7 +221,7 @@
     disable: function () {
       var s = support();
       if (!s.ok) return Promise.reject(fail("Этот браузер не поддерживает уведомления.", "unsupported"));
-      if (s.desktop) { flagSet(false); desktopNotified = {}; return Promise.resolve(); }
+      if (s.desktop) { desktopSet(false); desktopNotified = {}; return Promise.resolve(); }
       if (busy) return Promise.reject(fail("Подождите, предыдущее действие ещё выполняется.", "busy"));
       busy = true;
       return getSubscription().then(function (r) {
@@ -243,24 +247,33 @@
       return Promise.race([work, new Promise(function (resolve) { window.setTimeout(resolve, timeout || 3000); })]);
     },
 
-    // Передаём в Windows только имя отправителя и название чата — текст сообщения не передаётся.
+    // Системное уведомление приложения для компьютера. Имя и текст приходят уже отфильтрованными по настройкам аккаунта
+    // (пустые, если пользователь их отключил); сайт сам решает, показывать ли уведомление.
     notifyDesktop: function (data) {
-      if (!isDesktopHost() || !flagGet() || !data || typeof data.sender !== "string" || data.chatId === undefined || data.chatId === null) return;
-      var sender = data.sender.replace(/[\r\n]/g, " ").slice(0, 64);
+      if (!isDesktopHost() || desktopOff() || !data || data.chatId === undefined || data.chatId === null) return;
+      var sender = typeof data.sender === "string" ? data.sender.replace(/[\r\n]/g, " ").slice(0, 64) : "";
       var chatName = typeof data.chatName === "string" ? data.chatName.replace(/[\r\n]/g, " ").slice(0, 80) : "";
+      var body = typeof data.text === "string" ? data.text.replace(/[\r\n]+/g, " ").slice(0, 160) : "";
       var key = String(data.messageId || "");
-      if (!sender || (key && desktopNotified[key])) return;
+      if (key && desktopNotified[key]) return;
       if (key) {
         desktopNotified[key] = true;
         var keys = Object.keys(desktopNotified);
         if (keys.length > 200) delete desktopNotified[keys[0]];
       }
-      try { window.chrome.webview.postMessage({ type: "avorerxml-notification", sender: sender, chatName: chatName, chatId: String(data.chatId) }); } catch (e) {}
+      try { window.chrome.webview.postMessage({ type: "avorerxml-notification", sender: sender, chatName: chatName, text: body, flash: data.flash !== false, chatId: String(data.chatId) }); } catch (e) {}
     },
 
     // Сеанс закончился (в том числе принудительно): подписку в браузере не трогаем, чтобы после повторного входа она синхронизировалась
     reset: function () { started = false; syncing = false; cfg = null; syncedFor = ""; conflict = false; }
   };
+
+  // вернулись на вкладку: подписку, которую браузер мог сбросить или заменить, оформляем заново и отправляем серверу
+  try {
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && started && cfg) Push.sync();
+    });
+  } catch (e) {}
 
   window.AvorerPush = Push;
 }());

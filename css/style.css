@@ -949,9 +949,11 @@ body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
 
 /* Скачивание в просмотре фото: значок «стрелка вниз над чертой» линиями, как у соседних кнопок */
 .att-viewer-save { position: absolute; display: block; top: 12px; right: 64px; width: 44px; height: 44px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%; background: rgba(35, 35, 35, .78); color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, .25); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); cursor: pointer; -webkit-appearance: none; appearance: none; }
-.att-viewer-save:hover { background: rgba(70, 70, 70, .92); }
-.att-viewer-save:before { content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; margin: -9px 0 0 -5px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; -webkit-transform: rotate(45deg); transform: rotate(45deg); -webkit-box-sizing: border-box; box-sizing: border-box; }
-.att-viewer-save:after { content: ""; position: absolute; left: 50%; bottom: 12px; width: 18px; height: 2px; margin-left: -9px; border-radius: 1px; background: #fff; }
+.att-viewer-save:hover { background-color: rgba(70, 70, 70, .92); }
+.att-viewer-save { background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l4 4v13a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1zM8 3v5h7V3M7 21v-7h10v7'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center; }
+.att-viewer-copy { position: absolute; display: block; top: 12px; right: 116px; width: 44px; height: 44px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%; background-color: rgba(35, 35, 35, .78); background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 9h10v11H9zM5 15V4h10'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center; color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.att-viewer-copy:hover { background-color: rgba(70, 70, 70, .92); }
+.att-viewer-toast { position: absolute; left: 50%; bottom: 28px; max-width: 80%; padding: 8px 16px; border-radius: 18px; background: rgba(35, 35, 35, .92); color: #fff; font-size: 14px; -webkit-transform: translateX(-50%); transform: translateX(-50%); }
 /* Кнопка «вниз чата» */
 .scroll-down { position: absolute; right: 16px; bottom: 74px; z-index: 5; width: 42px; height: 42px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; background: rgba(30, 36, 48, .82); color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, .3); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer; -webkit-appearance: none; appearance: none; }
 .scroll-down:hover { background: rgba(55, 64, 82, .92); }
@@ -1202,3 +1204,130 @@ body.theme-synth .sp-bi.on { color: #ff5fae; }
 @media (min-width: 700px) { .sticker-preview-box { width: 260px; height: 260px; } }
 .sticker-holding .sp-tile, .sticker-holding .sp-tile:hover, .sticker-holding .sp-tile:active { background: transparent; }
 .sticker-holding .sp-tile.held-tile { background: rgba(128, 128, 128, .25); }
+
+/* ---------- «Уведомления и звуки» (js/notify.js): на компьютере как Telegram Desktop, на телефоне как Telegram для iPhone ---------- */
+.ns { margin: -18px -20px -20px; color: #17212b; }
+.ns-head { position: relative; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 60px; padding: 0 52px 0 16px; }
+.ns-title { margin: 0 !important; font-size: 18px !important; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ns-back { -webkit-flex-shrink: 0; flex-shrink: 0; width: 36px; height: 36px; margin: 0 8px 0 -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; }
+.ns-back svg { margin: 0 auto; }
+.ns-back:active { background: rgba(127, 127, 127, .18); }
+.ns-scroll { padding-bottom: 6px; }
+.ns-section { padding: 16px 20px 6px; color: #3390ec; font-size: 15px; font-weight: 600; }
+.ns-section-vol { padding-bottom: 2px; }
+.ns-band { height: 10px; background: rgba(127, 127, 127, .14); }
+.ns-band-dark { height: auto; margin-top: 8px; padding: 18px 0 14px; background: rgba(0, 0, 0, .16); }
+.ns-row { position: relative; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: 100%; min-height: 56px; padding: 6px 16px 6px 20px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
+.ns-link { cursor: pointer; }
+.ns-link:active, .ns-pick:active { background: rgba(127, 127, 127, .14); }
+.ns-ico { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 30px; height: 30px; margin: 0 16px 0 0; color: #707579; }
+.ns-ico svg { margin: 4px auto 0; width: 22px; height: 22px; }
+.ns-text { display: block; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
+.ns-name { display: block; font-size: 16px; line-height: 21px; word-wrap: break-word; }
+.ns-sub { display: block; margin-top: 1px; color: #707579; font-size: 13px; line-height: 17px; }
+.ns-sep { -webkit-flex-shrink: 0; flex-shrink: 0; width: 1px; height: 36px; margin: 0 14px; background: rgba(127, 127, 127, .3); }
+.ns-static .ns-sep, .ns-row > .ns-ico + .ns-text + .ns-toggle { margin-left: 14px; }
+.ns-static .ns-sep { display: none; }
+.ns-chev { display: none; }
+.ns-hint { padding: 8px 20px 4px; color: #707579; font-size: 13px; line-height: 18px; }
+
+/* тумблер: серый — выключено, зелёный — включено, жёлтый — включено, но есть исключения или часть отключена */
+.ns-toggle { position: relative; display: block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 42px; height: 22px; margin: 0; padding: 0; border: 2px solid #6b7580; border-radius: 13px; background: transparent; }
+.ns-knob { position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #6b7580; -webkit-transition: left .15s, background .15s; transition: left .15s, background .15s; }
+.ns-t-on { border-color: #3ecf6e; }
+.ns-t-on .ns-knob { left: 23px; background: #3ecf6e; }
+.ns-t-mixed { border-color: #ffb000; }
+.ns-t-mixed .ns-knob { left: 23px; background: #ffb000; }
+
+/* громкость */
+.ns-volume { padding: 4px 20px 14px; }
+.ns-vol-head { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; color: #707579; font-size: 14px; }
+.ns-volume input[type=range] { display: block; width: 100%; height: 6px; margin: 6px 0 0; padding: 0; border: 0; border-radius: 3px; -webkit-appearance: none; appearance: none; background: rgba(127, 127, 127, .35) linear-gradient(#3ecf6e, #3ecf6e) no-repeat left center; background-size: 100% 100%; }
+.ns-volume input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border: 2px solid #3ecf6e; border-radius: 50%; background: #fff; }
+.ns-volume input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #3ecf6e; border-radius: 50%; background: #fff; }
+
+/* образец уведомления и кнопки «Имя» / «Текст» */
+.ns-pv-card { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: -webkit-calc(100% - 40px); width: calc(100% - 40px); margin: 0 auto; padding: 12px 14px; border-radius: 10px; background: #fff; color: #17212b; -webkit-box-shadow: 0 1px 6px rgba(0, 0, 0, .2); box-shadow: 0 1px 6px rgba(0, 0, 0, .2); }
+.ns-pv-av { -webkit-flex-shrink: 0; flex-shrink: 0; width: 40px; height: 40px; margin: 0 12px 0 0; border-radius: 50%; background: #3390ec; color: #fff; font-size: 18px; font-weight: 600; line-height: 40px; text-align: center; }
+.ns-pv-av.app { font-size: 14px; background: #17212b; }
+.ns-pv-text { display: block; min-width: 0; }
+.ns-pv-text b, .ns-pv-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-pv-text b { font-size: 15px; }
+.ns-pv-text span { margin-top: 2px; font-size: 14px; color: #707579; }
+.ns-chips { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; margin-top: 12px; }
+.ns-chip { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 32px; margin: 0 6px; padding: 0 14px 0 8px; border: 0; border-radius: 16px; background: rgba(127, 127, 127, .26); color: inherit; font-size: 14px; font-weight: 600; }
+.ns-check { display: block; width: 18px; height: 18px; margin: 0 6px 0 0; border: 2px solid #707579; border-radius: 50%; color: #fff; line-height: 0; }
+.ns-chip.on .ns-check { border-color: #fff; background: #fff; color: #17212b; }
+.ns-check svg { width: 12px; height: 12px; margin: 1px auto 0; }
+
+/* цветные значки категорий (на телефоне) */
+.ns-ico.c-blue, .ns-ico.c-green, .ns-ico.c-purple { color: inherit; }
+
+/* страница категории */
+.ns-add { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: 100%; min-height: 56px; padding: 6px 20px; border: 0; background: transparent; color: #3390ec; font: inherit; font-size: 16px; text-align: left; }
+.ns-add .ns-ico { color: #3390ec; }
+.ns-add:active { background: rgba(127, 127, 127, .14); }
+.ns-ex .ns-av, .ns-pick .ns-av { -webkit-flex-shrink: 0; flex-shrink: 0; width: 44px; height: 44px; margin: 0 14px 0 0; line-height: 44px; font-size: 18px; }
+.ns-remove { -webkit-flex-shrink: 0; flex-shrink: 0; margin: 0 0 0 10px; padding: 8px 6px; border: 0; background: transparent; color: #3390ec; font-size: 15px; font-weight: 600; }
+.ns-pick { cursor: pointer; }
+
+/* тема: цвета акцента */
+body.dark .ns-section, body.dark .ns-add, body.dark .ns-add .ns-ico, body.dark .ns-remove { color: #5ea9f0; }
+body.theme-green .ns-section, body.theme-green .ns-add, body.theme-green .ns-add .ns-ico, body.theme-green .ns-remove { color: #4cf08a; }
+body.theme-amber .ns-section, body.theme-amber .ns-add, body.theme-amber .ns-add .ns-ico, body.theme-amber .ns-remove { color: #ffb000; }
+body.theme-white .ns-section, body.theme-white .ns-add, body.theme-white .ns-add .ns-ico, body.theme-white .ns-remove { color: #ffffff; }
+body.theme-synth .ns-section, body.theme-synth .ns-add, body.theme-synth .ns-add .ns-ico, body.theme-synth .ns-remove { color: #ff5fae; }
+body.dark .ns, body.theme-green .ns, body.theme-amber .ns, body.theme-white .ns, body.theme-synth .ns { color: #f5f5f5; }
+body.dark .ns-sub, body.dark .ns-hint, body.dark .ns-ico, body.dark .ns-back, body.theme-green .ns-sub, body.theme-green .ns-hint, body.theme-green .ns-ico, body.theme-green .ns-back,
+body.theme-amber .ns-sub, body.theme-amber .ns-hint, body.theme-amber .ns-ico, body.theme-amber .ns-back, body.theme-white .ns-sub, body.theme-white .ns-hint, body.theme-white .ns-ico, body.theme-white .ns-back,
+body.theme-synth .ns-sub, body.theme-synth .ns-hint, body.theme-synth .ns-ico, body.theme-synth .ns-back { color: #8b97a3; }
+body.dark .ns-pv-card, body.theme-green .ns-pv-card, body.theme-amber .ns-pv-card, body.theme-white .ns-pv-card, body.theme-synth .ns-pv-card { background: #26323f; color: #f5f5f5; }
+body.dark .ns-pv-text span, body.theme-green .ns-pv-text span, body.theme-amber .ns-pv-text span, body.theme-white .ns-pv-text span, body.theme-synth .ns-pv-text span { color: #8b97a3; }
+
+/* телефон: карточки со скруглением, цветные значки, ряд-ссылка с тумблером и стрелкой */
+.ns-phone { margin: -18px -20px -20px; padding: 0 0 8px; background: rgba(127, 127, 127, .12); border-radius: 16px; }
+.ns-phone .ns-head { height: 56px; -webkit-justify-content: center; justify-content: center; padding: 0 56px; }
+.ns-phone .ns-back { position: absolute; top: 10px; left: 12px; width: 38px; height: 38px; margin: 0; background: rgba(127, 127, 127, .2); }
+.ns-phone .ns-title { text-align: center; }
+.ns-phone .ns-section { padding: 18px 28px 7px; color: #707579; font-size: 12.5px; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; }
+body.dark .ns-phone .ns-section, body.theme-green .ns-phone .ns-section, body.theme-amber .ns-phone .ns-section, body.theme-white .ns-phone .ns-section, body.theme-synth .ns-phone .ns-section { color: #8b97a3; }
+.ns-phone .ns-card { margin: 0 16px; overflow: hidden; border-radius: 14px; background: #fff; }
+body.dark .ns-phone .ns-card, body.theme-green .ns-phone .ns-card, body.theme-amber .ns-phone .ns-card, body.theme-white .ns-phone .ns-card, body.theme-synth .ns-phone .ns-card { background: #26323f; }
+.ns-phone .ns-card-gap { margin-top: 22px; }
+.ns-phone .ns-card:first-child { margin-top: 4px; }
+.ns-phone .ns-row { min-height: 60px; padding: 8px 14px 8px 16px; border-bottom: 1px solid rgba(127, 127, 127, .22); }
+.ns-phone .ns-row:last-child { border-bottom: 0; }
+.ns-phone .ns-ico { width: 32px; height: 32px; margin-right: 14px; border-radius: 8px; color: #fff !important; }
+.ns-phone .ns-ico svg { width: 20px; height: 20px; margin-top: 6px; }
+.ns-phone .ns-ico.c-blue { background: #3d8bf5; }
+.ns-phone .ns-ico.c-green { background: #4cc764; }
+.ns-phone .ns-ico.c-purple { background: #8a6ff0; }
+.ns-phone .ns-sep { display: none; }
+.ns-phone .ns-toggle { width: 51px; height: 31px; margin-left: 10px; border: 0; background: #6b7580; border-radius: 16px; }
+.ns-phone .ns-knob { top: 2px; left: 2px; width: 27px; height: 27px; background: #fff; -webkit-box-shadow: 0 2px 4px rgba(0, 0, 0, .3); box-shadow: 0 2px 4px rgba(0, 0, 0, .3); }
+.ns-phone .ns-t-on { background: #34c759; }
+.ns-phone .ns-t-mixed { background: #ffb000; }
+.ns-phone .ns-t-on .ns-knob, .ns-phone .ns-t-mixed .ns-knob { left: 22px; background: #fff; }
+.ns-phone .ns-chev { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; margin: 0 0 0 8px; color: #8b97a3; }
+.ns-phone .ns-chev svg { margin: 0; }
+.ns-phone .ns-hint { padding: 8px 28px 0; }
+.ns-phone .ns-add, .ns-phone .ns-ex, .ns-phone .ns-pick { background: transparent; }
+.ns-phone .ns-scroll > .ns-row, .ns-phone .ns-scroll > .ns-add { background: #fff; }
+body.dark .ns-phone .ns-scroll > .ns-row, body.dark .ns-phone .ns-scroll > .ns-add, body.theme-green .ns-phone .ns-scroll > .ns-row, body.theme-green .ns-phone .ns-scroll > .ns-add,
+body.theme-amber .ns-phone .ns-scroll > .ns-row, body.theme-amber .ns-phone .ns-scroll > .ns-add, body.theme-white .ns-phone .ns-scroll > .ns-row, body.theme-white .ns-phone .ns-scroll > .ns-add,
+body.theme-synth .ns-phone .ns-scroll > .ns-row, body.theme-synth .ns-phone .ns-scroll > .ns-add { background: #26323f; }
+.ns-phone .ns-band { background: transparent; height: 14px; }
+
+/* уведомление внутри приложения */
+.ns-toast { position: fixed; z-index: 40; top: 14px; right: 14px; display: -webkit-flex; display: flex; width: 340px; max-width: -webkit-calc(100% - 28px); max-width: calc(100% - 28px); border-radius: 14px; background: #fff; color: #17212b; -webkit-box-shadow: 0 6px 28px rgba(0, 0, 0, .3); box-shadow: 0 6px 28px rgba(0, 0, 0, .3); }
+.ns-toast-body { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding: 12px 8px 12px 12px; border: 0; border-radius: 14px; background: transparent; color: inherit; text-align: left; }
+.ns-toast-av { -webkit-flex-shrink: 0; flex-shrink: 0; width: 44px; height: 44px; margin: 0 12px 0 0; line-height: 44px; font-size: 19px; }
+.ns-toast-text { display: block; min-width: 0; }
+.ns-toast-text b, .ns-toast-text i, .ns-toast-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+.ns-toast-text b { font-size: 15px; }
+.ns-toast-text i { color: #707579; font-size: 13px; }
+.ns-toast-text span { margin-top: 2px; color: #707579; font-size: 14px; }
+.ns-toast-x { -webkit-flex-shrink: 0; flex-shrink: 0; width: 34px; height: 34px; margin: 6px 6px 0 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #8b97a3; font-size: 22px; line-height: 30px; }
+body.dark .ns-toast, body.theme-green .ns-toast, body.theme-amber .ns-toast, body.theme-white .ns-toast, body.theme-synth .ns-toast { background: #26323f; color: #f5f5f5; }
+body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-amber .ns-toast-text span, body.theme-white .ns-toast-text span, body.theme-synth .ns-toast-text span { color: #8b97a3; }
+@media (max-width: 700px) { .ns-toast { top: 8px; right: 8px; left: 8px; width: auto; max-width: none; } }

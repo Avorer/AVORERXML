@@ -24,6 +24,14 @@
   var el = function (id) { return document.getElementById(id); };
   window.AvorerStickers.init({ token: function () { return token; }, mediaPath: apiMediaPath });
   if (window.AvorerPush) window.AvorerPush.init({ request: request }); // Web Push: свой код в js/push.js, использует тот же request()
+  if (window.AvorerNotify) window.AvorerNotify.init({   // окно «Уведомления и звуки», звук и всплывающие уведомления: js/notify.js
+    request: request, escapeHtml: escapeHtml, icon: icon, avatarAttr: avatarAttr,
+    refreshAvatars: function (node) { try { avatars.refresh(node || el("modalContent")); } catch (e) {} },
+    groupAvatar: function (id, url) { return groupAvatarMarkup(id, url); },
+    chats: function () { return chats; }, openChat: function (id) { onPushChat(id); },
+    openModal: function (html) { openModal(html); }, fitModal: fitModal, serial: function () { return modalSerial; },
+    flash: flash, signOut: signOut, unsupportedText: function (reason) { return PUSH_UNSUPPORTED[reason] || PUSH_UNSUPPORTED["no-push"]; }
+  });
   var avatars = window.AvorerAvatars; // js/avatars.js: HTTP-запросы с тем же токеном сеанса
   avatars.init({ api: API, token: function () { return token; } });
   // js/media.js: фото и видео в сообщениях; загрузка идёт по HTTP с тем же токеном сеанса, не через WebSocket
@@ -141,6 +149,7 @@
     document.documentElement.className = document.documentElement.className.replace(/\s*\bhas-token\b/g, "");
     avatars.reset();
     if (window.AvorerPush) { try { window.AvorerPush.reset(); } catch (e) {} }
+    if (window.AvorerNotify) { try { window.AvorerNotify.reset(); } catch (e) {} }
     authChallenge = null; stopResend(); showAuthForm("loginForm"); accountInfo = null;
     forgetLinks(); joining = false;
     resetPresence(); showPing(null); membersList = [];
@@ -175,6 +184,7 @@
     refreshLists();
     // Web Push: конфигурация и синхронизация уже имеющейся подписки; ошибки Push на мессенджер не влияют
     if (window.AvorerPush) { try { window.AvorerPush.onLogin(); } catch (e) {} }
+    if (window.AvorerNotify) { try { window.AvorerNotify.onLogin(); } catch (e) {} }
     loadStickerCapability();
     // после входа и после переподключения
     if (pendingTelegram && !el("telegramAuthorize")) telegramAuthorizeModal();
@@ -1008,20 +1018,19 @@
       if (done) done(false);
     });
   }
+  // Новое сообщение: звук, уведомление внутри приложения или (в приложении для компьютера) системное — по настройкам уведомлений аккаунта
   function notifyDesktopMessage(data) {
-    var message = data && data.message;
-    if (!message || !message.from || message.from === myLogin || !window.AvorerPush) return;
-    // Не показываем системное уведомление, если этот чат уже открыт в AXML,
-    // даже когда окно приложения временно не находится в фокусе.
-    if (currentChat && String(currentChat.id) === String(message.chatId)) return;
-    var sender = String(message.from);
-    if (sender.toLowerCase() === "axmlai") sender = "ИИ Асистент";
-    window.AvorerPush.notifyDesktop({
-      messageId: message.id,
-      sender: sender,
-      chatName: data.chat && data.chat.name ? data.chat.name : "",
-      chatId: message.chatId
-    });
+    var message = data && data.message, item, i, active, viewing, result;
+    if (!message || !message.from || message.from === myLogin || !window.AvorerNotify) return;
+    for (i = 0; i < chats.length; i++) if (String(chats[i].chatId) === String(message.chatId)) { item = chats[i]; break; }
+    // «окно активно» — вкладка видна и в фокусе (на телефоне фокус не отслеживаем, достаточно видимости)
+    active = !document.hidden && (!document.hasFocus || document.hasFocus() || "ontouchstart" in window);
+    viewing = !!(currentChat && String(currentChat.id) === String(message.chatId) && active);
+    try { result = window.AvorerNotify.incoming(data, { chatItem: item, viewing: viewing, windowActive: active }); } catch (e) { result = false; }
+    if (result === "desktop" && window.AvorerPush) {
+      // чат уже открыт, но окно скрыто или не в фокусе — системное уведомление всё равно нужно, поэтому здесь чат не исключаем
+      window.AvorerPush.notifyDesktop(window.AvorerNotify.desktopPayload(data, item));
+    }
   }
 
   function handleEvent(data) {
@@ -1147,7 +1156,15 @@
     star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
     forward: "M15 14l5-5-5-5M20 9H9a5 5 0 00-5 5v6",
     plus: "M12 5v14M5 12h14",
-    sticker: "M21 12a9 9 0 11-9-9h3a6 6 0 016 6zM8.5 13.5c.9 1.1 2 1.7 3.5 1.7s2.6-.6 3.5-1.7M9 9.5h.01M14 9.5h.01"
+    sticker: "M21 12a9 9 0 11-9-9h3a6 6 0 016 6zM8.5 13.5c.9 1.1 2 1.7 3.5 1.7s2.6-.6 3.5-1.7M9 9.5h.01M14 9.5h.01",
+    back: "M19 12H5M11 6l-6 6 6 6",
+    chevron: "M9 6l6 6-6 6",
+    check: "M5 12.5l4.5 4.5L19 7.5",
+    speaker: "M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13",
+    vibrate: "M8 4h8a1 1 0 011 1v14a1 1 0 01-1 1H8a1 1 0 01-1-1V5a1 1 0 011-1zM3 8v8M21 8v8",
+    taskbar: "M3 5h18v11H3zM8 20h8M12 16v4",
+    save: "M5 3h11l4 4v13a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1zM8 3v5h7V3M7 21v-7h10v7",
+    copy: "M9 9h10v11H9zM5 15V4h10"
   };
   function icon(name, size) {
     size = size || 22;
@@ -3174,44 +3191,18 @@
   };
   var PUSH_STATUS_CLASS = { on: "st-ok", off: "st-bad", denied: "st-bad", conflict: "st-bad", "server-off": "st-bad", unsupported: "st-bad" };
   var PUSH_STATUS = { on: "включены", off: "выключены", denied: "заблокированы в браузере", conflict: "привязаны к другому аккаунту", "server-off": "недоступны на сервере", unsupported: "не поддерживаются" };
-  // «Приложение»: темы и уведомления в одном окне
+  // «Приложение»: темы, стикеры и уведомления; сами настройки уведомлений — в окне из js/notify.js
   function appModal(message, isError) {
-    var serial;
     openModal('<h3>Приложение</h3><div class="section-title first">Темы</div>' + themesHtml() +
       (stickersAvailable ? '<div class="section-title">Чаты</div><div class="action-list">' + actionButton("stickerManageOpen", "modal-action", "sticker", "Управление стикерами") + '</div>' : '') +
-      '<div class="section-title">Уведомления</div><div class="invite-card account-card">' + fact("Статус", "загрузка…") + '</div>' +
-      '<div class="account-hint notify-hint">Когда придёт новое сообщение, на устройство поступит уведомление, даже если сайт закрыт. В уведомлении только имя отправителя — текст сообщения не передаётся.</div>' +
-      '<div id="notifyAction"></div><div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>');
+      '<div class="section-title">Уведомления</div><div class="action-list">' + actionButton("notifyOpen", "modal-action", "bell", "Уведомления и звуки") + '</div>' +
+      '<div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>');
     bindThemes();
     if (el("stickerManageOpen")) el("stickerManageOpen").onclick = function () { stickerManageModal(); };
-    serial = modalSerial;
+    el("notifyOpen").onclick = function () {
+      if (window.AvorerNotify) window.AvorerNotify.open(function () { appModal(); });
+    };
     text(el("notifyMsg"), message || "");
-    function paint(info) {
-      if (serial !== modalSerial) return;
-      var st = info.status, html = "", hint = "";
-      el("modalContent").getElementsByClassName("invite-card")[0].innerHTML = fact("Статус", PUSH_STATUS[st] || "неизвестно", PUSH_STATUS_CLASS[st] || "st-bad");
-      if (st === "unsupported") hint = PUSH_UNSUPPORTED[info.reason] || PUSH_UNSUPPORTED["no-push"];
-      else if (st === "denied") hint = "Вы запретили уведомления для этого сайта. Разрешите их в настройках браузера (значок замка рядом с адресом), затем вернитесь сюда.";
-      else if (st === "server-off") hint = "Сервер пока не настроен на отправку уведомлений.";
-      else if (st === "conflict") hint = "Это устройство уже получает уведомления для другого аккаунта. Войдите в него и отключите уведомления, затем включите здесь.";
-      if (st === "on" || st === "conflict") html = actionButton("notifyOff", "notify-btn notify-off", "bellOff", "Отключить уведомления");
-      else if (st === "off") html = actionButton("notifyOn", "notify-btn notify-on", "bell", "Включить уведомления");
-      el("notifyAction").innerHTML = html + (hint ? '<div class="account-hint">' + escapeHtml(hint) + '</div>' : '');
-      if (el("notifyOn")) el("notifyOn").onclick = function () { run(window.AvorerPush.enable, "Уведомления включены", this); };
-      if (el("notifyOff")) el("notifyOff").onclick = function () { run(window.AvorerPush.disable, "Уведомления отключены", this); };
-    }
-    function run(action, done, button) {
-      button.disabled = true; text(el("notifyMsg"), ""); el("notifyMsg").className = "ok-text";
-      var promise;
-      try { promise = action(); } catch (e) { promise = Promise.reject(e); }   // вызов прямо в клике: так браузер разрешает показать запрос
-      promise.then(function () { if (serial === modalSerial) appModal(done, false); }, function (e) {
-        if (serial !== modalSerial) return;
-        if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
-        appModal((e && e.message) || "Не удалось выполнить действие.", true);
-      });
-    }
-    if (!window.AvorerPush) { paint({ status: "unsupported", reason: "no-push" }); return; }
-    window.AvorerPush.state().then(paint);
   }
 
   var accountInfo = null; // email и его статус из whoami
@@ -3298,7 +3289,7 @@
       '<div class="action-list">' + actionButton("changeLoginOpen", "modal-action", "user", "Сменить логин") +
       (info ? actionButton("changeEmailOpen", "modal-action", "mail", info.email ? "Сменить почту" : "Привязать почту") : '') +
       actionButton("changePasswordOpen", "modal-action", "lock", "Сменить пароль") +
-      (stickersAvailable ? actionButton("telegramStickersOpen", "modal-action", "link", "Импорт из Telegram") : "") + '</div>' +
+      (stickersAvailable ? actionButton("telegramStickersOpen", "modal-action", "link", "Telegram") : "") + '</div>' +
       '<div id="accountNote" class="ok-text" aria-live="polite"></div>';
   }
   function bindAccount(note, keepLink) {
