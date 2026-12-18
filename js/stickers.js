@@ -18,14 +18,14 @@
   }
   function schedule(item, job) {
     return new Promise(function (resolve) {
-      drawQueue.push(function () {
+      var task = function () {
         drawActive++;
         var run = item.disposed ? Promise.resolve() : Promise.resolve().then(job);
         run.catch(function () {}).then(function () {
           window.setTimeout(function () { drawActive--; resolve(); nextDraw(); }, 10);
         });
-      });
-      nextDraw();
+      };
+      if (item.urgent) task(); else { drawQueue.push(task); nextDraw(); }   // увеличенный стикер не ждёт в очереди
     });
   }
   // постоянный кеш в браузере (Cache Storage): файлы и кадры стикеров переживают перезагрузку страницы и не качаются заново;
@@ -185,7 +185,7 @@
   function wantLive(item) {
     if (!item.live || item.disposed || item.running || !item.visible || !item.blob || reducedMotion || !item.shown) return;
     if (item.format !== "tgs" && item.format !== "webm") return;
-    if (liveCount >= LIVE_MAX) { if (liveWait.indexOf(item) < 0) liveWait.push(item); return; }
+    if (liveCount >= LIVE_MAX && !item.urgent) { if (liveWait.indexOf(item) < 0) liveWait.push(item); return; }
     startLive(item);
   }
   function pumpLive() {
@@ -318,7 +318,7 @@
     if (visible && item.still && !item.shown && Object.prototype.hasOwnProperty.call(stills, item.id)) {
       item.shown = true; item.queued = true; showStill(item, stills[item.id]); loadBlobForLive(item); return;   // кадр уже есть — без запроса
     }
-    if (visible && item.still && !item.shown && !item.queued && persist) {      // кадр мог остаться в постоянном кеше с прошлого раза
+    if (visible && item.still && !item.shown && !item.queued && persist && !item.urgent) {      // кадр мог остаться в постоянном кеше с прошлого раза
       if (!item.checking) {
         item.checking = true;
         pGet("./__sticker/t" + item.id, true).then(function (url) {
@@ -332,7 +332,8 @@
       }
       return;
     }
-    if (visible && !item.queued) { item.queued = true; queue.push(item); pump(); }
+    if (visible && !item.queued && item.urgent) { item.queued = true; load(item); return; }   // увеличенный стикер грузится вне очереди
+        if (visible && !item.queued) { item.queued = true; queue.push(item); pump(); }
     play(item);
   }
   function mount(node) {
@@ -341,7 +342,7 @@
       node: node, id: Number(node.getAttribute("data-sticker-id")),
       format: node.getAttribute("data-sticker-format"), fallback: node.textContent,
       visible: false, disposed: false, queued: false, shown: false,
-      still: node.hasAttribute("data-sticker-still"), live: node.getAttribute("data-sticker-still") === "live", running: false, blob: null
+      urgent: node.hasAttribute("data-sticker-urgent"), still: node.hasAttribute("data-sticker-still"), live: node.getAttribute("data-sticker-still") === "live", running: false, blob: null
     };
     node.axmlSticker = item;
     nodes.push(item);
@@ -424,7 +425,8 @@
     previewId = id;
     label = (art.getAttribute("aria-label") || "").replace(/^Стикер\s*/, "");
     preview.firstChild.textContent = label;
-    preview.lastChild.innerHTML = html({ id: id, emoji: label, format: art.getAttribute("data-sticker-format") }, esc);
+    preview.lastChild.innerHTML = html({ id: id, emoji: label, format: art.getAttribute("data-sticker-format") }, esc, "live");
+    preview.lastChild.firstChild.setAttribute("data-sticker-urgent", "1");   // сначала кадр, затем анимация; в обход очередей и лимитов
     if (preview.className.indexOf(" on") < 0) preview.className = "sticker-preview on";
     preview.className = "sticker-preview on";
   }
