@@ -1002,7 +1002,17 @@
       video.setAttribute("preload", "metadata");
       video.onerror = function () { recoverVideo(tile, video, id); };
       if (video.addEventListener) {
-        video.addEventListener("loadedmetadata", function () { fitVideo(tile, video.videoWidth, video.videoHeight); });
+        video.addEventListener("loadedmetadata", function () {
+          // звук есть, а картинки нет (чаще всего HEVC на устройстве без его декодера): честно говорим, а не показываем чёрный квадрат
+          if (!(video.videoWidth > 0)) {
+            try { video.pause(); video.removeAttribute("src"); video.load(); } catch (e) {}
+            if (video.parentNode) video.parentNode.removeChild(video);
+            tile.setAttribute("data-state", "error");
+            setNote(tile, "Это устройство не может показать видео этого формата (HEVC). Откройте чат в браузере или скачайте файл.");
+            return;
+          }
+          fitVideo(tile, video.videoWidth, video.videoHeight);
+        });
         video.addEventListener("loadeddata", function () {
           var old = tile.getElementsByClassName("att-preview"), n;
           for (n = old.length - 1; n >= 0; n--) dropPreview(old[n]);
