@@ -1007,8 +1007,9 @@
   function notifyDesktopMessage(data) {
     var message = data && data.message;
     if (!message || !message.from || message.from === myLogin || !window.AvorerPush) return;
-    var focused = !document.hidden && (!document.hasFocus || document.hasFocus());
-    if (focused && currentChat && String(currentChat.id) === String(message.chatId)) return;
+    // Не показываем системное уведомление, если этот чат уже открыт в AXML,
+    // даже когда окно приложения временно не находится в фокусе.
+    if (currentChat && String(currentChat.id) === String(message.chatId)) return;
     var sender = String(message.from);
     if (sender.toLowerCase() === "axmlai") sender = "ИИ Асистент";
     window.AvorerPush.notifyDesktop({
