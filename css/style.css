@@ -103,7 +103,7 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 /* ---------- модальные окна ---------- */
 .modal-layer { position: fixed; z-index: 20; top: 0; right: 0; bottom: 0; left: 0; display: -webkit-flex; display: flex; padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(0, 0, 0, .45); }
 .modal-card { position: relative; width: 100%; max-width: 380px; height: -webkit-max-content; height: max-content; margin: auto; -webkit-flex-shrink: 0; flex-shrink: 0; padding: 18px 20px 20px; border-radius: 16px; background: #fff; -webkit-box-shadow: 0 10px 40px rgba(0, 0, 0, .3); box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
-.modal-close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; font-size: 28px; line-height: 40px; }
+.modal-close { position: absolute; z-index: 5; top: 6px; right: 6px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; font-size: 28px; line-height: 40px; }
 .modal-card h3 { margin: 2px 36px 16px 0; font-size: 19px; word-wrap: break-word; }
 .modal-card label { display: block; margin: 8px 2px 5px; color: #707579; font-size: 13px; }
 .modal-card > p { margin: 12px 36px 4px 0; }
@@ -1206,10 +1206,10 @@ body.theme-synth .sp-bi.on { color: #ff5fae; }
 .sticker-holding .sp-tile.held-tile { background: rgba(128, 128, 128, .25); }
 
 /* ---------- «Уведомления и звуки» (js/notify.js): на компьютере как Telegram Desktop, на телефоне как Telegram для iPhone ---------- */
-.ns { margin: -18px -20px -20px; color: #17212b; }
+.ns { color: #17212b; }
 .ns-head { position: relative; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 60px; padding: 0 52px 0 16px; }
 .ns-title { margin: 0 !important; font-size: 18px !important; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ns-back { -webkit-flex-shrink: 0; flex-shrink: 0; width: 36px; height: 36px; margin: 0 8px 0 -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; }
+.ns-back { cursor: pointer; -webkit-flex-shrink: 0; flex-shrink: 0; width: 36px; height: 36px; margin: 0 8px 0 -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; }
 .ns-back svg { margin: 0 auto; }
 .ns-back:active { background: rgba(127, 127, 127, .18); }
 .ns-scroll { padding-bottom: 6px; }
@@ -1281,18 +1281,18 @@ body.dark .ns, body.theme-green .ns, body.theme-amber .ns, body.theme-white .ns,
 body.dark .ns-sub, body.dark .ns-hint, body.dark .ns-ico, body.dark .ns-back, body.theme-green .ns-sub, body.theme-green .ns-hint, body.theme-green .ns-ico, body.theme-green .ns-back,
 body.theme-amber .ns-sub, body.theme-amber .ns-hint, body.theme-amber .ns-ico, body.theme-amber .ns-back, body.theme-white .ns-sub, body.theme-white .ns-hint, body.theme-white .ns-ico, body.theme-white .ns-back,
 body.theme-synth .ns-sub, body.theme-synth .ns-hint, body.theme-synth .ns-ico, body.theme-synth .ns-back { color: #8b97a3; }
-body.dark .ns-pv-card, body.theme-green .ns-pv-card, body.theme-amber .ns-pv-card, body.theme-white .ns-pv-card, body.theme-synth .ns-pv-card { background: #26323f; color: #f5f5f5; }
+body.dark .ns-pv-card, body.theme-green .ns-pv-card, body.theme-amber .ns-pv-card, body.theme-white .ns-pv-card, body.theme-synth .ns-pv-card { background: rgba(255, 255, 255, .09); color: #f5f5f5; }
 body.dark .ns-pv-text span, body.theme-green .ns-pv-text span, body.theme-amber .ns-pv-text span, body.theme-white .ns-pv-text span, body.theme-synth .ns-pv-text span { color: #8b97a3; }
 
 /* телефон: карточки со скруглением, цветные значки, ряд-ссылка с тумблером и стрелкой */
-.ns-phone { margin: -18px -20px -20px; padding: 0 0 8px; background: rgba(127, 127, 127, .12); border-radius: 16px; }
+.ns-phone { padding: 0 0 8px; background: rgba(127, 127, 127, .12); }
 .ns-phone .ns-head { height: 56px; -webkit-justify-content: center; justify-content: center; padding: 0 56px; }
-.ns-phone .ns-back { position: absolute; top: 10px; left: 12px; width: 38px; height: 38px; margin: 0; background: rgba(127, 127, 127, .2); }
+.ns-phone .ns-back { position: absolute; z-index: 2; top: 10px; left: 12px; width: 38px; height: 38px; margin: 0; background: transparent; }
 .ns-phone .ns-title { text-align: center; }
 .ns-phone .ns-section { padding: 18px 28px 7px; color: #707579; font-size: 12.5px; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; }
 body.dark .ns-phone .ns-section, body.theme-green .ns-phone .ns-section, body.theme-amber .ns-phone .ns-section, body.theme-white .ns-phone .ns-section, body.theme-synth .ns-phone .ns-section { color: #8b97a3; }
 .ns-phone .ns-card { margin: 0 16px; overflow: hidden; border-radius: 14px; background: #fff; }
-body.dark .ns-phone .ns-card, body.theme-green .ns-phone .ns-card, body.theme-amber .ns-phone .ns-card, body.theme-white .ns-phone .ns-card, body.theme-synth .ns-phone .ns-card { background: #26323f; }
+body.dark .ns-phone .ns-card, body.theme-green .ns-phone .ns-card, body.theme-amber .ns-phone .ns-card, body.theme-white .ns-phone .ns-card, body.theme-synth .ns-phone .ns-card { background: rgba(255, 255, 255, .07); }
 .ns-phone .ns-card-gap { margin-top: 22px; }
 .ns-phone .ns-card:first-child { margin-top: 4px; }
 .ns-phone .ns-row { min-height: 60px; padding: 8px 14px 8px 16px; border-bottom: 1px solid rgba(127, 127, 127, .22); }
@@ -1315,7 +1315,7 @@ body.dark .ns-phone .ns-card, body.theme-green .ns-phone .ns-card, body.theme-am
 .ns-phone .ns-scroll > .ns-row, .ns-phone .ns-scroll > .ns-add { background: #fff; }
 body.dark .ns-phone .ns-scroll > .ns-row, body.dark .ns-phone .ns-scroll > .ns-add, body.theme-green .ns-phone .ns-scroll > .ns-row, body.theme-green .ns-phone .ns-scroll > .ns-add,
 body.theme-amber .ns-phone .ns-scroll > .ns-row, body.theme-amber .ns-phone .ns-scroll > .ns-add, body.theme-white .ns-phone .ns-scroll > .ns-row, body.theme-white .ns-phone .ns-scroll > .ns-add,
-body.theme-synth .ns-phone .ns-scroll > .ns-row, body.theme-synth .ns-phone .ns-scroll > .ns-add { background: #26323f; }
+body.theme-synth .ns-phone .ns-scroll > .ns-row, body.theme-synth .ns-phone .ns-scroll > .ns-add { background: rgba(255, 255, 255, .07); }
 .ns-phone .ns-band { background: transparent; height: 14px; }
 
 /* уведомление внутри приложения */
@@ -1331,3 +1331,16 @@ body.theme-synth .ns-phone .ns-scroll > .ns-row, body.theme-synth .ns-phone .ns-
 body.dark .ns-toast, body.theme-green .ns-toast, body.theme-amber .ns-toast, body.theme-white .ns-toast, body.theme-synth .ns-toast { background: #26323f; color: #f5f5f5; }
 body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-amber .ns-toast-text span, body.theme-white .ns-toast-text span, body.theme-synth .ns-toast-text span { color: #8b97a3; }
 @media (max-width: 700px) { .ns-toast { top: 8px; right: 8px; left: 8px; width: auto; max-width: none; } }
+/* окно настроек уведомлений: без внутренних полей карточки, шапка на месте, список прокручивается внутри окна */
+.modal-card.ns-host { padding: 0; overflow: hidden; }
+.modal-card.ns-host #modalContent > .ns { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex: 1 1 auto; flex: 1 1 auto; -webkit-flex-shrink: 1; flex-shrink: 1; min-height: 0; }
+.ns > .ns-head { -webkit-flex-shrink: 0; flex-shrink: 0; }
+.ns > .ns-scroll { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.modal-card.ns-host #modalContent > .ns > .ns-scroll { width: 100%; min-height: 0; }
+.ns-pc .ns-head { padding-right: 56px; }
+.ns-phone .ns-head { padding-right: 56px; }
+.ns-phone { border-radius: 16px; }
+.ns-scroll::-webkit-scrollbar { width: 6px; }
+.ns-scroll::-webkit-scrollbar-track { background: transparent; }
+.ns-scroll::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(127, 127, 127, .4); }
+@supports (scrollbar-width: thin) { .ns-scroll { scrollbar-width: thin; scrollbar-color: rgba(127, 127, 127, .45) transparent; } }
