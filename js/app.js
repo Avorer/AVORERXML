@@ -1207,6 +1207,7 @@
   // значки и разметка окон «⋮»; имена людей и групп всегда проходят через escapeHtml
   var ICONS = {
     refresh: "M21 12a9 9 0 11-3-6.7M21 4v5h-5",
+    sliders: "M4 7h9M17 7h3M4 17h3M11 17h9M13 5v4M7 15v4",
     invite: "M15 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM19 8v6M16 11h6",
     members: "M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM22 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75",
     leave: "M10 20H5a1 1 0 01-1-1V5a1 1 0 011-1h5M16 16l4-4-4-4M20 12H9",
@@ -3271,13 +3272,15 @@
     openModal('<h3>Приложение</h3><div class="section-title first">Темы</div>' + themesHtml() +
       (stickersAvailable ? '<div class="section-title">Чаты</div><div class="action-list">' + actionButton("stickerManageOpen", "modal-action", "sticker", "Управление стикерами") + '</div>' : '') +
       '<div class="section-title">Уведомления</div><div class="action-list">' + actionButton("notifyOpen", "modal-action", "bell", "Уведомления и звуки") + '</div>' +
-      (window.AvorerUpdate ? '<div class="section-title">Обновление</div><div class="action-list">' + actionButton("updateOpen", "modal-action upd-action", "refresh", "Проверить обновления") + '</div>' : '') +
+      (window.AvorerUpdate && window.AvorerUpdate.openAdvanced ? '<div class="section-title">Настройки</div><div class="action-list">' + actionButton("advancedOpen", "modal-action", "sliders", "Продвинутые настройки") + '</div>' : '') +
+      (window.AvorerUpdate ? '<div class="section-title">Версия и обновления</div><div class="action-list">' + actionButton("updateOpen", "modal-action upd-action", "refresh", "Версия и обновления") + '</div>' : '') +
       '<div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>');
     bindThemes();
     if (el("stickerManageOpen")) el("stickerManageOpen").onclick = function () { stickerManageModal(); };
     el("notifyOpen").onclick = function () {
       if (window.AvorerNotify) window.AvorerNotify.open(function () { appModal(); });
     };
+    if (el("advancedOpen")) el("advancedOpen").onclick = function () { window.AvorerUpdate.openAdvanced(function () { appModal(); }); };
     if (el("updateOpen")) {
       if (window.AvorerUpdate.hasNew()) el("updateOpen").insertAdjacentHTML("beforeend", '<i class="upd-dot" aria-label="Есть обновление"></i>');
       el("updateOpen").onclick = function () { window.AvorerUpdate.open(function () { appModal(); }); };
