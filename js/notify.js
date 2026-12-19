@@ -26,7 +26,7 @@
   // приложение для Android: системные уведомления показывает сама ОС
   function isNative() { return !!(window.AvorerNativePush && window.AvorerNativePush.isNative && window.AvorerNativePush.isNative()); }
   // звук уведомлений настраивается только в приложениях: в браузере и в «веб-приложении» им заведует система
-  function hasSoundSetting() { return isDesktopHost() || isNative(); }
+  function hasSoundSetting() { return isDesktopHost(); }
   function plural(n) {
     var m10 = n % 10, m100 = n % 100;
     if (m10 === 1 && m100 !== 11) return n + " исключение";
@@ -128,7 +128,7 @@
         '<div class="ns-card">' + master + '</div>' +
         section("Уведомления о сообщениях") + '<div class="ns-card">' + cats + '</div>' +
         section("Это устройство") + '<div class="ns-card">' + deviceRow + '</div>' + unsupported +
-        section("Уведомления в приложении") + '<div class="ns-card">' + soundRow + vibrateRow +
+        section("Настройки уведомлений") + '<div class="ns-card">' + soundRow + vibrateRow +
           row({ id: "nsText", cls: "ns-static", name: "Показывать текст", toggleHtml: toggle("nsTextToggle", s.showText ? "on" : "off", "Показывать текст") }) + '</div>' +
         '<div class="ns-card ns-card-gap">' + row({ id: "nsNames", cls: "ns-static", name: "Имена в уведомлениях", toggleHtml: toggle("nsNamesToggle", s.showName ? "on" : "off", "Имена в уведомлениях") }) + '</div>' +
         (desktop ? toastPosHtml() : '') + '</div>';
