@@ -1418,7 +1418,6 @@ body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-
 .upd-dot { display: inline-block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 10px; height: 10px; margin-left: auto; border-radius: 50%; background: #f23b3b; }
 .menu-item .upd-dot { position: absolute; top: 16px; right: 14px; margin: 0; }
 .modal-action .upd-dot { margin-left: auto; }
-.icon-button.has-upd { position: relative; }
 .icon-button.has-upd:after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #f23b3b; }
 /* окно подтверждения (askConfirm) */
 .cf-layer { z-index: 30; }
@@ -2329,7 +2328,6 @@ body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-
 .upd-dot { display: inline-block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 10px; height: 10px; margin-left: auto; border-radius: 50%; background: #f23b3b; }
 .menu-item .upd-dot { position: absolute; top: 16px; right: 14px; margin: 0; }
 .modal-action .upd-dot { margin-left: auto; }
-.icon-button.has-upd { position: relative; }
 .icon-button.has-upd:after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #f23b3b; }
 /* окно подтверждения (askConfirm) */
 .cf-layer { z-index: 30; }
