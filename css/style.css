@@ -1350,3 +1350,14 @@ body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-
 .modal-action .upd-dot { margin-left: auto; }
 .icon-button.has-upd { position: relative; }
 .icon-button.has-upd:after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #f23b3b; }
+/* окно подтверждения (askConfirm) */
+.cf-layer { z-index: 30; }
+.cf-card { max-width: 340px; padding: 22px 22px 18px; }
+.cf-text { margin: 0 0 18px; font-size: 16px; line-height: 22px; word-wrap: break-word; }
+.cf-buttons { display: -webkit-flex; display: flex; }
+.cf-buttons button { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 44px; margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 15px; font-weight: 600; background: transparent; }
+.cf-buttons .cf-cancel { margin-right: 10px; }
+.cf-buttons .cf-ok { border: 0; background: #3390ec; color: #fff; }
+.cf-buttons .cf-ok.cf-danger { background: #e53935; }
+.cf-buttons .cf-ok:active { opacity: .85; }
+.cf-buttons .cf-cancel:focus { outline: 0; border-color: #3390ec; }
