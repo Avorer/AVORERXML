@@ -373,6 +373,7 @@
     init: function (value) { options = value; },
     html: html, load: load, refresh: refresh, forget: forget, reset: reset,
     prepare: prepare, cropper: cropper, upload: upload, remove: remove,
-    has: function (login) { return !!html(login); }
+    has: function (login) { return !!html(login); },
+    url: function (login) { var key = keyOf(login); return cache.hasOwnProperty(key) ? cache[key].url : ""; }
   };
 }());
