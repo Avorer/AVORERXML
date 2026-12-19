@@ -23,6 +23,10 @@
     try { return !!(window.matchMedia && window.matchMedia("(max-width: 700px), (hover: none)").matches); } catch (e) { return false; }
   }
   function isDesktopHost() { return !!(window.chrome && window.chrome.webview && typeof window.chrome.webview.postMessage === "function"); }
+  // приложение для Android: системные уведомления показывает сама ОС
+  function isNative() { return !!(window.AvorerNativePush && window.AvorerNativePush.isNative && window.AvorerNativePush.isNative()); }
+  // звук уведомлений настраивается только в приложениях: в браузере и в «веб-приложении» им заведует система
+  function hasSoundSetting() { return isDesktopHost() || isNative(); }
   function plural(n) {
     var m10 = n % 10, m100 = n % 100;
     if (m10 === 1 && m100 !== 11) return n + " исключение";
@@ -108,13 +112,13 @@
     var deviceRow = deviceInfo && deviceInfo.status !== "unsupported" ? row({
       id: "nsDevice", iconName: "bell", iconClass: "c-blue", cls: "ns-static",
       name: phone ? "Уведомления на устройстве" : "Уведомления на рабочем столе",
-      sub: deviceInfo.status === "denied" ? "Заблокированы в браузере" : deviceInfo.status === "conflict" ? "Привязаны к другому аккаунту" : deviceInfo.status === "server-off" ? "Недоступны на сервере" : "",
+      sub: deviceInfo.status === "denied" ? (deviceInfo.native ? "Разрешение запрещено в настройках устройства" : "Заблокированы в браузере") : deviceInfo.status === "conflict" ? "Привязаны к другому аккаунту" : deviceInfo.status === "server-off" ? "Недоступны на сервере" : "",
       toggleHtml: toggle("nsDeviceToggle", deviceInfo.status === "on" ? "on" : "off", "Уведомления на устройстве")
     }) : "";
     var unsupported = deviceInfo && deviceInfo.status === "unsupported" ? '<div class="ns-hint">' + esc(api.unsupportedText(deviceInfo.reason)) + '</div>' : "";
     var flashRow = desktop ? row({ id: "nsFlash", iconName: "taskbar", cls: "ns-static", name: "Анимация иконки на панели задач", toggleHtml: toggle("nsFlashToggle", local.flash ? "on" : "off", "Анимация иконки на панели задач") }) : "";
-    var soundRow = row({ id: "nsSound", iconName: "speaker", iconClass: "c-green", cls: "ns-static", name: "Звук", toggleHtml: toggle("nsSoundToggle", local.sound ? "on" : "off", "Звук") });
-    var vibrateRow = phone && window.navigator && window.navigator.vibrate ? row({ id: "nsVibrate", iconName: "vibrate", iconClass: "c-purple", cls: "ns-static", name: "Вибрация", toggleHtml: toggle("nsVibrateToggle", local.vibrate ? "on" : "off", "Вибрация") }) : "";
+    var soundRow = hasSoundSetting() ? row({ id: "nsSound", iconName: "speaker", iconClass: "c-green", cls: "ns-static", name: "Звук", toggleHtml: toggle("nsSoundToggle", local.sound ? "on" : "off", "Звук") }) : "";
+    var vibrateRow = phone && !isNative() && window.navigator && window.navigator.vibrate ? row({ id: "nsVibrate", iconName: "vibrate", iconClass: "c-purple", cls: "ns-static", name: "Вибрация", toggleHtml: toggle("nsVibrateToggle", local.vibrate ? "on" : "off", "Вибрация") }) : "";
     var volume = '<div class="ns-volume"><div class="ns-vol-head"><span>Громкость</span><span id="nsVolLabel">' + local.volume + '%</span></div><input id="nsVolume" type="range" min="0" max="100" step="1" value="' + local.volume + '" aria-label="Громкость"></div>';
     var master = row({ id: "nsMaster", cls: "ns-static ns-master", name: "Показывать уведомления", sub: "На всех устройствах", toggleHtml: toggle("nsMasterToggle", masterMode(), "Показывать уведомления") });
     var cats = row({ id: "nsDm", link: true, iconName: "user", iconClass: "c-blue", name: "Личные чаты", sub: categorySub("dm"), toggleHtml: toggle("nsDmToggle", categoryMode("dm"), "Личные чаты"), chevron: phone }) +
@@ -127,13 +131,13 @@
         section("Уведомления в приложении") + '<div class="ns-card">' + soundRow + vibrateRow +
           row({ id: "nsText", cls: "ns-static", name: "Показывать текст", toggleHtml: toggle("nsTextToggle", s.showText ? "on" : "off", "Показывать текст") }) + '</div>' +
         '<div class="ns-card ns-card-gap">' + row({ id: "nsNames", cls: "ns-static", name: "Имена в уведомлениях", toggleHtml: toggle("nsNamesToggle", s.showName ? "on" : "off", "Имена в уведомлениях") }) + '</div>' +
-        '</div>';
+        (desktop ? toastPosHtml() : '') + '</div>';
     } else {
       html = head("Уведомления и звуки", back) + '<div class="ns-scroll sm-scroll">' + master + '<div class="ns-band"></div>' +
         section("Общие настройки") + deviceRow + unsupported + flashRow + soundRow +
-        '<div class="ns-section ns-section-vol">Громкость</div>' + volume.replace('<div class="ns-vol-head"><span>Громкость</span>', '<div class="ns-vol-head"><span></span>') +
+        (desktop ? '<div class="ns-section ns-section-vol">Громкость</div>' + volume.replace('<div class="ns-vol-head"><span>Громкость</span>', '<div class="ns-vol-head"><span></span>') : '') +
         '<div class="ns-band ns-band-dark">' + previewHtml() + '</div>' +
-        section("Уведомления из чатов") + cats + '</div>';
+        section("Уведомления из чатов") + cats + (desktop ? toastPosHtml() : '') + '</div>';
     }
     return wrap(html);
   }
@@ -160,7 +164,12 @@
     onToggle("nsGroupsToggle", function () { save(categoryOn("groups") ? { groups: false } : { groups: true, enabled: true }).then(again, fail); again(); });
     if (el("nsDm")) el("nsDm").onclick = function () { showCategory("dm", back); };
     if (el("nsGroups")) el("nsGroups").onclick = function () { showCategory("groups", back); };
-    onToggle("nsSoundToggle", function () { local.sound = !local.sound; saveLocal(); if (local.sound) playSound(true); again(); });
+    onToggle("nsSoundToggle", function () {
+      local.sound = !local.sound; saveLocal();
+      if (local.sound && isDesktopHost()) playSound(true);
+      if (isNative() && window.AvorerNativePush.syncSound) { try { window.AvorerNativePush.syncSound(!local.sound); } catch (e) {} }   // сервер выбирает «тихий» канал системных уведомлений
+      again();
+    });
     onToggle("nsVibrateToggle", function () { local.vibrate = !local.vibrate; saveLocal(); if (local.vibrate) vibrate(); again(); });
     onToggle("nsFlashToggle", function () { local.flash = !local.flash; saveLocal(); again(); });
     onToggle("nsTextToggle", function () { save({ showText: !state.settings.showText }).then(again, fail); again(); });
@@ -169,7 +178,8 @@
     if (el("nsChipText")) el("nsChipText").onclick = function () { save({ showText: !state.settings.showText }).then(again, fail); again(); };
     onToggle("nsDeviceToggle", function () {
       // вызов прямо в клике: так браузер разрешает показать запрос на уведомления
-      var action = deviceInfo.status === "on" ? window.AvorerPush.disable : window.AvorerPush.enable, promise;
+      var push = deviceInfo.native ? window.AvorerNativePush : window.AvorerPush;
+      var action = deviceInfo.status === "on" ? push.disable : push.enable, promise;
       try { promise = action(); } catch (e) { promise = Promise.reject(e); }
       promise.then(again, fail);
     });
@@ -183,6 +193,50 @@
       el("nsVolume").setAttribute("style", sliderStyle(local.volume));
     }
   }
+
+  /* ---------- приложение для компьютера: расположение и число окон уведомлений ---------- */
+  var toastPrefs = { corner: "br", count: 3 }, toastListening = false;
+  var CORNERS = ["tl", "tr", "bl", "br"];
+  function hostSend(data) { try { window.chrome.webview.postMessage(data); } catch (e) {} }
+  function cardHtml() { return '<span class="ns-mon-card"><i class="ns-mon-ava"></i><i class="ns-mon-l1"></i><i class="ns-mon-l2"></i><i class="ns-mon-dot"></i></span>'; }
+  function toastPosInner() {
+    var html = '<div class="ns-tp-title">Расположение на экране</div><div class="ns-mon"><div class="ns-mon-bezel"><div class="ns-mon-screen">', i, k, c, n, count = '';
+    for (i = 0; i < CORNERS.length; i++) {
+      c = CORNERS[i];
+      html += '<button type="button" class="ns-mon-c ns-mon-' + c + (c === toastPrefs.corner ? ' sel' : '') + '" data-corner="' + c + '" aria-label="Угол экрана">';
+      n = c === toastPrefs.corner ? toastPrefs.count : 1;
+      for (k = 0; k < n; k++) html += cardHtml();
+      html += '</button>';
+    }
+    html += '</div></div><div class="ns-mon-neck"></div><div class="ns-mon-foot"></div></div><div class="ns-tp-title">Количество уведомлений</div><div class="ns-cnt">';
+    for (i = 1; i <= 5; i++) count += '<button type="button" class="ns-cnt-b' + (i === toastPrefs.count ? ' on' : '') + '" data-count="' + i + '"><i></i><span>' + i + '</span></button>';
+    return html + count + '</div>';
+  }
+  function toastPosHtml() { return '<div id="nsToastPos" class="ns-tp">' + toastPosInner() + '</div>'; }
+  function bindToastPos() {
+    var box = el("nsToastPos"), nodes, i;
+    if (!box) return;
+    box.innerHTML = toastPosInner();
+    nodes = box.getElementsByTagName("button");
+    for (i = 0; i < nodes.length; i++) nodes[i].onclick = function () {
+      var corner = this.getAttribute("data-corner"), count = this.getAttribute("data-count");
+      if (corner) toastPrefs.corner = corner;
+      if (count) toastPrefs.count = Number(count);
+      hostSend({ type: "avorerxml-toast-settings-set", corner: toastPrefs.corner, count: toastPrefs.count });
+      bindToastPos();
+    };
+  }
+  function listenToastPrefs() {
+    if (toastListening || !isDesktopHost() || !window.chrome.webview.addEventListener) return;
+    toastListening = true;
+    window.chrome.webview.addEventListener("message", function (ev) {
+      var d = ev && ev.data;
+      if (!d || d.type !== "avorerxml-toast-settings") return;
+      if (CORNERS.indexOf(d.corner) >= 0) toastPrefs.corner = d.corner;
+      if (d.count >= 1 && d.count <= 5) toastPrefs.count = Math.round(d.count);
+      bindToastPos();
+    });
+  }
   function sliderStyle(v) { return "background-size: " + v + "% 100%;"; }
   function el(id) { return document.getElementById(id); }
   function text(node, value) { if (node) node.textContent = value; }
@@ -192,8 +246,10 @@
       api.openModal(mainPage(back, info));
       api.fitModal(true, "ns-host");
       bindMain(back, info);
+      if (isDesktopHost()) { listenToastPrefs(); bindToastPos(); hostSend({ type: "avorerxml-toast-settings-get" }); }
     }
-    var deviceInfoPromise = window.AvorerPush ? window.AvorerPush.state() : Promise.resolve({ status: "unsupported", reason: "no-push" });
+    var pushApi = isNative() ? window.AvorerNativePush : window.AvorerPush;
+    var deviceInfoPromise = pushApi ? pushApi.state() : Promise.resolve({ status: "unsupported", reason: "no-push" });
     Promise.all([load(false), deviceInfoPromise]).then(function (r) { paint(r[1]); }, function (e) {
       if (e && e.code === "auth") { api.signOut("Сессия завершена. Войдите снова."); return; }
       api.openModal(wrap(head("Уведомления", back) + '<div class="ns-scroll"><div class="ns-hint">Не удалось загрузить настройки. Проверьте соединение и откройте окно ещё раз.</div></div>'));
@@ -281,6 +337,7 @@
   // Новогодний сигнал: начало «Jingle Bells» колокольчиками (основной тон + неточные обертоны) и звон бубенцов саней
   function playSound(force) {
     var now = new Date().getTime(), ctx, volume = local.volume / 100;
+    if (!isDesktopHost()) return;   // в браузере и на телефоне звук у системных уведомлений
     if (!force && (!local.sound || now - lastSoundAt < 1600)) return;
     if (!volume) return;
     lastSoundAt = now;
@@ -356,10 +413,11 @@
     text = s.showText ? previewText(message) : "";
     var chatName = chat && chat.type === "group" ? chat.name : (data.chat && data.chat.type === "group" && data.chat.name ? data.chat.name : "");
     playSound(false);
-    if (local.vibrate && isPhone()) vibrate();
-    if (isDesktopHost() && (!ctx.windowActive)) {
-      return "desktop";   // окно скрыто или не в фокусе: системное уведомление покажет приложение
-    }
+    if (local.vibrate && isPhone() && !isNative()) vibrate();
+    // приложение для компьютера всегда показывает своё окно уведомления (в выбранном углу, с аватаркой), открыто приложение или свёрнуто в трей
+    if (isDesktopHost()) return "desktop";
+    // Android: системное уведомление уже показано ОС, второе внутри приложения не нужно
+    if (isNative()) return true;
     if (ctx.windowActive) toast({ chatId: message.chatId, name: s.showName ? (chatName || name) : "AXML", sub: s.showName && chatName ? name : "", text: text || "Новое сообщение", login: s.showName && !chatName ? message.from : "", group: !!chatName, chat: chat || data.chat, ai: !chatName && String(message.from).toLowerCase() === "axmlai" });
     return true;
   }
@@ -370,7 +428,8 @@
     return {
       messageId: message.id, chatId: message.chatId,
       sender: s.showName ? name : "", chatName: s.showName ? chatName : "",
-      text: s.showText ? previewText(message) : "", flash: local.flash
+      text: s.showText ? previewText(message) : "", flash: local.flash,
+      ai: !chatName && String(message.from).toLowerCase() === "axmlai"
     };
   }
 

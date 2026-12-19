@@ -374,6 +374,8 @@
     html: html, load: load, refresh: refresh, forget: forget, reset: reset,
     prepare: prepare, cropper: cropper, upload: upload, remove: remove,
     has: function (login) { return !!html(login); },
-    url: function (login) { var key = keyOf(login); return cache.hasOwnProperty(key) ? cache[key].url : ""; }
+    url: function (login) { var key = keyOf(login); return cache.hasOwnProperty(key) ? cache[key].url : ""; },
+    // запросить аватарку заранее (нужна для уведомления, пока в списке она ещё не показывалась)
+    ensure: function (login) { load(login); }
   };
 }());
