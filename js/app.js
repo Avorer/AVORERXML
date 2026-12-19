@@ -1018,6 +1018,28 @@
       if (done) done(false);
     });
   }
+  // Аватарка для системного уведомления: уже загруженная картинка (группы или собеседника) сжимается до 96×96 и уходит как data-URL
+  function notifyAvatar(item, from, done) {
+    var url = "", finished = false, image, timer;
+    function finish(value) { if (finished) return; finished = true; window.clearTimeout(timer); done(value || ""); }
+    try {
+      if (item && item.type === "group") { var entry = groupAvatars[String(item.chatId)]; url = entry && entry.path === item.avatarUrl ? entry.url : ""; }
+      else if (window.AvorerAvatars && window.AvorerAvatars.url) url = window.AvorerAvatars.url(from);
+    } catch (e) { url = ""; }
+    if (!url) { finish(""); return; }
+    timer = window.setTimeout(function () { finish(""); }, 1500);
+    image = new Image();
+    image.onload = function () {
+      try {
+        var canvas = document.createElement("canvas"), side = Math.min(image.width, image.height), ctx = canvas.getContext("2d");
+        canvas.width = canvas.height = 96;
+        ctx.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 96, 96);
+        finish(canvas.toDataURL("image/jpeg", 0.82));
+      } catch (e) { finish(""); }
+    };
+    image.onerror = function () { finish(""); };
+    image.src = url;
+  }
   // Новое сообщение: звук, уведомление внутри приложения или (в приложении для компьютера) системное — по настройкам уведомлений аккаунта
   function notifyDesktopMessage(data) {
     var message = data && data.message, item, i, active, viewing, result;
@@ -1029,7 +1051,10 @@
     try { result = window.AvorerNotify.incoming(data, { chatItem: item, viewing: viewing, windowActive: active }); } catch (e) { result = false; }
     if (result === "desktop" && window.AvorerPush) {
       // чат уже открыт, но окно скрыто или не в фокусе — системное уведомление всё равно нужно, поэтому здесь чат не исключаем
-      window.AvorerPush.notifyDesktop(window.AvorerNotify.desktopPayload(data, item));
+      var payload = window.AvorerNotify.desktopPayload(data, item);
+      if (payload.sender || payload.chatName) {
+        notifyAvatar(item, message.from, function (avatar) { if (avatar) payload.avatar = avatar; window.AvorerPush.notifyDesktop(payload); });
+      } else window.AvorerPush.notifyDesktop(payload);
     }
   }
 
@@ -1132,6 +1157,7 @@
   }
   // значки и разметка окон «⋮»; имена людей и групп всегда проходят через escapeHtml
   var ICONS = {
+    refresh: "M21 12a9 9 0 11-3-6.7M21 4v5h-5",
     invite: "M15 19v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM19 8v6M16 11h6",
     members: "M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM22 19v-1a4 4 0 00-3-3.87M16 3.13a3.5 3.5 0 010 6.75",
     leave: "M10 20H5a1 1 0 01-1-1V5a1 1 0 011-1h5M16 16l4-4-4-4M20 12H9",
@@ -3196,12 +3222,17 @@
     openModal('<h3>Приложение</h3><div class="section-title first">Темы</div>' + themesHtml() +
       (stickersAvailable ? '<div class="section-title">Чаты</div><div class="action-list">' + actionButton("stickerManageOpen", "modal-action", "sticker", "Управление стикерами") + '</div>' : '') +
       '<div class="section-title">Уведомления</div><div class="action-list">' + actionButton("notifyOpen", "modal-action", "bell", "Уведомления и звуки") + '</div>' +
+      (window.AvorerUpdate ? '<div class="section-title">Обновление</div><div class="action-list">' + actionButton("updateOpen", "modal-action upd-action", "refresh", "Проверить обновления") + '</div>' : '') +
       '<div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>');
     bindThemes();
     if (el("stickerManageOpen")) el("stickerManageOpen").onclick = function () { stickerManageModal(); };
     el("notifyOpen").onclick = function () {
       if (window.AvorerNotify) window.AvorerNotify.open(function () { appModal(); });
     };
+    if (el("updateOpen")) {
+      if (window.AvorerUpdate.hasNew()) el("updateOpen").insertAdjacentHTML("beforeend", '<i class="upd-dot" aria-label="Есть обновление"></i>');
+      el("updateOpen").onclick = function () { window.AvorerUpdate.open(function () { appModal(); }); };
+    }
     text(el("notifyMsg"), message || "");
   }
 
@@ -3739,6 +3770,17 @@
   el("appItem").innerHTML = icon("gear") + "<span>Приложение</span>";
   el("accountItem").innerHTML = icon("user") + "<span>Аккаунт</span>";
   el("appItem").onclick = function () { closeMenu(); appModal(); };
+  // красный кружок «есть обновление» (только в приложении для компьютера, где есть AvorerUpdate)
+  function paintUpdateDots() {
+    var on = !!(window.AvorerUpdate && window.AvorerUpdate.hasNew()), item = el("appItem"), dot = item.getElementsByClassName("upd-dot")[0];
+    el("menuButton").className = "icon-button" + (on ? " has-upd" : "");
+    if (on && !dot) item.insertAdjacentHTML("beforeend", '<i class="upd-dot"></i>');
+    if (!on && dot) item.removeChild(dot);
+  }
+  if (window.AvorerUpdate) {
+    window.AvorerUpdate.init({ openModal: function (html) { openModal(html); }, icon: icon, escapeHtml: escapeHtml, onChange: paintUpdateDots });
+    paintUpdateDots();
+  }
   el("accountItem").onclick = function () { closeMenu(); accountModal(); };
   el("messageInput").onkeydown = onMessageKey;
   el("messageInput").oninput = function () { fitInput(); reportTyping(); };

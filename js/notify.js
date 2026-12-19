@@ -94,7 +94,7 @@
 
   function previewHtml() {
     var s = state.settings, title = s.showName ? "Алиса" : "AXML", body = s.showText ? "Привет! Как дела? 😊" : "Новое сообщение";
-    return '<div class="ns-preview"><div class="ns-pv-card"><div class="ns-pv-av' + (s.showName ? '' : ' app') + '">' + (s.showName ? "А" : "AX") + '</div>' +
+    return '<div class="ns-preview"><div class="ns-pv-card"><div class="ns-pv-av' + (s.showName ? '' : ' ns-pv-brand') + '">' + (s.showName ? "А" : "AX") + '</div>' +
       '<div class="ns-pv-text"><b>' + esc(title) + '</b><span>' + esc(body) + '</span></div></div>' +
       '<div class="ns-chips">' + chip("nsChipName", s.showName, "Имя") + chip("nsChipText", s.showText, "Текст") + '</div></div>';
   }

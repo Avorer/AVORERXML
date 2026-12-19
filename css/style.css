@@ -1249,7 +1249,7 @@ body.theme-synth .sp-bi.on { color: #ff5fae; }
 /* образец уведомления и кнопки «Имя» / «Текст» */
 .ns-pv-card { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: -webkit-calc(100% - 40px); width: calc(100% - 40px); margin: 0 auto; padding: 12px 14px; border-radius: 10px; background: #fff; color: #17212b; -webkit-box-shadow: 0 1px 6px rgba(0, 0, 0, .2); box-shadow: 0 1px 6px rgba(0, 0, 0, .2); }
 .ns-pv-av { -webkit-flex-shrink: 0; flex-shrink: 0; width: 40px; height: 40px; margin: 0 12px 0 0; border-radius: 50%; background: #3390ec; color: #fff; font-size: 18px; font-weight: 600; line-height: 40px; text-align: center; }
-.ns-pv-av.app { font-size: 14px; background: #17212b; }
+.ns-pv-av.ns-pv-brand { font-size: 14px; background: #17212b; }
 .ns-pv-text { display: block; min-width: 0; }
 .ns-pv-text b, .ns-pv-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ns-pv-text b { font-size: 15px; }
@@ -1344,3 +1344,9 @@ body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-
 .ns-scroll::-webkit-scrollbar-track { background: transparent; }
 .ns-scroll::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(127, 127, 127, .4); }
 @supports (scrollbar-width: thin) { .ns-scroll { scrollbar-width: thin; scrollbar-color: rgba(127, 127, 127, .45) transparent; } }
+/* красный кружок «есть обновление» (приложение для компьютера) */
+.upd-dot { display: inline-block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 10px; height: 10px; margin-left: auto; border-radius: 50%; background: #f23b3b; }
+.menu-item .upd-dot { position: absolute; top: 16px; right: 14px; margin: 0; }
+.modal-action .upd-dot { margin-left: auto; }
+.icon-button.has-upd { position: relative; }
+.icon-button.has-upd:after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #f23b3b; }
