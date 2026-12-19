@@ -98,7 +98,7 @@
 
   function previewHtml() {
     var s = state.settings, title = s.showName ? "Алиса" : "AXML", body = s.showText ? "Привет! Как дела? 😊" : "Новое сообщение";
-    return '<div class="ns-preview"><div class="ns-pv-card"><div class="ns-pv-av' + (s.showName ? '' : ' ns-pv-brand') + '">' + (s.showName ? "А" : "AX") + '</div>' +
+    return '<div class="ns-preview"><div class="ns-pv-card"><div class="ns-pv-av' + (s.showName ? '' : ' ns-pv-brand') + '">' + (s.showName ? "А" : "") + '</div>' +
       '<div class="ns-pv-text"><b>' + esc(title) + '</b><span>' + esc(body) + '</span></div></div>' +
       '<div class="ns-chips">' + chip("nsChipName", s.showName, "Имя") + chip("nsChipText", s.showText, "Текст") + '</div></div>';
   }
@@ -437,7 +437,7 @@
   function toast(info) {
     var node = el("nsToast"), initial = esc(String(info.name || "A").charAt(0).toUpperCase());
     if (!node) { node = document.createElement("div"); node.id = "nsToast"; node.className = "ns-toast hidden"; document.body.appendChild(node); }
-    node.innerHTML = '<button class="ns-toast-body" type="button"><span class="avatar ns-toast-av' + (info.ai ? " system ai" : info.group ? " group" : "") + '"' + (info.login && !info.group && !info.ai ? api.avatarAttr(info.login) : "") + '>' + (info.ai ? api.icon("robot", 22) : info.group && info.chat ? (api.groupAvatar(info.chatId, info.chat.avatarUrl) || initial) : initial) + '</span>' +
+    node.innerHTML = '<button class="ns-toast-body" type="button"><span class="avatar ns-toast-av' + (info.ai ? " system ai" : info.group ? " group" : (!info.login ? " ns-toast-brand" : "")) + '"' + (info.login && !info.group && !info.ai ? api.avatarAttr(info.login) : "") + '>' + (info.ai ? api.icon("robot", 22) : info.group && info.chat ? (api.groupAvatar(info.chatId, info.chat.avatarUrl) || initial) : initial) + '</span>' +
       '<span class="ns-toast-text"><b>' + esc(info.name) + '</b>' + (info.sub ? '<i>' + esc(info.sub) + '</i>' : '') + '<span>' + esc(info.text) + '</span></span></button>' +
       '<button class="ns-toast-x" type="button" aria-label="Закрыть">×</button>';
     api.refreshAvatars(node);
