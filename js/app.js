@@ -1141,6 +1141,35 @@
   function openModal(html) { cleanupModal(); fitModal(false); groupSettingsPainter = null; stopResend(); closeMessageMenu(); modalSerial += 1; modalView = ""; el("modalContent").innerHTML = html; show(el("modalLayer")); }
   function closeModal() { cleanupModal(); groupSettingsPainter = null; stopResend(); modalSerial += 1; modalView = ""; hide(el("modalLayer")); scheduleRead(); }
   // крестик: на окне вступления это отказ от приглашения
+  // Окно подтверждения в стиле AXML вместо системного confirm(): поверх открытого окна, Esc — отмена, Enter — подтвердить
+  function askConfirm(message, okLabel, onOk, danger) {
+    var layer = document.createElement("div"), card, okButton, cancelButton, closed = false;
+    function close(result) {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", onKey, true);
+      if (layer.parentNode) layer.parentNode.removeChild(layer);
+      if (result) onOk();
+    }
+    function onKey(event) {
+      var key = event.key || event.keyIdentifier;
+      if (key === "Escape" || key === "Esc") { event.preventDefault(); event.stopPropagation(); close(false); }
+      else if (key === "Enter" && document.activeElement !== cancelButton) { event.preventDefault(); event.stopPropagation(); close(true); }
+    }
+    layer.className = "modal-layer cf-layer";
+    layer.innerHTML = '<div class="modal-card cf-card" role="alertdialog" aria-modal="true"><div class="cf-text"></div><div class="cf-buttons"><button class="outline-button cf-cancel" type="button">Отмена</button><button class="primary-button cf-ok' + (danger === false ? '' : ' cf-danger') + '" type="button"></button></div></div>';
+    card = layer.firstChild;
+    text(card.getElementsByClassName("cf-text")[0], message);
+    okButton = card.getElementsByClassName("cf-ok")[0];
+    cancelButton = card.getElementsByClassName("cf-cancel")[0];
+    text(okButton, okLabel || "Да");
+    okButton.onclick = function () { close(true); };
+    cancelButton.onclick = function () { close(false); };
+    layer.onclick = function (event) { if (event.target === layer) close(false); };
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(layer);
+    try { cancelButton.focus(); } catch (e) {}
+  }
   function userCloseModal() { if (modalView === "join") forgetInvite(); closeModal(); }
   function newChatModal() {
     openModal('<h3>Новый диалог</h3><label>Логин пользователя</label><input id="newUserLogin" type="text" autocapitalize="none" spellcheck="false"><button id="startDm" class="primary-button full" type="button">Открыть личный чат</button><button id="createGroupOpen" class="modal-action" type="button">＋ Создать группу</button>');
@@ -1247,14 +1276,14 @@
       el("showMembers").onclick = function () { membersModal(currentChat.id); };
       if (el("groupSettings")) el("groupSettings").onclick = function () { closeModal(); groupSettingsModal(); };
       if (el("showInvites")) el("showInvites").onclick = function () { invitesModal(currentChat.id); };
-      el("leaveGroup").onclick = function () {
-        if (!window.confirm("Покинуть эту группу?")) return;
+      el("leaveGroup").onclick = function leaveGroupAsk(e, ok) {
+        if (!ok) { askConfirm("Покинуть эту группу?", "Покинуть", function () { leaveGroupAsk(null, true); }); return; }
         request("leave", { chatId: currentChat.id }).then(function () { closeModal(); closeChat(); refreshLists(); }).catch(showError);
       };
     } else {
-      el("deleteDialog").onclick = function () {
+      el("deleteDialog").onclick = function deleteDialogAsk(e, ok) {
         var id = currentChat.id;
-        if (!window.confirm("Удалить переписку у вас и собеседника? Все сообщения будут удалены без возможности восстановления.")) return;
+        if (!ok) { askConfirm("Удалить переписку у вас и собеседника? Все сообщения будут удалены без возможности восстановления.", "Удалить", function () { deleteDialogAsk(null, true); }); return; }
         request("deleteDm", { chatId: id }).then(function () {
           closeModal();
           closeChat();
@@ -1418,8 +1447,8 @@
       showError(e);
     });
   }
-  function confirmKickMember(login) {
-    if (!window.confirm("Удалить " + login + " из группы?")) return;
+  function confirmKickMember(login, ok) {
+    if (!ok) { askConfirm("Удалить " + login + " из группы?", "Удалить", function () { confirmKickMember(login, true); }); return; }
     var id = membersChatId;
     if (!id) return;
     request("removeGroupMember", { chatId: id, login: login }).then(function () {
@@ -1431,10 +1460,10 @@
       showError(e);
     });
   }
-  function startTransferOwnership(login) {
+  function startTransferOwnership(login, ok) {
     var id = membersChatId;
     if (!id) return;
-    if (!window.confirm("Передать права владельца группе «" + currentChat.name + "» участнику " + login + "?")) return;
+    if (!ok) { askConfirm("Передать права владельца группе «" + currentChat.name + "» участнику " + login + "?", "Передать", function () { startTransferOwnership(login, true); }, false); return; }
     request("transferGroupOwnership", { chatId: id, login: login }).then(function () {
       flash("Владелец группы: " + login);
       if ((modalView === "members" || modalView === "groupSettings") && membersChatId === id) loadMembers();
@@ -1642,8 +1671,8 @@
         showError(e);
       });
     };
-    if (el("groupAvatarRemove")) el("groupAvatarRemove").onclick = function () {
-      if (!window.confirm("Удалить аватарку группы?")) return;
+    if (el("groupAvatarRemove")) el("groupAvatarRemove").onclick = function removeGroupAvatarAsk(e, ok) {
+      if (!ok) { askConfirm("Удалить аватарку группы?", "Удалить", function () { removeGroupAvatarAsk(null, true); }); return; }
       text(el("groupAvatarError"), "");
       setAvatarUploading(true);
       text(el("groupAvatarUploading"), "Удаляем…");
@@ -2065,9 +2094,9 @@
     return false;
   }
   function canForwardFromCurrent() { return !!currentChat && currentChat.type !== "info"; }
-  function deleteOwnMessage(message) {
+  function deleteOwnMessage(message, ok) {
     if (!currentChat || !message || !isMine(message) || currentChat.type === "info") return;
-    if (!window.confirm("Удалить сообщение у всех участников чата? Восстановить его будет нельзя.")) return;
+    if (!ok) { askConfirm("Удалить сообщение у всех участников чата? Восстановить его будет нельзя.", "Удалить", function () { deleteOwnMessage(message, true); }); return; }
     var chatId = currentChat.id, id = message.id;
     function gone() { if (currentChat && currentChat.id === chatId) removeMessages([id]); refreshLists(); }
     request("deleteMessage", { chatId: chatId, messageId: id }).then(gone).catch(function (e) {
@@ -2576,8 +2605,8 @@
       revokeInvite(chatId, Number(this.getAttribute("data-id")), this.getAttribute("data-created"), this);
     };
   }
-  function revokeInvite(chatId, inviteId, createdAt, button) {
-    if (!window.confirm("Отозвать ссылку? По ней больше нельзя будет вступить в группу.")) return;
+  function revokeInvite(chatId, inviteId, createdAt, button, ok) {
+    if (!ok) { askConfirm("Отозвать ссылку? По ней больше нельзя будет вступить в группу.", "Отозвать", function () { revokeInvite(chatId, inviteId, createdAt, button, true); }); return; }
     var serial = modalSerial;
     button.disabled = true;
     request("revokeInvite", { chatId: chatId, inviteId: inviteId }).then(function () {
@@ -3305,9 +3334,10 @@
       try { blob = crop.blob(); } catch (e) { status("", "Не удалось обрезать изображение. Выберите другое."); return; }
       run(function () { return avatars.upload(login, blob); }, "Загружаем…", "Аватарка установлена");
     };
-    el("avatarDelete").onclick = function () {
+    el("avatarDelete").onclick = function deleteMyAvatarAsk(e, ok) {
       var login = myLogin;
-      if (busy || !window.confirm("Удалить аватарку?")) return;
+      if (busy) return;
+      if (!ok) { askConfirm("Удалить аватарку?", "Удалить", function () { deleteMyAvatarAsk(null, true); }); return; }
       run(function () { return avatars.remove(login); }, "Удаляем…", "Аватарка удалена");
     };
   }
