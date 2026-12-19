@@ -212,6 +212,7 @@
   }
   function avatarOf(item) {
     var initial = esc(String(item.name || "?").charAt(0).toUpperCase());
+    if (item.isAi || String(item.name) === "ИИ Асистент" || String(item.login || "").toLowerCase() === "axmlai") return '<div class="avatar system ai ns-av">' + api.icon("robot", 22) + '</div>';
     if (item.type === "group") return '<div class="avatar group ns-av">' + (api.groupAvatar(item.chatId, item.avatarUrl) || initial) + '</div>';
     return '<div class="avatar ns-av"' + api.avatarAttr(item.name) + '>' + initial + '</div>';
   }
@@ -359,7 +360,7 @@
     if (isDesktopHost() && (!ctx.windowActive)) {
       return "desktop";   // окно скрыто или не в фокусе: системное уведомление покажет приложение
     }
-    if (ctx.windowActive) toast({ chatId: message.chatId, name: s.showName ? (chatName || name) : "AXML", sub: s.showName && chatName ? name : "", text: text || "Новое сообщение", login: s.showName && !chatName ? message.from : "", group: !!chatName, chat: chat || data.chat });
+    if (ctx.windowActive) toast({ chatId: message.chatId, name: s.showName ? (chatName || name) : "AXML", sub: s.showName && chatName ? name : "", text: text || "Новое сообщение", login: s.showName && !chatName ? message.from : "", group: !!chatName, chat: chat || data.chat, ai: !chatName && String(message.from).toLowerCase() === "axmlai" });
     return true;
   }
   // данные для системного уведомления приложения для Windows: имя/название и текст по настройкам
@@ -377,7 +378,7 @@
   function toast(info) {
     var node = el("nsToast"), initial = esc(String(info.name || "A").charAt(0).toUpperCase());
     if (!node) { node = document.createElement("div"); node.id = "nsToast"; node.className = "ns-toast hidden"; document.body.appendChild(node); }
-    node.innerHTML = '<button class="ns-toast-body" type="button"><span class="avatar ns-toast-av' + (info.group ? " group" : "") + '"' + (info.login && !info.group ? api.avatarAttr(info.login) : "") + '>' + (info.group && info.chat ? (api.groupAvatar(info.chatId, info.chat.avatarUrl) || initial) : initial) + '</span>' +
+    node.innerHTML = '<button class="ns-toast-body" type="button"><span class="avatar ns-toast-av' + (info.ai ? " system ai" : info.group ? " group" : "") + '"' + (info.login && !info.group && !info.ai ? api.avatarAttr(info.login) : "") + '>' + (info.ai ? api.icon("robot", 22) : info.group && info.chat ? (api.groupAvatar(info.chatId, info.chat.avatarUrl) || initial) : initial) + '</span>' +
       '<span class="ns-toast-text"><b>' + esc(info.name) + '</b>' + (info.sub ? '<i>' + esc(info.sub) + '</i>' : '') + '<span>' + esc(info.text) + '</span></span></button>' +
       '<button class="ns-toast-x" type="button" aria-label="Закрыть">×</button>';
     api.refreshAvatars(node);

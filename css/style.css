@@ -190,17 +190,17 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 .role-badge.owner { color: #c98a06; }
 .role-badge.admin { color: #3388e0; }
 .role-badge.moderator { color: #7d6ae8; }
-body.dark .role-badge.owner, body.theme-green .role-badge.owner, body.theme-amber .role-badge.owner, body.theme-white .role-badge.owner, body.theme-synth .role-badge.owner { color: #f2bd45; }
-body.dark .role-badge.admin, body.theme-green .role-badge.admin, body.theme-amber .role-badge.admin, body.theme-white .role-badge.admin, body.theme-synth .role-badge.admin { color: #6cb4f5; }
-body.dark .role-badge.moderator, body.theme-green .role-badge.moderator, body.theme-amber .role-badge.moderator, body.theme-white .role-badge.moderator, body.theme-synth .role-badge.moderator { color: #aa9cf7; }
+body.dark .role-badge.owner, body.theme-green .role-badge.owner, body.theme-amber .role-badge.owner, body.theme-white .role-badge.owner, body.theme-synth .role-badge.owner, body.theme-newyear .role-badge.owner { color: #f2bd45; }
+body.dark .role-badge.admin, body.theme-green .role-badge.admin, body.theme-amber .role-badge.admin, body.theme-white .role-badge.admin, body.theme-synth .role-badge.admin, body.theme-newyear .role-badge.admin { color: #6cb4f5; }
+body.dark .role-badge.moderator, body.theme-green .role-badge.moderator, body.theme-amber .role-badge.moderator, body.theme-white .role-badge.moderator, body.theme-synth .role-badge.moderator, body.theme-newyear .role-badge.moderator { color: #aa9cf7; }
 /* значок роли на строке чата в списке: круглая плашка с иконкой */
 .chat-admin-badge { position: absolute; top: 9px; right: 9px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 20px; height: 20px; border: 1px solid rgba(51, 144, 236, .4); border-radius: 50%; background: rgba(51, 144, 236, .15); color: #3388e0; }
 .chat-admin-badge svg { display: block; stroke-width: 2.2; }
 .chat-admin-badge.owner { border-color: rgba(224, 160, 20, .5); background: rgba(240, 180, 40, .2); color: #c98a06; }
 .chat-admin-badge.moderator { border-color: rgba(138, 120, 240, .5); background: rgba(138, 120, 240, .18); color: #7d6ae8; }
-body.dark .chat-admin-badge.owner, body.theme-green .chat-admin-badge.owner, body.theme-amber .chat-admin-badge.owner, body.theme-white .chat-admin-badge.owner, body.theme-synth .chat-admin-badge.owner { color: #f2bd45; }
-body.dark .chat-admin-badge.admin, body.theme-green .chat-admin-badge.admin, body.theme-amber .chat-admin-badge.admin, body.theme-white .chat-admin-badge.admin, body.theme-synth .chat-admin-badge.admin { color: #6cb4f5; }
-body.dark .chat-admin-badge.moderator, body.theme-green .chat-admin-badge.moderator, body.theme-amber .chat-admin-badge.moderator, body.theme-white .chat-admin-badge.moderator, body.theme-synth .chat-admin-badge.moderator { color: #aa9cf7; }
+body.dark .chat-admin-badge.owner, body.theme-green .chat-admin-badge.owner, body.theme-amber .chat-admin-badge.owner, body.theme-white .chat-admin-badge.owner, body.theme-synth .chat-admin-badge.owner, body.theme-newyear .chat-admin-badge.owner { color: #f2bd45; }
+body.dark .chat-admin-badge.admin, body.theme-green .chat-admin-badge.admin, body.theme-amber .chat-admin-badge.admin, body.theme-white .chat-admin-badge.admin, body.theme-synth .chat-admin-badge.admin, body.theme-newyear .chat-admin-badge.admin { color: #6cb4f5; }
+body.dark .chat-admin-badge.moderator, body.theme-green .chat-admin-badge.moderator, body.theme-amber .chat-admin-badge.moderator, body.theme-white .chat-admin-badge.moderator, body.theme-synth .chat-admin-badge.moderator, body.theme-newyear .chat-admin-badge.moderator { color: #aa9cf7; }
 .chat-item.selected .chat-admin-badge { border-color: rgba(255, 255, 255, .55); background: #fff; }
 .chat-item.selected .chat-admin-badge.admin { color: #23689e; }
 .chat-item.selected .chat-admin-badge.owner { color: #b07a05; }
@@ -241,7 +241,7 @@ body.dark .chat-admin-badge.moderator, body.theme-green .chat-admin-badge.modera
 .admins-only-hint { margin-top: 6px; font-size: 13px; color: #707579; }
 .read-only-notice { position: absolute; right: 0; bottom: 0; left: 0; height: 62px; padding: 14px 18px; border-top: 1px solid #dadce0; background: inherit; color: inherit; text-align: center; font-size: 14px; }
 .chat-avatar-clickable, .chat-title-clickable { cursor: pointer; }
-body.dark .read-only-notice, body.theme-green .read-only-notice, body.theme-amber .read-only-notice, body.theme-white .read-only-notice, body.theme-synth .read-only-notice { border-color: #31343a; }
+body.dark .read-only-notice, body.theme-green .read-only-notice, body.theme-amber .read-only-notice, body.theme-white .read-only-notice, body.theme-synth .read-only-notice, body.theme-newyear .read-only-notice { border-color: #31343a; }
 /* ---------- отметки прочтения ---------- */
 .receipt svg { display: inline-block; margin: 0 0 0 4px; vertical-align: -1px; }
 .receipt.read { color: #2f9de0; }
@@ -261,7 +261,8 @@ body.theme-green .message a { color: #4cf08a; }
 body.theme-amber .message a { color: #ffb000; }
 body.theme-white .message a { color: #ffffff; }
 body.theme-synth .message a { color: #ff5fae; }
-body.theme-green .message.mine a, body.theme-amber .message.mine a, body.theme-white .message.mine a, body.theme-synth .message.mine a { color: inherit; }
+body.theme-newyear .message a { color: #ff4d62; }
+body.theme-green .message.mine a, body.theme-amber .message.mine a, body.theme-white .message.mine a, body.theme-synth .message.mine a, body.theme-newyear .message.mine a { color: inherit; }
 
 /* ---------- меню сообщения ---------- */
 .message-menu-backdrop { pointer-events: none; position: fixed; z-index: 14; top: 0; right: 0; bottom: 0; left: 0; cursor: pointer; }
@@ -349,6 +350,7 @@ body.dark .chat-item.selected body.dark .receipt.read { color: #6ab3f3; }
 .swatch-amber { background: #ffb000; border-color: #130d04; -webkit-box-shadow: 0 0 0 1px #707579; box-shadow: 0 0 0 1px #707579; }
 .swatch-white { background: #ffffff; border-color: #101113; -webkit-box-shadow: 0 0 0 1px #707579; box-shadow: 0 0 0 1px #707579; }
 .swatch-synth { background: #ff5fae; border-color: #12041f; -webkit-box-shadow: 0 0 0 1px #707579; box-shadow: 0 0 0 1px #707579; }
+.swatch-newyear { background: -webkit-linear-gradient(135deg, #ff4d62 0%, #ff4d62 50%, #3ecf6e 50%, #3ecf6e 100%); background: linear-gradient(135deg, #ff4d62 0%, #ff4d62 50%, #3ecf6e 50%, #3ecf6e 100%); border-color: #0a1a2f; -webkit-box-shadow: 0 0 0 1px #707579; box-shadow: 0 0 0 1px #707579; }
 .check { position: absolute; top: 0; bottom: 0; right: 12px; height: 20px; margin: auto; line-height: 20px; visibility: hidden; color: #3390ec; }
 .menu-item.active .check { visibility: visible; }
 .logout-button { display: block; width: 100%; height: 48px; margin-top: 10px; border: 0; border-radius: 10px; background: #e53935; color: #fff; font-weight: 700; }
@@ -475,40 +477,75 @@ body.theme-white .message.menu-target { -webkit-box-shadow: 0 0 0 2px #8cc8ff; b
 
 /* ---------- тема synth (цвета из AVORERXM) ---------- */
 body.theme-synth, body.theme-synth .login-screen, body.theme-synth .chat-panel { background: #12041f; color: #ecd9ff; }
+body.theme-newyear, body.theme-newyear .login-screen, body.theme-newyear .chat-panel { background: #0a1a2f; color: #e8f1ff; }
 body.theme-synth .sidebar, body.theme-synth .side-footer, body.theme-synth .chat-header, body.theme-synth .composer, body.theme-synth .modal-card, body.theme-synth .menu, body.theme-synth .auth-switch { background: #200a35; color: #ecd9ff; }
+body.theme-newyear .sidebar, body.theme-newyear .side-footer, body.theme-newyear .chat-header, body.theme-newyear .composer, body.theme-newyear .modal-card, body.theme-newyear .menu, body.theme-newyear .auth-switch { background: #112641; color: #e8f1ff; }
 body.theme-synth .sidebar, body.theme-synth .side-tabs, body.theme-synth .side-footer, body.theme-synth .chat-header, body.theme-synth .composer, body.theme-synth .modal-action, body.theme-synth .member-line, body.theme-synth .menu { border-color: #3d1a5e; }
+body.theme-newyear .sidebar, body.theme-newyear .side-tabs, body.theme-newyear .side-footer, body.theme-newyear .chat-header, body.theme-newyear .composer, body.theme-newyear .modal-action, body.theme-newyear .member-line, body.theme-newyear .menu { border-color: #1f3d63; }
 body.theme-synth input, body.theme-synth .composer textarea, body.theme-synth .login-card input, body.theme-synth .modal-card input, body.theme-synth .modal-card select { background: #12041f; color: #ecd9ff; border-color: #3d1a5e; }
+body.theme-newyear input, body.theme-newyear .composer textarea, body.theme-newyear .login-card input, body.theme-newyear .modal-card input, body.theme-newyear .modal-card select { background: #0a1a2f; color: #e8f1ff; border-color: #1f3d63; }
 body.theme-synth .login-card input:focus, body.theme-synth .modal-card input:focus, body.theme-synth .search-wrap input:focus, body.theme-synth .composer textarea:focus { border-color: #ff5fae; -webkit-box-shadow: none; box-shadow: none; }
+body.theme-newyear .login-card input:focus, body.theme-newyear .modal-card input:focus, body.theme-newyear .search-wrap input:focus, body.theme-newyear .composer textarea:focus { border-color: #ff4d62; -webkit-box-shadow: none; box-shadow: none; }
 body.theme-synth .modal-action, body.theme-synth .icon-button, body.theme-synth .chat-title, body.theme-synth .modal-card h3 { color: #ecd9ff; }
+body.theme-newyear .modal-action, body.theme-newyear .icon-button, body.theme-newyear .chat-title, body.theme-newyear .modal-card h3 { color: #e8f1ff; }
 body.theme-synth .muted, body.theme-synth .login-foot, body.theme-synth .chat-item-preview, body.theme-synth .chat-subtitle, body.theme-synth .side-footer, body.theme-synth .tab, body.theme-synth .auth-mode, body.theme-synth .menu-title, body.theme-synth .modal-card label, body.theme-synth .login-card label, body.theme-synth .message-time, body.theme-synth .message.mine .message-time { color: #a483c4; }
+body.theme-newyear .muted, body.theme-newyear .login-foot, body.theme-newyear .chat-item-preview, body.theme-newyear .chat-subtitle, body.theme-newyear .side-footer, body.theme-newyear .tab, body.theme-newyear .auth-mode, body.theme-newyear .menu-title, body.theme-newyear .modal-card label, body.theme-newyear .login-card label, body.theme-newyear .message-time, body.theme-newyear .message.mine .message-time { color: #8fb0d6; }
 body.theme-synth .tab.active { color: #ff5fae; border-bottom-color: #ff5fae; }
+body.theme-newyear .tab.active { color: #ff4d62; border-bottom-color: #ff4d62; }
 body.theme-synth .check { color: #ff5fae; }
+body.theme-newyear .check { color: #ff4d62; }
 body.theme-synth .menu-item:active, body.theme-synth .mm-views:active, body.theme-synth .mm-action:active { background: #3d1a5e; }
+body.theme-newyear .menu-item:active, body.theme-newyear .mm-views:active, body.theme-newyear .mm-action:active { background: #1f3d63; }
 @media (hover: hover) { body.theme-synth .menu-item:hover, body.theme-synth .mm-views:hover, body.theme-synth .mm-action:hover { background: #3d1a5e; } }
+@media (hover: hover) { body.theme-newyear .menu-item:hover, body.theme-newyear .mm-views:hover, body.theme-newyear .mm-action:hover { background: #1f3d63; } }
 body.theme-synth .menu-item.active, body.theme-synth .menu-item.active:hover, body.theme-synth .menu-item.active:active { background: #46183e; color: #ecd9ff; }
+body.theme-newyear .menu-item.active, body.theme-newyear .menu-item.active:hover, body.theme-newyear .menu-item.active:active { background: #1c3a5e; color: #e8f1ff; }
 body.theme-synth .menu-item.active .check, body.theme-synth .menu-item.active.with-icon svg { color: #ff5fae; }
+body.theme-newyear .menu-item.active .check, body.theme-newyear .menu-item.active.with-icon svg { color: #ff4d62; }
 body.theme-synth .mm-chat { color: #ff5fae; background: rgba(255, 95, 174, .14); }
+body.theme-newyear .mm-chat { color: #ff4d62; background: rgba(255, 77, 98, .14); }
 body.theme-synth .copy-area { background: #12041f; border-color: #3d1a5e; color: #ecd9ff; }
+body.theme-newyear .copy-area { background: #0a1a2f; border-color: #1f3d63; color: #e8f1ff; }
 body.theme-synth .menu-item.with-icon svg { color: #ff5fae; }
+body.theme-newyear .menu-item.with-icon svg { color: #ff4d62; }
 body.theme-synth .ok-text { color: #ff5fae; }
+body.theme-newyear .ok-text { color: #ff4d62; }
 body.theme-synth .modal-action svg { color: #ff5fae; }
+body.theme-newyear .modal-action svg { color: #ff4d62; }
 body.theme-synth .action-list { border-color: #3d1a5e; }
+body.theme-newyear .action-list { border-color: #1f3d63; }
 body.theme-synth .message-author { color: #ffb347; }
+body.theme-newyear .message-author { color: #ffd166; }
 body.theme-synth .auth-mode.active { background: #3d1a5e; color: #ff5fae; }
+body.theme-newyear .auth-mode.active { background: #1f3d63; color: #ff4d62; }
 body.theme-synth .primary-button, body.theme-synth .send-button, body.theme-synth .fab, body.theme-synth .unread-badge, body.theme-synth .brand-mark { background: #ff5fae; color: #12041f; }
+body.theme-newyear .primary-button, body.theme-newyear .send-button, body.theme-newyear .fab, body.theme-newyear .unread-badge, body.theme-newyear .brand-mark { background: #ff4d62; color: #0a1a2f; }
 @media (hover: hover) { body.theme-synth .chat-item:active { background: #3d1a5e; } }
+@media (hover: hover) { body.theme-newyear .chat-item:active { background: #1f3d63; } }
 body.theme-synth .chat-item.pressed { background: #3d1a5e; }
+body.theme-newyear .chat-item.pressed { background: #1f3d63; }
 @media (hover: hover) { body.theme-synth .chat-item:hover { background: #3d1a5e; } }
+@media (hover: hover) { body.theme-newyear .chat-item:hover { background: #1f3d63; } }
 body.theme-synth .chat-item.selected { background: #46183e; color: #ecd9ff; }
+body.theme-newyear .chat-item.selected { background: #1c3a5e; color: #e8f1ff; }
 body.theme-synth .chat-item.selected .chat-item-preview { color: #ecd9ff; }
+body.theme-newyear .chat-item.selected .chat-item-preview { color: #e8f1ff; }
 body.theme-synth .chat-item:not([data-id]) { background: transparent; }
+body.theme-newyear .chat-item:not([data-id]) { background: transparent; }
 body.theme-synth .message { background: #200a35; color: #ecd9ff; }
+body.theme-newyear .message { background: #112641; color: #e8f1ff; }
 body.theme-synth .message.mine { background: #46183e; }
+body.theme-newyear .message.mine { background: #7a2438; }
 body.theme-synth .message-menu, body.theme-synth .member-action-menu { background: #200a35; border-color: #3d1a5e; color: #ecd9ff; }
+body.theme-newyear .message-menu, body.theme-newyear .member-action-menu { background: #112641; border-color: #1f3d63; color: #e8f1ff; }
 body.theme-synth .search-wrap input:focus { background: #12041f; color: #ecd9ff; }
+body.theme-newyear .search-wrap input:focus { background: #0a1a2f; color: #e8f1ff; }
 body.theme-synth body.theme-synth .receipt.read { color: #ff5fae; }
+body.theme-newyear body.theme-newyear .receipt.read { color: #ff4d62; }
 body.theme-synth .member-chat { color: #ff5fae; background: rgba(255,95,174, .14); }
+body.theme-newyear .member-chat { color: #ff4d62; background: rgba(255,77,98, .14); }
 body.theme-synth .message.menu-target { -webkit-box-shadow: 0 0 0 2px #ff5fae; box-shadow: 0 0 0 2px #ff5fae; }
+body.theme-newyear .message.menu-target { -webkit-box-shadow: 0 0 0 2px #ff4d62; box-shadow: 0 0 0 2px #ff4d62; }
 
 /* ---------- планшет в портрете (iPad 2/3: 768px) ---------- */
 @media (min-width: 700px) and (max-width: 900px) {
@@ -566,7 +603,9 @@ body.theme-amber .login-screen::-webkit-scrollbar-thumb:hover, body.theme-amber 
 body.theme-white .login-screen::-webkit-scrollbar-thumb, body.theme-white .chat-list::-webkit-scrollbar-thumb, body.theme-white .message-area::-webkit-scrollbar-thumb, body.theme-white .modal-layer::-webkit-scrollbar-thumb, body.theme-white .message-menu::-webkit-scrollbar-thumb, body.theme-white .mm-readers::-webkit-scrollbar-thumb, body.theme-white .sp-view::-webkit-scrollbar-thumb, body.theme-white .forward-list::-webkit-scrollbar-thumb, body.theme-white .sm-scroll::-webkit-scrollbar-thumb, body.theme-white .mm-react-grid::-webkit-scrollbar-thumb, body.theme-white .menu::-webkit-scrollbar-thumb, body.theme-white textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(255, 255, 255, .30); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
 body.theme-white .login-screen::-webkit-scrollbar-thumb:hover, body.theme-white .chat-list::-webkit-scrollbar-thumb:hover, body.theme-white .message-area::-webkit-scrollbar-thumb:hover, body.theme-white .modal-layer::-webkit-scrollbar-thumb:hover, body.theme-white .message-menu::-webkit-scrollbar-thumb:hover, body.theme-white .mm-readers::-webkit-scrollbar-thumb:hover, body.theme-white .sp-view::-webkit-scrollbar-thumb:hover, body.theme-white .forward-list::-webkit-scrollbar-thumb:hover, body.theme-white .sm-scroll::-webkit-scrollbar-thumb:hover, body.theme-white .mm-react-grid::-webkit-scrollbar-thumb:hover, body.theme-white .menu::-webkit-scrollbar-thumb:hover, body.theme-white textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .55); -webkit-background-clip: padding-box; background-clip: padding-box; }
 body.theme-synth .login-screen::-webkit-scrollbar-thumb, body.theme-synth .chat-list::-webkit-scrollbar-thumb, body.theme-synth .message-area::-webkit-scrollbar-thumb, body.theme-synth .modal-layer::-webkit-scrollbar-thumb, body.theme-synth .message-menu::-webkit-scrollbar-thumb, body.theme-synth .mm-readers::-webkit-scrollbar-thumb, body.theme-synth .sp-view::-webkit-scrollbar-thumb, body.theme-synth .forward-list::-webkit-scrollbar-thumb, body.theme-synth .sm-scroll::-webkit-scrollbar-thumb, body.theme-synth .mm-react-grid::-webkit-scrollbar-thumb, body.theme-synth .menu::-webkit-scrollbar-thumb, body.theme-synth textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(255, 95, 174, .42); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
+body.theme-newyear .login-screen::-webkit-scrollbar-thumb, body.theme-newyear .chat-list::-webkit-scrollbar-thumb, body.theme-newyear .message-area::-webkit-scrollbar-thumb, body.theme-newyear .modal-layer::-webkit-scrollbar-thumb, body.theme-newyear .message-menu::-webkit-scrollbar-thumb, body.theme-newyear .mm-readers::-webkit-scrollbar-thumb, body.theme-newyear .sp-view::-webkit-scrollbar-thumb, body.theme-newyear .forward-list::-webkit-scrollbar-thumb, body.theme-newyear .sm-scroll::-webkit-scrollbar-thumb, body.theme-newyear .mm-react-grid::-webkit-scrollbar-thumb, body.theme-newyear .menu::-webkit-scrollbar-thumb, body.theme-newyear textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(255, 77, 98, .42); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
 body.theme-synth .login-screen::-webkit-scrollbar-thumb:hover, body.theme-synth .chat-list::-webkit-scrollbar-thumb:hover, body.theme-synth .message-area::-webkit-scrollbar-thumb:hover, body.theme-synth .modal-layer::-webkit-scrollbar-thumb:hover, body.theme-synth .message-menu::-webkit-scrollbar-thumb:hover, body.theme-synth .mm-readers::-webkit-scrollbar-thumb:hover, body.theme-synth .sp-view::-webkit-scrollbar-thumb:hover, body.theme-synth .forward-list::-webkit-scrollbar-thumb:hover, body.theme-synth .sm-scroll::-webkit-scrollbar-thumb:hover, body.theme-synth .mm-react-grid::-webkit-scrollbar-thumb:hover, body.theme-synth .menu::-webkit-scrollbar-thumb:hover, body.theme-synth textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 95, 174, .70); -webkit-background-clip: padding-box; background-clip: padding-box; }
+body.theme-newyear .login-screen::-webkit-scrollbar-thumb:hover, body.theme-newyear .chat-list::-webkit-scrollbar-thumb:hover, body.theme-newyear .message-area::-webkit-scrollbar-thumb:hover, body.theme-newyear .modal-layer::-webkit-scrollbar-thumb:hover, body.theme-newyear .message-menu::-webkit-scrollbar-thumb:hover, body.theme-newyear .mm-readers::-webkit-scrollbar-thumb:hover, body.theme-newyear .sp-view::-webkit-scrollbar-thumb:hover, body.theme-newyear .forward-list::-webkit-scrollbar-thumb:hover, body.theme-newyear .sm-scroll::-webkit-scrollbar-thumb:hover, body.theme-newyear .mm-react-grid::-webkit-scrollbar-thumb:hover, body.theme-newyear .menu::-webkit-scrollbar-thumb:hover, body.theme-newyear textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 77, 98, .70); -webkit-background-clip: padding-box; background-clip: padding-box; }
 /* Firefox (тонкая полоса); остальные браузеры берут правила выше */
 @supports (-moz-appearance: none) {
   .login-screen, .chat-list, .message-area, .modal-layer, .message-menu, .mm-readers, .sp-view, .forward-list, .sm-scroll, .mm-react-grid, .menu, textarea { scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, .28) transparent; }
@@ -575,6 +614,7 @@ body.theme-synth .login-screen::-webkit-scrollbar-thumb:hover, body.theme-synth 
   body.theme-amber .login-screen, body.theme-amber .chat-list, body.theme-amber .message-area, body.theme-amber .modal-layer, body.theme-amber .message-menu, body.theme-amber .mm-readers, body.theme-amber .sp-view, body.theme-amber .forward-list, body.theme-amber .sm-scroll, body.theme-amber .mm-react-grid, body.theme-amber .menu, body.theme-amber textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 176, 0, .38) transparent; }
   body.theme-white .login-screen, body.theme-white .chat-list, body.theme-white .message-area, body.theme-white .modal-layer, body.theme-white .message-menu, body.theme-white .mm-readers, body.theme-white .sp-view, body.theme-white .forward-list, body.theme-white .sm-scroll, body.theme-white .mm-react-grid, body.theme-white .menu, body.theme-white textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .30) transparent; }
   body.theme-synth .login-screen, body.theme-synth .chat-list, body.theme-synth .message-area, body.theme-synth .modal-layer, body.theme-synth .message-menu, body.theme-synth .mm-readers, body.theme-synth .sp-view, body.theme-synth .forward-list, body.theme-synth .sm-scroll, body.theme-synth .mm-react-grid, body.theme-synth .menu, body.theme-synth textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 95, 174, .42) transparent; }
+  body.theme-newyear .login-screen, body.theme-newyear .chat-list, body.theme-newyear .message-area, body.theme-newyear .modal-layer, body.theme-newyear .message-menu, body.theme-newyear .mm-readers, body.theme-newyear .sp-view, body.theme-newyear .forward-list, body.theme-newyear .sm-scroll, body.theme-newyear .mm-react-grid, body.theme-newyear .menu, body.theme-newyear textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 77, 98, .42) transparent; }
 }
 
 /* Кружок присутствия на нижнем правом краю аватара, наполовину заходит на него (как в Telegram).
@@ -613,11 +653,17 @@ body.theme-white .chat-item.pressed .presence-dot { border-color: #31343a; }
 @media (hover: hover) { body.theme-white .chat-item:hover .presence-dot { border-color: #31343a; } }
 body.theme-white .chat-item.selected .presence-dot { border-color: #454547; }
 body.theme-synth .presence-dot { border-color: #200a35; background: #ff5fae; }
+body.theme-newyear .presence-dot { border-color: #112641; background: #ff4d62; }
 body.theme-synth .presence-dot.offline { background: #6e4d8f; }
+body.theme-newyear .presence-dot.offline { background: #4f6d93; }
 @media (hover: hover) { body.theme-synth .chat-item:active .presence-dot { border-color: #3d1a5e; } }
+@media (hover: hover) { body.theme-newyear .chat-item:active .presence-dot { border-color: #1f3d63; } }
 body.theme-synth .chat-item.pressed .presence-dot { border-color: #3d1a5e; }
+body.theme-newyear .chat-item.pressed .presence-dot { border-color: #1f3d63; }
 @media (hover: hover) { body.theme-synth .chat-item:hover .presence-dot { border-color: #3d1a5e; } }
+@media (hover: hover) { body.theme-newyear .chat-item:hover .presence-dot { border-color: #1f3d63; } }
 body.theme-synth .chat-item.selected .presence-dot { border-color: #46183e; }
+body.theme-newyear .chat-item.selected .presence-dot { border-color: #1c3a5e; }
 /* email: код подтверждения */
 .code-input { text-align: center; letter-spacing: 6px; font-size: 22px; }
 .login-card .plain-button { margin-top: 6px; }
@@ -656,7 +702,8 @@ body.theme-green .theme-list .menu-item { border-color: #24302a; }
 body.theme-amber .theme-list .menu-item { border-color: #3a2b12; }
 body.theme-white .theme-list .menu-item { border-color: #31343a; }
 body.theme-synth .theme-list .menu-item { border-color: #3d1a5e; }
-.theme-list .menu-item.active, body.dark .theme-list .menu-item.active, body.theme-green .theme-list .menu-item.active, body.theme-amber .theme-list .menu-item.active, body.theme-white .theme-list .menu-item.active, body.theme-synth .theme-list .menu-item.active { border-color: transparent; }
+body.theme-newyear .theme-list .menu-item { border-color: #1f3d63; }
+.theme-list .menu-item.active, body.dark .theme-list .menu-item.active, body.theme-green .theme-list .menu-item.active, body.theme-amber .theme-list .menu-item.active, body.theme-white .theme-list .menu-item.active, body.theme-synth .theme-list .menu-item.active, body.theme-newyear .theme-list .menu-item.active { border-color: transparent; }
 
 /* выпадающий список тем */
 .theme-toggle { height: 46px; padding: 0 40px 0 14px; border: 1px solid #e6e8ea; }
@@ -667,6 +714,7 @@ body.theme-green .theme-toggle { border-color: #24302a; }
 body.theme-amber .theme-toggle { border-color: #3a2b12; }
 body.theme-white .theme-toggle { border-color: #31343a; }
 body.theme-synth .theme-toggle { border-color: #3d1a5e; }
+body.theme-newyear .theme-toggle { border-color: #1f3d63; }
 
 
 /* «Включить» и «Отключить» уведомления: одна геометрия, различается только цвет */
@@ -688,7 +736,9 @@ body.theme-amber .notify-on svg { color: #ffb000; }
 body.theme-white .notify-on { border-color: #31343a; color: #dfe2e6; }
 body.theme-white .notify-on svg { color: #ffffff; }
 body.theme-synth .notify-on { border-color: #3d1a5e; color: #ecd9ff; }
+body.theme-newyear .notify-on { border-color: #1f3d63; color: #e8f1ff; }
 body.theme-synth .notify-on svg { color: #ff5fae; }
+body.theme-newyear .notify-on svg { color: #ff4d62; }
 
 
 /* ---------- смайлы (без CSS Grid, переменных и gap — для iOS 9 / iPad 2 и 3) ---------- */
@@ -720,13 +770,14 @@ body.theme-synth .notify-on svg { color: #ff5fae; }
 .sp-erase svg { position: absolute; top: 50%; left: 50%; margin: -13px 0 0 -13px; }
 @media (hover: hover) { .emoji-cell:hover, .sp-tile:hover { background: rgba(128, 128, 128, .22); } .sp-seg:hover { background: rgba(128, 128, 128, .18); } }
 .emoji-cell:active, .sp-tile:active { background: rgba(128, 128, 128, .25); }
-body.dark .sp-pill, body.theme-green .sp-pill, body.theme-amber .sp-pill, body.theme-white .sp-pill, body.theme-synth .sp-pill, body.dark .sp-erase, body.theme-green .sp-erase, body.theme-amber .sp-erase, body.theme-white .sp-erase, body.theme-synth .sp-erase { background: rgba(38, 44, 52, .94); }
-body.dark .sp-seg, body.theme-green .sp-seg, body.theme-amber .sp-seg, body.theme-white .sp-seg, body.theme-synth .sp-seg, body.dark .sp-erase, body.theme-green .sp-erase, body.theme-amber .sp-erase, body.theme-white .sp-erase, body.theme-synth .sp-erase { color: #f1f3f5; }
+body.dark .sp-pill, body.theme-green .sp-pill, body.theme-amber .sp-pill, body.theme-white .sp-pill, body.theme-synth .sp-pill, body.dark .sp-erase, body.theme-green .sp-erase, body.theme-amber .sp-erase, body.theme-white .sp-erase, body.theme-synth .sp-erase, body.theme-newyear .sp-pill, body.theme-newyear .sp-erase { background: rgba(38, 44, 52, .94); }
+body.dark .sp-seg, body.theme-green .sp-seg, body.theme-amber .sp-seg, body.theme-white .sp-seg, body.theme-synth .sp-seg, body.dark .sp-erase, body.theme-green .sp-erase, body.theme-amber .sp-erase, body.theme-white .sp-erase, body.theme-synth .sp-erase, body.theme-newyear .sp-seg, body.theme-newyear .sp-erase { color: #f1f3f5; }
 body.dark .emoji-panel { background: #17212b; border-color: #0e1621; }
 body.theme-green .emoji-panel { background: #151b17; border-color: #24302a; }
 body.theme-amber .emoji-panel { background: #20170a; border-color: #3a2b12; }
 body.theme-white .emoji-panel { background: #1b1d20; border-color: #31343a; }
 body.theme-synth .emoji-panel { background: #200a35; border-color: #3d1a5e; }
+body.theme-newyear .emoji-panel { background: #112641; border-color: #1f3d63; }
 
 /* ---------- цвет подсказки в поле ввода задан явно ---------- */
 .composer textarea::-webkit-input-placeholder { color: #8d969c; opacity: 1; }
@@ -750,9 +801,13 @@ body.theme-white .composer textarea::-moz-placeholder { color: #7a7f87; opacity:
 body.theme-white .composer textarea:-ms-input-placeholder { color: #7a7f87; opacity: 1; }
 body.theme-white .composer textarea::placeholder { color: #7a7f87; opacity: 1; }
 body.theme-synth .composer textarea::-webkit-input-placeholder { color: #8a6aa8; opacity: 1; }
+body.theme-newyear .composer textarea::-webkit-input-placeholder { color: #6f8cb0; opacity: 1; }
 body.theme-synth .composer textarea::-moz-placeholder { color: #8a6aa8; opacity: 1; }
+body.theme-newyear .composer textarea::-moz-placeholder { color: #6f8cb0; opacity: 1; }
 body.theme-synth .composer textarea:-ms-input-placeholder { color: #8a6aa8; opacity: 1; }
+body.theme-newyear .composer textarea:-ms-input-placeholder { color: #6f8cb0; opacity: 1; }
 body.theme-synth .composer textarea::placeholder { color: #8a6aa8; opacity: 1; }
+body.theme-newyear .composer textarea::placeholder { color: #6f8cb0; opacity: 1; }
 
 /* ---------- системные чаты (Инфо канал, Избранные) и пересылка ---------- */
 .avatar.system, .chat-item[data-type="info"] .avatar, .chat-item[data-type="favorites"] .avatar { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
@@ -813,10 +868,12 @@ body.theme-green .attach-button { color: #cfe8d6; }
 body.theme-amber .attach-button { color: #ffdfa6; }
 body.theme-white .attach-button { color: #dfe2e6; }
 body.theme-synth .attach-button { color: #ecd9ff; }
+body.theme-newyear .attach-button { color: #e8f1ff; }
 body.theme-green .attach-menu { background: #151b17; border-color: #24302a; }
 body.theme-amber .attach-menu { background: #20170a; border-color: #3a2b12; }
 body.theme-white .attach-menu { background: #1b1d20; border-color: #31343a; }
 body.theme-synth .attach-menu { background: #200a35; border-color: #3d1a5e; }
+body.theme-newyear .attach-menu { background: #112641; border-color: #1f3d63; }
 
 /* полоса выбранных файлов над полем ввода: её высота (76px) учитывается в fitInput() */
 .attach-strip { max-width: 740px; height: 76px; margin: 0 auto; padding: 4px 0 8px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; -webkit-overflow-scrolling: touch; }
@@ -883,6 +940,7 @@ body.theme-green .chat-panel.has-chat { background: #0b0f0c; }
 body.theme-amber .chat-panel.has-chat { background: #130d04; }
 body.theme-white .chat-panel.has-chat { background: #101113; }
 body.theme-synth .chat-panel.has-chat { background: #12041f; }
+body.theme-newyear .chat-panel.has-chat { background: #0a1a2f; }
 @supports ((-webkit-mask-image: url(x.svg)) or (mask-image: url(x.svg))) {
   body .chat-panel.has-chat:before {
     content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
@@ -897,6 +955,7 @@ body.theme-synth .chat-panel.has-chat { background: #12041f; }
   body.theme-amber .chat-panel.has-chat:before { background-color: #ffb000; opacity: .21; }
   body.theme-white .chat-panel.has-chat:before { background-color: #ffffff; opacity: .15; }
   body.theme-synth .chat-panel.has-chat:before { background-color: #ff5fae; opacity: .21; }
+  body.theme-newyear .chat-panel.has-chat:before { background-color: #ff4d62; opacity: .21; }
 }
 /* Сообщения на фоне-картинке: плотнее и светлее, с тонкой рамкой и тенью, чтобы не терялись */
 body .chat-panel.has-chat .message:not(.menu-target) { -webkit-box-shadow: 0 1px 4px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .13); box-shadow: 0 1px 4px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .13); }
@@ -911,7 +970,9 @@ body.theme-amber .chat-panel.has-chat .message.mine { background: #6b4a06; }
 body.theme-white .chat-panel.has-chat .message { background: #2a2d31; }
 body.theme-white .chat-panel.has-chat .message.mine { background: #5c5c5f; }
 body.theme-synth .chat-panel.has-chat .message { background: #36104f; }
+body.theme-newyear .chat-panel.has-chat .message { background: #173456; }
 body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
+body.theme-newyear .chat-panel.has-chat .message.mine { background: #8c2a3f; }
 /* ПК: сообщения растягиваются на всю ширину чата — чужие слева, свои справа, а не кучей в центре */
 .messages { max-width: none; }
 @media (min-width: 1200px) {
@@ -967,7 +1028,7 @@ body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
 /* Окно «Сохранить в галерею» (телефон) */
 .save-sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; background: rgba(0, 0, 0, .55); }
 .save-sheet-card { position: absolute; right: 12px; bottom: 12px; left: 12px; padding: 16px; border-radius: 16px; background: #fff; color: #17212b; text-align: center; -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, .35); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
-body.dark .save-sheet-card, body.theme-green .save-sheet-card, body.theme-amber .save-sheet-card, body.theme-white .save-sheet-card, body.theme-synth .save-sheet-card { background: #1c2430; color: #e6edf5; }
+body.dark .save-sheet-card, body.theme-green .save-sheet-card, body.theme-amber .save-sheet-card, body.theme-white .save-sheet-card, body.theme-synth .save-sheet-card, body.theme-newyear .save-sheet-card { background: #1c2430; color: #e6edf5; }
 .save-sheet-text { margin-bottom: 14px; font-size: 15px; line-height: 20px; }
 .save-sheet-go, .save-sheet-cancel { display: block; width: 100%; margin: 0; padding: 13px 10px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 600; -webkit-appearance: none; appearance: none; }
 .save-sheet-go { background: #3390ec; color: #fff; }
@@ -992,15 +1053,15 @@ body.dark .save-sheet-card, body.theme-green .save-sheet-card, body.theme-amber 
 .message.flash-hit { -webkit-animation: flash-hit 1.4s ease-out; animation: flash-hit 1.4s ease-out; }
 @-webkit-keyframes flash-hit { 0% { -webkit-filter: brightness(1.35); } 100% { -webkit-filter: none; } }
 @keyframes flash-hit { 0% { filter: brightness(1.35); } 100% { filter: none; } }
-body.dark .reply-quote-name, body.theme-green .reply-quote-name, body.theme-amber .reply-quote-name, body.theme-white .reply-quote-name, body.theme-synth .reply-quote-name, body.dark .reply-bar-name, body.theme-green .reply-bar-name, body.theme-amber .reply-bar-name, body.theme-white .reply-bar-name, body.theme-synth .reply-bar-name { color: #6cb4f5; }
-body.dark .message.mine .reply-quote-name, body.theme-green .message.mine .reply-quote-name, body.theme-amber .message.mine .reply-quote-name, body.theme-white .message.mine .reply-quote-name, body.theme-synth .message.mine .reply-quote-name { color: #8fd68c; }
+body.dark .reply-quote-name, body.theme-green .reply-quote-name, body.theme-amber .reply-quote-name, body.theme-white .reply-quote-name, body.theme-synth .reply-quote-name, body.dark .reply-bar-name, body.theme-green .reply-bar-name, body.theme-amber .reply-bar-name, body.theme-white .reply-bar-name, body.theme-synth .reply-bar-name, body.theme-newyear .reply-quote-name, body.theme-newyear .reply-bar-name { color: #6cb4f5; }
+body.dark .message.mine .reply-quote-name, body.theme-green .message.mine .reply-quote-name, body.theme-amber .message.mine .reply-quote-name, body.theme-white .message.mine .reply-quote-name, body.theme-synth .message.mine .reply-quote-name, body.theme-newyear .message.mine .reply-quote-name { color: #8fd68c; }
 
 /* Несколько вложений: каждое в своих пропорциях друг под другом */
 .has-media .att-grid + .att-grid { margin-top: -3px; }
 
 /* «печатает…» с бегущими точками, как в Telegram */
 .chat-subtitle.is-typing, .chat-item-preview.is-typing { color: #3390ec; }
-body.dark .chat-subtitle.is-typing, body.dark .chat-item-preview.is-typing, body.theme-green .chat-subtitle.is-typing, body.theme-green .chat-item-preview.is-typing, body.theme-amber .chat-subtitle.is-typing, body.theme-amber .chat-item-preview.is-typing, body.theme-white .chat-subtitle.is-typing, body.theme-white .chat-item-preview.is-typing, body.theme-synth .chat-subtitle.is-typing, body.theme-synth .chat-item-preview.is-typing { color: #6cb4f5; }
+body.dark .chat-subtitle.is-typing, body.dark .chat-item-preview.is-typing, body.theme-green .chat-subtitle.is-typing, body.theme-green .chat-item-preview.is-typing, body.theme-amber .chat-subtitle.is-typing, body.theme-amber .chat-item-preview.is-typing, body.theme-white .chat-subtitle.is-typing, body.theme-white .chat-item-preview.is-typing, body.theme-synth .chat-subtitle.is-typing, body.theme-synth .chat-item-preview.is-typing, body.theme-newyear .chat-subtitle.is-typing, body.theme-newyear .chat-item-preview.is-typing { color: #6cb4f5; }
 .typing-dots { display: inline-block; margin-left: 3px; white-space: nowrap; }
 .typing-dots i { display: inline-block; width: 4px; height: 4px; margin-left: 2px; border-radius: 50%; background: currentColor; vertical-align: middle; opacity: .35; -webkit-animation: typing-dot 1.2s infinite ease-in-out; animation: typing-dot 1.2s infinite ease-in-out; }
 .typing-dots i:nth-child(2) { -webkit-animation-delay: .2s; animation-delay: .2s; }
@@ -1011,7 +1072,7 @@ body.dark .chat-subtitle.is-typing, body.dark .chat-item-preview.is-typing, body
 /* Доступность ИИ-ассистента в шапке чата */
 .chat-subtitle.ai-online { color: #3cb454; }
 .chat-subtitle.ai-offline { color: #8b9aa8; }
-body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, body.theme-amber .chat-subtitle.ai-online, body.theme-white .chat-subtitle.ai-online, body.theme-synth .chat-subtitle.ai-online { color: #5fd070; }
+body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, body.theme-amber .chat-subtitle.ai-online, body.theme-white .chat-subtitle.ai-online, body.theme-synth .chat-subtitle.ai-online, body.theme-newyear .chat-subtitle.ai-online { color: #5fd070; }
 
 /* Реакции: смайлы под сообщением (до трёх человек — аватарки, больше — число) */
 .reactions { margin: 5px -2px 1px; font-size: 0; }
@@ -1099,6 +1160,7 @@ body.theme-green .sm-pack { border-color: #24302a; }
 body.theme-amber .sm-pack { border-color: #3a2b12; }
 body.theme-white .sm-pack { border-color: #31343a; }
 body.theme-synth .sm-pack { border-color: #3d1a5e; }
+body.theme-newyear .sm-pack { border-color: #1f3d63; }
 
 /* панель стикеров: режимы (телефон / всплывающее окно / боковая колонка), вкладки и полоса паков */
 .tab-s .sp-emoji, .tab-e .sp-stickers { display: none; }
@@ -1175,7 +1237,9 @@ body.theme-amber .notify-accent svg { color: #1a1200; }
 body.theme-white .notify-accent { background: #ffffff; color: #111316; border-color: #cfd3d8; }
 body.theme-white .notify-accent svg { color: #111316; }
 body.theme-synth .notify-accent { background: #ff5fae; color: #2a0620; border-color: #d63f8e; }
+body.theme-newyear .notify-accent { background: #ff4d62; color: #2a0610; border-color: #c93347; }
 body.theme-synth .notify-accent svg { color: #2a0620; }
+body.theme-newyear .notify-accent svg { color: #2a0610; }
 .sm-one { width: 150px; margin: 6px auto 14px; }
 .sm-one .sp-tile { width: 100%; }
 /* вкладки, полоса паков: цвет акцента темы */
@@ -1186,12 +1250,15 @@ body.theme-amber .sp-bi.on { color: #ffb000; }
 body.theme-white .sp-tab.on { color: #ffffff; border-bottom-color: #ffffff; }
 body.theme-white .sp-bi.on { color: #ffffff; }
 body.theme-synth .sp-tab.on { color: #ff5fae; border-bottom-color: #ff5fae; }
+body.theme-newyear .sp-tab.on { color: #ff4d62; border-bottom-color: #ff4d62; }
 body.theme-synth .sp-bi.on { color: #ff5fae; }
+body.theme-newyear .sp-bi.on { color: #ff4d62; }
 @media (hover: hover) {
   body.theme-green .sp-bi:hover { color: #4cf08a; }
   body.theme-amber .sp-bi:hover { color: #ffb000; }
   body.theme-white .sp-bi:hover { color: #ffffff; }
   body.theme-synth .sp-bi:hover { color: #ff5fae; }
+  body.theme-newyear .sp-bi:hover { color: #ff4d62; }
 }
 /* увеличение стикера при удержании в меню */
 .sp-tile, .sm-tile, .sm-ex { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -1277,12 +1344,14 @@ body.theme-green .ns-section, body.theme-green .ns-add, body.theme-green .ns-add
 body.theme-amber .ns-section, body.theme-amber .ns-add, body.theme-amber .ns-add .ns-ico, body.theme-amber .ns-remove { color: #ffb000; }
 body.theme-white .ns-section, body.theme-white .ns-add, body.theme-white .ns-add .ns-ico, body.theme-white .ns-remove { color: #ffffff; }
 body.theme-synth .ns-section, body.theme-synth .ns-add, body.theme-synth .ns-add .ns-ico, body.theme-synth .ns-remove { color: #ff5fae; }
-body.dark .ns, body.theme-green .ns, body.theme-amber .ns, body.theme-white .ns, body.theme-synth .ns { color: #f5f5f5; }
+body.theme-newyear .ns-section, body.theme-newyear .ns-add, body.theme-newyear .ns-add .ns-ico, body.theme-newyear .ns-remove { color: #ff4d62; }
+body.dark .ns, body.theme-green .ns, body.theme-amber .ns, body.theme-white .ns, body.theme-synth .ns, body.theme-newyear .ns { color: #f5f5f5; }
 body.dark .ns-sub, body.dark .ns-hint, body.dark .ns-ico, body.dark .ns-back, body.theme-green .ns-sub, body.theme-green .ns-hint, body.theme-green .ns-ico, body.theme-green .ns-back,
 body.theme-amber .ns-sub, body.theme-amber .ns-hint, body.theme-amber .ns-ico, body.theme-amber .ns-back, body.theme-white .ns-sub, body.theme-white .ns-hint, body.theme-white .ns-ico, body.theme-white .ns-back,
 body.theme-synth .ns-sub, body.theme-synth .ns-hint, body.theme-synth .ns-ico, body.theme-synth .ns-back { color: #8b97a3; }
-body.dark .ns-pv-card, body.theme-green .ns-pv-card, body.theme-amber .ns-pv-card, body.theme-white .ns-pv-card, body.theme-synth .ns-pv-card { background: rgba(255, 255, 255, .09); color: #f5f5f5; }
-body.dark .ns-pv-text span, body.theme-green .ns-pv-text span, body.theme-amber .ns-pv-text span, body.theme-white .ns-pv-text span, body.theme-synth .ns-pv-text span { color: #8b97a3; }
+body.theme-newyear .ns-sub, body.theme-newyear .ns-hint, body.theme-newyear .ns-ico, body.theme-newyear .ns-back { color: #8b97a3; }
+body.dark .ns-pv-card, body.theme-green .ns-pv-card, body.theme-amber .ns-pv-card, body.theme-white .ns-pv-card, body.theme-synth .ns-pv-card, body.theme-newyear .ns-pv-card { background: rgba(255, 255, 255, .09); color: #f5f5f5; }
+body.dark .ns-pv-text span, body.theme-green .ns-pv-text span, body.theme-amber .ns-pv-text span, body.theme-white .ns-pv-text span, body.theme-synth .ns-pv-text span, body.theme-newyear .ns-pv-text span { color: #8b97a3; }
 
 /* телефон: карточки со скруглением, цветные значки, ряд-ссылка с тумблером и стрелкой */
 .ns-phone { padding: 0 0 8px; background: rgba(127, 127, 127, .12); }
@@ -1290,9 +1359,9 @@ body.dark .ns-pv-text span, body.theme-green .ns-pv-text span, body.theme-amber 
 .ns-phone .ns-back { position: absolute; z-index: 2; top: 10px; left: 12px; width: 38px; height: 38px; margin: 0; background: transparent; }
 .ns-phone .ns-title { text-align: center; }
 .ns-phone .ns-section { padding: 18px 28px 7px; color: #707579; font-size: 12.5px; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; }
-body.dark .ns-phone .ns-section, body.theme-green .ns-phone .ns-section, body.theme-amber .ns-phone .ns-section, body.theme-white .ns-phone .ns-section, body.theme-synth .ns-phone .ns-section { color: #8b97a3; }
+body.dark .ns-phone .ns-section, body.theme-green .ns-phone .ns-section, body.theme-amber .ns-phone .ns-section, body.theme-white .ns-phone .ns-section, body.theme-synth .ns-phone .ns-section, body.theme-newyear .ns-phone .ns-section { color: #8b97a3; }
 .ns-phone .ns-card { margin: 0 16px; overflow: hidden; border-radius: 14px; background: #fff; }
-body.dark .ns-phone .ns-card, body.theme-green .ns-phone .ns-card, body.theme-amber .ns-phone .ns-card, body.theme-white .ns-phone .ns-card, body.theme-synth .ns-phone .ns-card { background: rgba(255, 255, 255, .07); }
+body.dark .ns-phone .ns-card, body.theme-green .ns-phone .ns-card, body.theme-amber .ns-phone .ns-card, body.theme-white .ns-phone .ns-card, body.theme-synth .ns-phone .ns-card, body.theme-newyear .ns-phone .ns-card { background: rgba(255, 255, 255, .07); }
 .ns-phone .ns-card-gap { margin-top: 22px; }
 .ns-phone .ns-card:first-child { margin-top: 4px; }
 .ns-phone .ns-row { min-height: 60px; padding: 8px 14px 8px 16px; border-bottom: 1px solid rgba(127, 127, 127, .22); }
@@ -1316,6 +1385,7 @@ body.dark .ns-phone .ns-card, body.theme-green .ns-phone .ns-card, body.theme-am
 body.dark .ns-phone .ns-scroll > .ns-row, body.dark .ns-phone .ns-scroll > .ns-add, body.theme-green .ns-phone .ns-scroll > .ns-row, body.theme-green .ns-phone .ns-scroll > .ns-add,
 body.theme-amber .ns-phone .ns-scroll > .ns-row, body.theme-amber .ns-phone .ns-scroll > .ns-add, body.theme-white .ns-phone .ns-scroll > .ns-row, body.theme-white .ns-phone .ns-scroll > .ns-add,
 body.theme-synth .ns-phone .ns-scroll > .ns-row, body.theme-synth .ns-phone .ns-scroll > .ns-add { background: rgba(255, 255, 255, .07); }
+body.theme-newyear .ns-phone .ns-scroll > .ns-row, body.theme-newyear .ns-phone .ns-scroll > .ns-add { background: rgba(255, 255, 255, .07); }
 .ns-phone .ns-band { background: transparent; height: 14px; }
 
 /* уведомление внутри приложения */
@@ -1328,8 +1398,8 @@ body.theme-synth .ns-phone .ns-scroll > .ns-row, body.theme-synth .ns-phone .ns-
 .ns-toast-text i { color: #707579; font-size: 13px; }
 .ns-toast-text span { margin-top: 2px; color: #707579; font-size: 14px; }
 .ns-toast-x { -webkit-flex-shrink: 0; flex-shrink: 0; width: 34px; height: 34px; margin: 6px 6px 0 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #8b97a3; font-size: 22px; line-height: 30px; }
-body.dark .ns-toast, body.theme-green .ns-toast, body.theme-amber .ns-toast, body.theme-white .ns-toast, body.theme-synth .ns-toast { background: #26323f; color: #f5f5f5; }
-body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-amber .ns-toast-text span, body.theme-white .ns-toast-text span, body.theme-synth .ns-toast-text span { color: #8b97a3; }
+body.dark .ns-toast, body.theme-green .ns-toast, body.theme-amber .ns-toast, body.theme-white .ns-toast, body.theme-synth .ns-toast, body.theme-newyear .ns-toast { background: #26323f; color: #f5f5f5; }
+body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-amber .ns-toast-text span, body.theme-white .ns-toast-text span, body.theme-synth .ns-toast-text span, body.theme-newyear .ns-toast-text span { color: #8b97a3; }
 @media (max-width: 700px) { .ns-toast { top: 8px; right: 8px; left: 8px; width: auto; max-width: none; } }
 /* окно настроек уведомлений: без внутренних полей карточки, шапка на месте, список прокручивается внутри окна */
 .modal-card.ns-host { padding: 0; overflow: hidden; }
@@ -1355,9 +1425,16 @@ body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-
 .cf-card { max-width: 340px; padding: 22px 22px 18px; }
 .cf-text { margin: 0 0 18px; font-size: 16px; line-height: 22px; word-wrap: break-word; }
 .cf-buttons { display: -webkit-flex; display: flex; }
-.cf-buttons button { -webkit-flex: 1 1 0; flex: 1 1 0; min-height: 44px; margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 15px; font-weight: 600; background: transparent; }
-.cf-buttons .cf-cancel { margin-right: 10px; }
-.cf-buttons .cf-ok { border: 0; background: #3390ec; color: #fff; }
-.cf-buttons .cf-ok.cf-danger { background: #e53935; }
+.modal-card .cf-buttons button { -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-flex: 1 1 0; flex: 1 1 0; width: auto; height: 42px; min-height: 42px; margin: 0; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 40px; text-align: center; background: transparent; }
+.modal-card .cf-buttons .cf-cancel { margin-right: 10px; border-color: rgba(127, 127, 127, .5); }
+.modal-card .cf-buttons .cf-ok.cf-danger { background: #e53935; }
 .cf-buttons .cf-ok:active { opacity: .85; }
 .cf-buttons .cf-cancel:focus { outline: 0; border-color: #3390ec; }
+/* новогодняя тема: гирлянда сверху и лёгкий снег (без анимации: старые iPad) */
+body.theme-newyear:before { content: ""; position: fixed; z-index: 19; top: 0; right: 0; left: 0; height: 4px; pointer-events: none; background: -webkit-repeating-linear-gradient(left, #ff4d62 0, #ff4d62 22px, #ffd166 22px, #ffd166 44px, #3ecf6e 44px, #3ecf6e 66px, #5ea9f0 66px, #5ea9f0 88px); background: repeating-linear-gradient(90deg, #ff4d62 0, #ff4d62 22px, #ffd166 22px, #ffd166 44px, #3ecf6e 44px, #3ecf6e 66px, #5ea9f0 66px, #5ea9f0 88px); }
+body.theme-newyear:after { content: ""; position: fixed; z-index: 18; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; opacity: .55;
+  background-image: -webkit-radial-gradient(circle, #fff 0, #fff 1.2px, rgba(255, 255, 255, 0) 1.8px), -webkit-radial-gradient(circle, #fff 0, #fff 1px, rgba(255, 255, 255, 0) 1.6px), -webkit-radial-gradient(circle, #fff 0, #fff 1.6px, rgba(255, 255, 255, 0) 2.2px);
+  background-image: radial-gradient(circle, #fff 0, #fff 1.2px, rgba(255, 255, 255, 0) 1.8px), radial-gradient(circle, #fff 0, #fff 1px, rgba(255, 255, 255, 0) 1.6px), radial-gradient(circle, #fff 0, #fff 1.6px, rgba(255, 255, 255, 0) 2.2px);
+  background-size: 97px 113px, 131px 79px, 173px 191px; background-position: 12px 20px, 60px 70px, 100px 40px; }
+body.theme-newyear .brand-mark, body.theme-newyear .fab { -webkit-box-shadow: 0 0 0 2px rgba(255, 209, 102, .55); box-shadow: 0 0 0 2px rgba(255, 209, 102, .55); }
+body.theme-newyear .chat-item-name, body.theme-newyear .chat-title { color: #ffffff; }

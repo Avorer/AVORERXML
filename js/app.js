@@ -3054,7 +3054,7 @@
   }
 
   /* ---------- темы и аккаунт ---------- */
-  var THEME_NAMES = [["light", "Светлая"], ["dark", "Тёмная"], ["green", "Green"], ["amber", "Amber"], ["white", "White"], ["synth", "Synth"]];
+  var THEME_NAMES = [["light", "Светлая"], ["dark", "Тёмная"], ["green", "Green"], ["amber", "Amber"], ["white", "White"], ["synth", "Synth"], ["newyear", "Новый год"]];
   function currentTheme() {
     var c = document.body.className;
     return c === "" ? "light" : c === "dark" ? "dark" : c.replace(/^dark theme-/, "");
@@ -3539,7 +3539,7 @@
     refreshLists(); refreshMenu();
   }
 
-  var THEMES = ["light", "dark", "green", "amber", "white", "synth"];
+  var THEMES = ["light", "dark", "green", "amber", "white", "synth", "newyear"];
   function applyTheme(name) {
     var options = document.getElementsByClassName("theme-option"), i, on;
     if (THEMES.indexOf(name) < 0) name = "light";
