@@ -261,7 +261,7 @@
         var keys = Object.keys(desktopNotified);
         if (keys.length > 200) delete desktopNotified[keys[0]];
       }
-      try { window.chrome.webview.postMessage({ type: "avorerxml-notification", sender: sender, chatName: chatName, text: body, flash: data.flash !== false, chatId: String(data.chatId), avatar: typeof data.avatar === "string" && /^data:image\/(jpeg|png);base64,/.test(data.avatar) && data.avatar.length < 60000 ? data.avatar : "" }); } catch (e) {}
+      try { window.chrome.webview.postMessage({ type: "avorerxml-notification", sender: sender, chatName: chatName, text: body, flash: data.flash !== false, chatId: String(data.chatId), ai: data.ai === true, avatar: typeof data.avatar === "string" && /^data:image\/(jpeg|png);base64,/.test(data.avatar) && data.avatar.length < 60000 ? data.avatar : "" }); } catch (e) {}
     },
 
     // Сеанс закончился (в том числе принудительно): подписку в браузере не трогаем, чтобы после повторного входа она синхронизировалась

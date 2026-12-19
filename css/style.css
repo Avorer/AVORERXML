@@ -1430,11 +1430,963 @@ body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-
 .modal-card .cf-buttons .cf-ok.cf-danger { background: #e53935; }
 .cf-buttons .cf-ok:active { opacity: .85; }
 .cf-buttons .cf-cancel:focus { outline: 0; border-color: #3390ec; }
-/* новогодняя тема: гирлянда сверху и лёгкий снег (без анимации: старые iPad) */
-body.theme-newyear:before { content: ""; position: fixed; z-index: 19; top: 0; right: 0; left: 0; height: 4px; pointer-events: none; background: -webkit-repeating-linear-gradient(left, #ff4d62 0, #ff4d62 22px, #ffd166 22px, #ffd166 44px, #3ecf6e 44px, #3ecf6e 66px, #5ea9f0 66px, #5ea9f0 88px); background: repeating-linear-gradient(90deg, #ff4d62 0, #ff4d62 22px, #ffd166 22px, #ffd166 44px, #3ecf6e 44px, #3ecf6e 66px, #5ea9f0 66px, #5ea9f0 88px); }
-body.theme-newyear:after { content: ""; position: fixed; z-index: 18; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; opacity: .55;
-  background-image: -webkit-radial-gradient(circle, #fff 0, #fff 1.2px, rgba(255, 255, 255, 0) 1.8px), -webkit-radial-gradient(circle, #fff 0, #fff 1px, rgba(255, 255, 255, 0) 1.6px), -webkit-radial-gradient(circle, #fff 0, #fff 1.6px, rgba(255, 255, 255, 0) 2.2px);
-  background-image: radial-gradient(circle, #fff 0, #fff 1.2px, rgba(255, 255, 255, 0) 1.8px), radial-gradient(circle, #fff 0, #fff 1px, rgba(255, 255, 255, 0) 1.6px), radial-gradient(circle, #fff 0, #fff 1.6px, rgba(255, 255, 255, 0) 2.2px);
-  background-size: 97px 113px, 131px 79px, 173px 191px; background-position: 12px 20px, 60px 70px, 100px 40px; }
+body.theme-newyear .brand-mark { background: #ff4d62; color: #0a1a2f; }
+@media (hover: hover) { body.theme-synth .chat-item:active { background: #3d1a5e; } }
+@media (hover: hover) { body.theme-newyear .chat-item:active { background: #1f3d63; } }
+body.theme-synth .chat-item.pressed { background: #3d1a5e; }
+body.theme-newyear .chat-item.pressed { background: #1f3d63; }
+@media (hover: hover) { body.theme-synth .chat-item:hover { background: #3d1a5e; } }
+@media (hover: hover) { body.theme-newyear .chat-item:hover { background: #1f3d63; } }
+body.theme-synth .chat-item.selected { background: #46183e; color: #ecd9ff; }
+body.theme-newyear .chat-item.selected { background: #1c3a5e; color: #e8f1ff; }
+body.theme-synth .chat-item.selected .chat-item-preview { color: #ecd9ff; }
+body.theme-newyear .chat-item.selected .chat-item-preview { color: #e8f1ff; }
+body.theme-synth .chat-item:not([data-id]) { background: transparent; }
+body.theme-newyear .chat-item:not([data-id]) { background: transparent; }
+body.theme-synth .message { background: #200a35; color: #ecd9ff; }
+body.theme-newyear .message { background: #112641; color: #e8f1ff; }
+body.theme-synth .message.mine { background: #46183e; }
+body.theme-newyear .message.mine { background: #7a2438; }
+body.theme-synth .message-menu, body.theme-synth .member-action-menu { background: #200a35; border-color: #3d1a5e; color: #ecd9ff; }
+body.theme-newyear .message-menu, body.theme-newyear .member-action-menu { background: #112641; border-color: #1f3d63; color: #e8f1ff; }
+body.theme-synth .search-wrap input:focus { background: #12041f; color: #ecd9ff; }
+body.theme-newyear .search-wrap input:focus { background: #0a1a2f; color: #e8f1ff; }
+body.theme-synth body.theme-synth .receipt.read { color: #ff5fae; }
+body.theme-newyear body.theme-newyear .receipt.read { color: #ff4d62; }
+body.theme-synth .member-chat { color: #ff5fae; background: rgba(255,95,174, .14); }
+body.theme-newyear .member-chat { color: #ff4d62; background: rgba(255,77,98, .14); }
+body.theme-synth .message.menu-target { -webkit-box-shadow: 0 0 0 2px #ff5fae; box-shadow: 0 0 0 2px #ff5fae; }
+body.theme-newyear .message.menu-target { -webkit-box-shadow: 0 0 0 2px #ff4d62; box-shadow: 0 0 0 2px #ff4d62; }
+
+/* ---------- планшет в портрете (iPad 2/3: 768px) ---------- */
+@media (min-width: 700px) and (max-width: 900px) {
+  .sidebar { width: 290px; }
+  .chat-panel { left: 290px; }
+  .message-area { padding: 8px 12px; }
+}
+/* ---------- телефон: либо список, либо переписка ---------- */
+@media (max-width: 699px) {
+  .sidebar { width: 100%; border: 0; }
+  .chat-panel { display: none; left: 0; z-index: 3; }
+  .messenger.chat-open .chat-panel { display: block; }
+  .messenger.chat-open .sidebar { visibility: hidden; }
+  .back-button { display: block; }
+  .chat-header { padding: 0 6px 0 4px; }
+  .message-area { padding: 8px; }
+  .message { max-width: 86%; }
+  .composer { padding-left: 8px; }
+}
+/* ---------- низкий экран: телефон боком или открытая клавиатура ---------- */
+@media (max-height: 500px) {
+  .brand-mark { display: none; }
+  .menu { top: 48px; max-height: -webkit-calc(100% - 52px); max-height: calc(100% - 52px); }
+  .menu-title { display: none; }
+  .menu-item { height: 34px; }
+  .logout-button { height: 40px; margin-top: 6px; }
+  .login-card label { margin-top: 8px; }
+  .primary-button { margin-top: 12px; }
+}
+
+/* пока выбраны сообщения, нажатие в любом месте должно доходить до скрипта (iOS без cursor:pointer клики не шлёт) */
+body.selecting { cursor: pointer; }
+.mm-action.first { border-top: 0; }
+
+/* Персональная ссылка профиля: компактная разметка без тяжёлых эффектов */
+.profile-link-panel { margin: 0 0 12px; padding: 10px 12px; border: 1px solid rgba(127,127,127,.35); border-radius: 12px; }
+.profile-link-panel label { display: block; margin: 0 0 6px; color: #707579; font-size: 13px; }
+.profile-link-panel .link-input { width: 100%; height: 42px; margin: 0; font-size: 14px; -webkit-user-select: text; user-select: text; }
+.profile-link-panel .primary-button, .profile-link-panel .outline-button { margin-top: 8px; }
+
+/* Полосы прокрутки: тонкие, плоские, в цвет темы. WebKit-вариант работает и в Safari на iOS 9 (iPad 2/3):
+   -webkit-appearance: none включает кастомную полосу вместо системной. Без CSS-переменных. */
+.login-screen::-webkit-scrollbar, .chat-list::-webkit-scrollbar, .message-area::-webkit-scrollbar, .modal-layer::-webkit-scrollbar, .message-menu::-webkit-scrollbar, .mm-readers::-webkit-scrollbar, .sp-view::-webkit-scrollbar, .forward-list::-webkit-scrollbar, .sm-scroll::-webkit-scrollbar, .mm-react-grid::-webkit-scrollbar, .menu::-webkit-scrollbar, textarea::-webkit-scrollbar { -webkit-appearance: none; width: 8px; height: 8px; background: transparent; }
+.login-screen::-webkit-scrollbar-track, .chat-list::-webkit-scrollbar-track, .message-area::-webkit-scrollbar-track, .modal-layer::-webkit-scrollbar-track, .message-menu::-webkit-scrollbar-track, .mm-readers::-webkit-scrollbar-track, .sp-view::-webkit-scrollbar-track, .forward-list::-webkit-scrollbar-track, .sm-scroll::-webkit-scrollbar-track, .mm-react-grid::-webkit-scrollbar-track, .menu::-webkit-scrollbar-track, textarea::-webkit-scrollbar-track { background: transparent; }
+.login-screen::-webkit-scrollbar-corner, .chat-list::-webkit-scrollbar-corner, .message-area::-webkit-scrollbar-corner, .modal-layer::-webkit-scrollbar-corner, .message-menu::-webkit-scrollbar-corner, .mm-readers::-webkit-scrollbar-corner, .sp-view::-webkit-scrollbar-corner, .forward-list::-webkit-scrollbar-corner, .sm-scroll::-webkit-scrollbar-corner, .mm-react-grid::-webkit-scrollbar-corner, .menu::-webkit-scrollbar-corner, textarea::-webkit-scrollbar-corner { background: transparent; }
+.login-screen::-webkit-scrollbar-button, .chat-list::-webkit-scrollbar-button, .message-area::-webkit-scrollbar-button, .modal-layer::-webkit-scrollbar-button, .message-menu::-webkit-scrollbar-button, .mm-readers::-webkit-scrollbar-button, .sp-view::-webkit-scrollbar-button, .forward-list::-webkit-scrollbar-button, .sm-scroll::-webkit-scrollbar-button, .mm-react-grid::-webkit-scrollbar-button, .menu::-webkit-scrollbar-button, textarea::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.login-screen::-webkit-scrollbar-thumb, .chat-list::-webkit-scrollbar-thumb, .message-area::-webkit-scrollbar-thumb, .modal-layer::-webkit-scrollbar-thumb, .message-menu::-webkit-scrollbar-thumb, .mm-readers::-webkit-scrollbar-thumb, .sp-view::-webkit-scrollbar-thumb, .forward-list::-webkit-scrollbar-thumb, .sm-scroll::-webkit-scrollbar-thumb, .mm-react-grid::-webkit-scrollbar-thumb, .menu::-webkit-scrollbar-thumb, textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(0, 0, 0, .28); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
+.login-screen::-webkit-scrollbar-thumb:hover, .chat-list::-webkit-scrollbar-thumb:hover, .message-area::-webkit-scrollbar-thumb:hover, .modal-layer::-webkit-scrollbar-thumb:hover, .message-menu::-webkit-scrollbar-thumb:hover, .mm-readers::-webkit-scrollbar-thumb:hover, .sp-view::-webkit-scrollbar-thumb:hover, .forward-list::-webkit-scrollbar-thumb:hover, .sm-scroll::-webkit-scrollbar-thumb:hover, .mm-react-grid::-webkit-scrollbar-thumb:hover, .menu::-webkit-scrollbar-thumb:hover, textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(0, 0, 0, .45); -webkit-background-clip: padding-box; background-clip: padding-box; }
+body.dark .login-screen::-webkit-scrollbar-thumb, body.dark .chat-list::-webkit-scrollbar-thumb, body.dark .message-area::-webkit-scrollbar-thumb, body.dark .modal-layer::-webkit-scrollbar-thumb, body.dark .message-menu::-webkit-scrollbar-thumb, body.dark .mm-readers::-webkit-scrollbar-thumb, body.dark .sp-view::-webkit-scrollbar-thumb, body.dark .forward-list::-webkit-scrollbar-thumb, body.dark .sm-scroll::-webkit-scrollbar-thumb, body.dark .mm-react-grid::-webkit-scrollbar-thumb, body.dark .menu::-webkit-scrollbar-thumb, body.dark textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(255, 255, 255, .26); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
+body.dark .login-screen::-webkit-scrollbar-thumb:hover, body.dark .chat-list::-webkit-scrollbar-thumb:hover, body.dark .message-area::-webkit-scrollbar-thumb:hover, body.dark .modal-layer::-webkit-scrollbar-thumb:hover, body.dark .message-menu::-webkit-scrollbar-thumb:hover, body.dark .mm-readers::-webkit-scrollbar-thumb:hover, body.dark .sp-view::-webkit-scrollbar-thumb:hover, body.dark .forward-list::-webkit-scrollbar-thumb:hover, body.dark .sm-scroll::-webkit-scrollbar-thumb:hover, body.dark .mm-react-grid::-webkit-scrollbar-thumb:hover, body.dark .menu::-webkit-scrollbar-thumb:hover, body.dark textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .42); -webkit-background-clip: padding-box; background-clip: padding-box; }
+body.theme-green .login-screen::-webkit-scrollbar-thumb, body.theme-green .chat-list::-webkit-scrollbar-thumb, body.theme-green .message-area::-webkit-scrollbar-thumb, body.theme-green .modal-layer::-webkit-scrollbar-thumb, body.theme-green .message-menu::-webkit-scrollbar-thumb, body.theme-green .mm-readers::-webkit-scrollbar-thumb, body.theme-green .sp-view::-webkit-scrollbar-thumb, body.theme-green .forward-list::-webkit-scrollbar-thumb, body.theme-green .sm-scroll::-webkit-scrollbar-thumb, body.theme-green .mm-react-grid::-webkit-scrollbar-thumb, body.theme-green .menu::-webkit-scrollbar-thumb, body.theme-green textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(76, 240, 138, .38); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
+body.theme-green .login-screen::-webkit-scrollbar-thumb:hover, body.theme-green .chat-list::-webkit-scrollbar-thumb:hover, body.theme-green .message-area::-webkit-scrollbar-thumb:hover, body.theme-green .modal-layer::-webkit-scrollbar-thumb:hover, body.theme-green .message-menu::-webkit-scrollbar-thumb:hover, body.theme-green .mm-readers::-webkit-scrollbar-thumb:hover, body.theme-green .sp-view::-webkit-scrollbar-thumb:hover, body.theme-green .forward-list::-webkit-scrollbar-thumb:hover, body.theme-green .sm-scroll::-webkit-scrollbar-thumb:hover, body.theme-green .mm-react-grid::-webkit-scrollbar-thumb:hover, body.theme-green .menu::-webkit-scrollbar-thumb:hover, body.theme-green textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(76, 240, 138, .65); -webkit-background-clip: padding-box; background-clip: padding-box; }
+body.theme-amber .login-screen::-webkit-scrollbar-thumb, body.theme-amber .chat-list::-webkit-scrollbar-thumb, body.theme-amber .message-area::-webkit-scrollbar-thumb, body.theme-amber .modal-layer::-webkit-scrollbar-thumb, body.theme-amber .message-menu::-webkit-scrollbar-thumb, body.theme-amber .mm-readers::-webkit-scrollbar-thumb, body.theme-amber .sp-view::-webkit-scrollbar-thumb, body.theme-amber .forward-list::-webkit-scrollbar-thumb, body.theme-amber .sm-scroll::-webkit-scrollbar-thumb, body.theme-amber .mm-react-grid::-webkit-scrollbar-thumb, body.theme-amber .menu::-webkit-scrollbar-thumb, body.theme-amber textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(255, 176, 0, .38); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
+body.theme-amber .login-screen::-webkit-scrollbar-thumb:hover, body.theme-amber .chat-list::-webkit-scrollbar-thumb:hover, body.theme-amber .message-area::-webkit-scrollbar-thumb:hover, body.theme-amber .modal-layer::-webkit-scrollbar-thumb:hover, body.theme-amber .message-menu::-webkit-scrollbar-thumb:hover, body.theme-amber .mm-readers::-webkit-scrollbar-thumb:hover, body.theme-amber .sp-view::-webkit-scrollbar-thumb:hover, body.theme-amber .forward-list::-webkit-scrollbar-thumb:hover, body.theme-amber .sm-scroll::-webkit-scrollbar-thumb:hover, body.theme-amber .mm-react-grid::-webkit-scrollbar-thumb:hover, body.theme-amber .menu::-webkit-scrollbar-thumb:hover, body.theme-amber textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 176, 0, .65); -webkit-background-clip: padding-box; background-clip: padding-box; }
+body.theme-white .login-screen::-webkit-scrollbar-thumb, body.theme-white .chat-list::-webkit-scrollbar-thumb, body.theme-white .message-area::-webkit-scrollbar-thumb, body.theme-white .modal-layer::-webkit-scrollbar-thumb, body.theme-white .message-menu::-webkit-scrollbar-thumb, body.theme-white .mm-readers::-webkit-scrollbar-thumb, body.theme-white .sp-view::-webkit-scrollbar-thumb, body.theme-white .forward-list::-webkit-scrollbar-thumb, body.theme-white .sm-scroll::-webkit-scrollbar-thumb, body.theme-white .mm-react-grid::-webkit-scrollbar-thumb, body.theme-white .menu::-webkit-scrollbar-thumb, body.theme-white textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(255, 255, 255, .30); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
+body.theme-white .login-screen::-webkit-scrollbar-thumb:hover, body.theme-white .chat-list::-webkit-scrollbar-thumb:hover, body.theme-white .message-area::-webkit-scrollbar-thumb:hover, body.theme-white .modal-layer::-webkit-scrollbar-thumb:hover, body.theme-white .message-menu::-webkit-scrollbar-thumb:hover, body.theme-white .mm-readers::-webkit-scrollbar-thumb:hover, body.theme-white .sp-view::-webkit-scrollbar-thumb:hover, body.theme-white .forward-list::-webkit-scrollbar-thumb:hover, body.theme-white .sm-scroll::-webkit-scrollbar-thumb:hover, body.theme-white .mm-react-grid::-webkit-scrollbar-thumb:hover, body.theme-white .menu::-webkit-scrollbar-thumb:hover, body.theme-white textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .55); -webkit-background-clip: padding-box; background-clip: padding-box; }
+body.theme-synth .login-screen::-webkit-scrollbar-thumb, body.theme-synth .chat-list::-webkit-scrollbar-thumb, body.theme-synth .message-area::-webkit-scrollbar-thumb, body.theme-synth .modal-layer::-webkit-scrollbar-thumb, body.theme-synth .message-menu::-webkit-scrollbar-thumb, body.theme-synth .mm-readers::-webkit-scrollbar-thumb, body.theme-synth .sp-view::-webkit-scrollbar-thumb, body.theme-synth .forward-list::-webkit-scrollbar-thumb, body.theme-synth .sm-scroll::-webkit-scrollbar-thumb, body.theme-synth .mm-react-grid::-webkit-scrollbar-thumb, body.theme-synth .menu::-webkit-scrollbar-thumb, body.theme-synth textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(255, 95, 174, .42); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
+body.theme-newyear .login-screen::-webkit-scrollbar-thumb, body.theme-newyear .chat-list::-webkit-scrollbar-thumb, body.theme-newyear .message-area::-webkit-scrollbar-thumb, body.theme-newyear .modal-layer::-webkit-scrollbar-thumb, body.theme-newyear .message-menu::-webkit-scrollbar-thumb, body.theme-newyear .mm-readers::-webkit-scrollbar-thumb, body.theme-newyear .sp-view::-webkit-scrollbar-thumb, body.theme-newyear .forward-list::-webkit-scrollbar-thumb, body.theme-newyear .sm-scroll::-webkit-scrollbar-thumb, body.theme-newyear .mm-react-grid::-webkit-scrollbar-thumb, body.theme-newyear .menu::-webkit-scrollbar-thumb, body.theme-newyear textarea::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background-color: rgba(255, 77, 98, .42); -webkit-background-clip: padding-box; background-clip: padding-box; -webkit-box-shadow: none; box-shadow: none; }
+body.theme-synth .login-screen::-webkit-scrollbar-thumb:hover, body.theme-synth .chat-list::-webkit-scrollbar-thumb:hover, body.theme-synth .message-area::-webkit-scrollbar-thumb:hover, body.theme-synth .modal-layer::-webkit-scrollbar-thumb:hover, body.theme-synth .message-menu::-webkit-scrollbar-thumb:hover, body.theme-synth .mm-readers::-webkit-scrollbar-thumb:hover, body.theme-synth .sp-view::-webkit-scrollbar-thumb:hover, body.theme-synth .forward-list::-webkit-scrollbar-thumb:hover, body.theme-synth .sm-scroll::-webkit-scrollbar-thumb:hover, body.theme-synth .mm-react-grid::-webkit-scrollbar-thumb:hover, body.theme-synth .menu::-webkit-scrollbar-thumb:hover, body.theme-synth textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 95, 174, .70); -webkit-background-clip: padding-box; background-clip: padding-box; }
+body.theme-newyear .login-screen::-webkit-scrollbar-thumb:hover, body.theme-newyear .chat-list::-webkit-scrollbar-thumb:hover, body.theme-newyear .message-area::-webkit-scrollbar-thumb:hover, body.theme-newyear .modal-layer::-webkit-scrollbar-thumb:hover, body.theme-newyear .message-menu::-webkit-scrollbar-thumb:hover, body.theme-newyear .mm-readers::-webkit-scrollbar-thumb:hover, body.theme-newyear .sp-view::-webkit-scrollbar-thumb:hover, body.theme-newyear .forward-list::-webkit-scrollbar-thumb:hover, body.theme-newyear .sm-scroll::-webkit-scrollbar-thumb:hover, body.theme-newyear .mm-react-grid::-webkit-scrollbar-thumb:hover, body.theme-newyear .menu::-webkit-scrollbar-thumb:hover, body.theme-newyear textarea::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 77, 98, .70); -webkit-background-clip: padding-box; background-clip: padding-box; }
+/* Firefox (тонкая полоса); остальные браузеры берут правила выше */
+@supports (-moz-appearance: none) {
+  .login-screen, .chat-list, .message-area, .modal-layer, .message-menu, .mm-readers, .sp-view, .forward-list, .sm-scroll, .mm-react-grid, .menu, textarea { scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, .28) transparent; }
+  body.dark .login-screen, body.dark .chat-list, body.dark .message-area, body.dark .modal-layer, body.dark .message-menu, body.dark .mm-readers, body.dark .sp-view, body.dark .forward-list, body.dark .sm-scroll, body.dark .mm-react-grid, body.dark .menu, body.dark textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .26) transparent; }
+  body.theme-green .login-screen, body.theme-green .chat-list, body.theme-green .message-area, body.theme-green .modal-layer, body.theme-green .message-menu, body.theme-green .mm-readers, body.theme-green .sp-view, body.theme-green .forward-list, body.theme-green .sm-scroll, body.theme-green .mm-react-grid, body.theme-green .menu, body.theme-green textarea { scrollbar-width: thin; scrollbar-color: rgba(76, 240, 138, .38) transparent; }
+  body.theme-amber .login-screen, body.theme-amber .chat-list, body.theme-amber .message-area, body.theme-amber .modal-layer, body.theme-amber .message-menu, body.theme-amber .mm-readers, body.theme-amber .sp-view, body.theme-amber .forward-list, body.theme-amber .sm-scroll, body.theme-amber .mm-react-grid, body.theme-amber .menu, body.theme-amber textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 176, 0, .38) transparent; }
+  body.theme-white .login-screen, body.theme-white .chat-list, body.theme-white .message-area, body.theme-white .modal-layer, body.theme-white .message-menu, body.theme-white .mm-readers, body.theme-white .sp-view, body.theme-white .forward-list, body.theme-white .sm-scroll, body.theme-white .mm-react-grid, body.theme-white .menu, body.theme-white textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .30) transparent; }
+  body.theme-synth .login-screen, body.theme-synth .chat-list, body.theme-synth .message-area, body.theme-synth .modal-layer, body.theme-synth .message-menu, body.theme-synth .mm-readers, body.theme-synth .sp-view, body.theme-synth .forward-list, body.theme-synth .sm-scroll, body.theme-synth .mm-react-grid, body.theme-synth .menu, body.theme-synth textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 95, 174, .42) transparent; }
+  body.theme-newyear .login-screen, body.theme-newyear .chat-list, body.theme-newyear .message-area, body.theme-newyear .modal-layer, body.theme-newyear .message-menu, body.theme-newyear .mm-readers, body.theme-newyear .sp-view, body.theme-newyear .forward-list, body.theme-newyear .sm-scroll, body.theme-newyear .mm-react-grid, body.theme-newyear .menu, body.theme-newyear textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 77, 98, .42) transparent; }
+}
+
+/* Кружок присутствия на нижнем правом краю аватара, наполовину заходит на него (как в Telegram).
+   Обводка цвета фона отделяет кружок от аватара. Без CSS-переменных — для iOS 9. */
+.avatar-wrap { position: relative; -webkit-flex-shrink: 0; flex-shrink: 0; width: 42px; height: 42px; margin-right: 11px; }
+.chat-header .avatar-wrap .avatar { float: none; margin: 0; }
+.presence-dot { position: absolute; right: -2px; bottom: -2px; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; background: #4dcd5e; line-height: 0; font-size: 0; -webkit-box-sizing: border-box; box-sizing: border-box; pointer-events: none; }
+.presence-dot.offline { background: #aeb4b9; }
+.chat-item .presence-dot { right: -1px; bottom: -1px; width: 17px; height: 17px; }
+@media (hover: hover) { .chat-item:hover .presence-dot { border-color: #f4f4f5; } }
+@media (hover: hover) { .chat-item:active .presence-dot { border-color: #ebeced; } }
+.chat-item.pressed .presence-dot { border-color: #ebeced; }
+.chat-item.selected .presence-dot { border-color: #3390ec; }
+body.dark .presence-dot { border-color: #17212b; background: #4dcd5e; }
+body.dark .presence-dot.offline { background: #5b6a78; }
+@media (hover: hover) { body.dark .chat-item:active .presence-dot { border-color: #202b36; } }
+body.dark .chat-item.pressed .presence-dot { border-color: #202b36; }
+@media (hover: hover) { body.dark .chat-item:hover .presence-dot { border-color: #202b36; } }
+body.dark .chat-item.selected .presence-dot { border-color: #2b5278; }
+body.theme-green .presence-dot { border-color: #151b17; background: #4cf08a; }
+body.theme-green .presence-dot.offline { background: #4a5a50; }
+@media (hover: hover) { body.theme-green .chat-item:active .presence-dot { border-color: #24302a; } }
+body.theme-green .chat-item.pressed .presence-dot { border-color: #24302a; }
+@media (hover: hover) { body.theme-green .chat-item:hover .presence-dot { border-color: #24302a; } }
+body.theme-green .chat-item.selected .presence-dot { border-color: #194028; }
+body.theme-amber .presence-dot { border-color: #20170a; background: #ffb000; }
+body.theme-amber .presence-dot.offline { background: #6b5a35; }
+@media (hover: hover) { body.theme-amber .chat-item:active .presence-dot { border-color: #3a2b12; } }
+body.theme-amber .chat-item.pressed .presence-dot { border-color: #3a2b12; }
+@media (hover: hover) { body.theme-amber .chat-item:hover .presence-dot { border-color: #3a2b12; } }
+body.theme-amber .chat-item.selected .presence-dot { border-color: #473103; }
+body.theme-white .presence-dot { border-color: #1b1d20; background: #7ee08f; }
+body.theme-white .presence-dot.offline { background: #6b6f76; }
+@media (hover: hover) { body.theme-white .chat-item:active .presence-dot { border-color: #31343a; } }
+body.theme-white .chat-item.pressed .presence-dot { border-color: #31343a; }
+@media (hover: hover) { body.theme-white .chat-item:hover .presence-dot { border-color: #31343a; } }
+body.theme-white .chat-item.selected .presence-dot { border-color: #454547; }
+body.theme-synth .presence-dot { border-color: #200a35; background: #ff5fae; }
+body.theme-newyear .presence-dot { border-color: #112641; background: #ff4d62; }
+body.theme-synth .presence-dot.offline { background: #6e4d8f; }
+body.theme-newyear .presence-dot.offline { background: #4f6d93; }
+@media (hover: hover) { body.theme-synth .chat-item:active .presence-dot { border-color: #3d1a5e; } }
+@media (hover: hover) { body.theme-newyear .chat-item:active .presence-dot { border-color: #1f3d63; } }
+body.theme-synth .chat-item.pressed .presence-dot { border-color: #3d1a5e; }
+body.theme-newyear .chat-item.pressed .presence-dot { border-color: #1f3d63; }
+@media (hover: hover) { body.theme-synth .chat-item:hover .presence-dot { border-color: #3d1a5e; } }
+@media (hover: hover) { body.theme-newyear .chat-item:hover .presence-dot { border-color: #1f3d63; } }
+body.theme-synth .chat-item.selected .presence-dot { border-color: #46183e; }
+body.theme-newyear .chat-item.selected .presence-dot { border-color: #1c3a5e; }
+/* email: код подтверждения */
+.code-input { text-align: center; letter-spacing: 6px; font-size: 22px; }
+.login-card .plain-button { margin-top: 6px; }
+.login-card .ok-text { margin-top: 6px; }
+
+/* окно аккаунта: блоки не слипаются */
+#profileLinkArea + .invite-card.account-card { margin: 0 0 14px; padding: 8px 12px; }
+.modal-card .action-list { margin-bottom: 14px; }
+.modal-card .profile-link-panel { margin-bottom: 14px; }
+
+
+/* ---------- подсказка «Установить приложение» (без CSS-переменных и gap — для iOS 9) ---------- */
+.install-banner { position: fixed; z-index: 40; left: 12px; right: 12px; bottom: 12px; max-width: 460px; margin: 0 auto; padding: 12px 8px 12px 14px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; border-radius: 14px; background: #17212b; color: #fff; font-size: 14px; line-height: 1.35; -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, .35); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+.install-text { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
+.install-go { -webkit-flex-shrink: 0; flex-shrink: 0; height: 36px; margin-left: 10px; padding: 0 14px; border: 0; border-radius: 10px; background: #3390ec; color: #fff; font-size: 14px; font-weight: 600; }
+.install-go:active { background: #2b7fd1; }
+.install-close { -webkit-flex-shrink: 0; flex-shrink: 0; width: 36px; height: 36px; margin-left: 4px; padding: 0; border: 0; background: transparent; color: #aab4be; font-size: 26px; line-height: 36px; }
+
+/* окно «Приложение»: темы и уведомления */
+.section-title { margin: 20px 2px 8px; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; opacity: .6; }
+.section-title.first { margin-top: 0; }
+.theme-list { margin: 0; }
+.theme-list .menu-item { height: 46px; margin-bottom: 8px; border: 1px solid #e6e8ea; }
+.theme-list .menu-item:last-child { margin-bottom: 0; }
+.theme-list .check { right: 14px; }
+.invite-card.account-card + .notify-hint { margin: 12px 2px 14px; }
+#notifyAction .account-hint { margin: 14px 2px 4px; }
+#notifyAction .action-list { margin-bottom: 0; }
+.danger-button { border: 1px solid #b71c1c; }
+.fact-value.st-ok { color: #2e9e4f; font-weight: 600; }
+.fact-value.st-bad { color: #e53935; font-weight: 600; }
+body.dark .theme-list .menu-item { border-color: #2b3945; }
+body.dark .fact-value.st-ok { color: #4dcd5e; }
+body.dark .fact-value.st-bad { color: #ff6b6b; }
+body.theme-green .theme-list .menu-item { border-color: #24302a; }
+body.theme-amber .theme-list .menu-item { border-color: #3a2b12; }
+body.theme-white .theme-list .menu-item { border-color: #31343a; }
+body.theme-synth .theme-list .menu-item { border-color: #3d1a5e; }
+body.theme-newyear .theme-list .menu-item { border-color: #1f3d63; }
+.theme-list .menu-item.active, body.dark .theme-list .menu-item.active, body.theme-green .theme-list .menu-item.active, body.theme-amber .theme-list .menu-item.active, body.theme-white .theme-list .menu-item.active, body.theme-synth .theme-list .menu-item.active, body.theme-newyear .theme-list .menu-item.active { border-color: transparent; }
+
+/* выпадающий список тем */
+.theme-toggle { height: 46px; padding: 0 40px 0 14px; border: 1px solid #e6e8ea; }
+.theme-toggle .dd-arrow { position: absolute; top: 0; bottom: 0; right: 14px; line-height: 44px; opacity: .6; }
+.theme-toggle + .theme-list { margin-top: 8px; }
+body.dark .theme-toggle { border-color: #2b3945; }
+body.theme-green .theme-toggle { border-color: #24302a; }
+body.theme-amber .theme-toggle { border-color: #3a2b12; }
+body.theme-white .theme-toggle { border-color: #31343a; }
+body.theme-synth .theme-toggle { border-color: #3d1a5e; }
+body.theme-newyear .theme-toggle { border-color: #1f3d63; }
+
+
+/* «Включить» и «Отключить» уведомления: одна геометрия, различается только цвет */
+/* два класса: иначе margin: 0 у .notify-btn ниже по файлу отменяет отступ */
+.notify-btn.system-info-close { display: block; margin-top: 14px; line-height: 50px; text-align: center; }
+.notify-btn { -webkit-box-sizing: border-box; box-sizing: border-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 100%; height: 52px; margin: 0; padding: 0 14px; border: 1px solid; border-radius: 12px; font-family: inherit; font-size: 16px; font-weight: 700; line-height: 20px; text-align: center; cursor: pointer; }
+.notify-btn svg { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 22px; height: 22px; margin: 0 12px 0 0; }
+.notify-btn span { display: block; }
+.notify-on { background: transparent; color: inherit; border-color: #e6e8ea; }
+.notify-on svg { color: #3390ec; }
+.notify-on:active { background: rgba(127, 127, 127, .16); }
+.notify-off { background: #e53935; color: #fff; border-color: #b71c1c; }
+.notify-off:active { background: #c62828; }
+body.dark .notify-on { border-color: #2b3945; color: #f5f5f5; }
+body.theme-green .notify-on { border-color: #24302a; color: #cfe8d6; }
+body.theme-green .notify-on svg { color: #4cf08a; }
+body.theme-amber .notify-on { border-color: #3a2b12; color: #ffdfa6; }
+body.theme-amber .notify-on svg { color: #ffb000; }
+body.theme-white .notify-on { border-color: #31343a; color: #dfe2e6; }
+body.theme-white .notify-on svg { color: #ffffff; }
+body.theme-synth .notify-on { border-color: #3d1a5e; color: #ecd9ff; }
+body.theme-newyear .notify-on { border-color: #1f3d63; color: #e8f1ff; }
+body.theme-synth .notify-on svg { color: #ff5fae; }
+body.theme-newyear .notify-on svg { color: #ff4d62; }
+
+
+/* ---------- смайлы (без CSS Grid, переменных и gap — для iOS 9 / iPad 2 и 3) ---------- */
+.composer-field { position: relative; max-width: 740px; margin: 0 auto; }
+.composer-field textarea { max-width: none; margin: 0; padding-right: 48px; }
+.emoji-button { position: absolute; right: 2px; bottom: 0; width: 45px; height: 45px; }
+.emoji-button.active { color: #3390ec; }
+.emoji-panel { position: absolute; left: 0; right: 0; z-index: 4; height: 300px; background: #fff; border-top: 1px solid #dadce0; overflow: hidden; }
+.sp-view { position: absolute; top: 0; bottom: 0; left: 0; right: 0; padding: 6px 6px 74px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+.sp-view.hidden { display: none; }
+.sp-title { padding: 12px 12px 6px; text-align: center; font-size: 13px; line-height: 18px; letter-spacing: .5px; text-transform: uppercase; color: #8a949e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emoji-cells, .sp-tiles { max-width: 560px; margin: 0 auto; text-align: center; font-size: 0; }
+.sp-tiles { text-align: left; }
+.emoji-cell { display: inline-block; width: 42px; height: 42px; margin: 1px; padding: 0; border: 0; border-radius: 8px; background: transparent; font-size: 26px; line-height: 42px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.sp-tile { display: inline-block; position: relative; vertical-align: top; width: 20%; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 22px; }
+.sp-tile:after { content: ""; display: block; padding-top: 100%; }
+.sp-tile .sticker-art { position: absolute; top: 6px; left: 6px; right: 6px; bottom: 6px; width: auto; height: auto; }
+.sp-add { color: #707579; }
+.sp-add-in { position: absolute; top: 6px; left: 6px; right: 6px; bottom: 6px; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; border-radius: 14px; background: rgba(128, 128, 128, .2); }
+.sp-add-in span { display: block; margin-top: 3px; padding: 0 3px; font-size: 10px; line-height: 12px; }
+.sp-note { padding: 28px 16px 8px; text-align: center; font-size: 14px; line-height: 20px; color: #8a949e; }
+.sp-switch { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; pointer-events: none; }
+.sp-switch.hidden { display: none; }
+.sp-pill { display: inline-block; padding: 3px; border-radius: 22px; background: rgba(238, 240, 243, .94); box-shadow: 0 2px 10px rgba(0, 0, 0, .18); pointer-events: auto; white-space: nowrap; }
+.sp-seg { display: inline-block; height: 38px; padding: 0 18px; border: 0; border-radius: 19px; background: transparent; color: #222; font-size: 15px; line-height: 38px; }
+.sp-seg.on { background: rgba(128, 128, 128, .28); }
+.sp-erase { position: absolute; right: 12px; bottom: 6px; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 23px; background: rgba(238, 240, 243, .94); color: #222; box-shadow: 0 2px 10px rgba(0, 0, 0, .18); text-align: center; }
+.sp-erase.hidden { display: none; }
+.sp-erase svg { position: absolute; top: 50%; left: 50%; margin: -13px 0 0 -13px; }
+@media (hover: hover) { .emoji-cell:hover, .sp-tile:hover { background: rgba(128, 128, 128, .22); } .sp-seg:hover { background: rgba(128, 128, 128, .18); } }
+.emoji-cell:active, .sp-tile:active { background: rgba(128, 128, 128, .25); }
+body.dark .sp-pill, body.theme-green .sp-pill, body.theme-amber .sp-pill, body.theme-white .sp-pill, body.theme-synth .sp-pill, body.dark .sp-erase, body.theme-green .sp-erase, body.theme-amber .sp-erase, body.theme-white .sp-erase, body.theme-synth .sp-erase, body.theme-newyear .sp-pill, body.theme-newyear .sp-erase { background: rgba(38, 44, 52, .94); }
+body.dark .sp-seg, body.theme-green .sp-seg, body.theme-amber .sp-seg, body.theme-white .sp-seg, body.theme-synth .sp-seg, body.dark .sp-erase, body.theme-green .sp-erase, body.theme-amber .sp-erase, body.theme-white .sp-erase, body.theme-synth .sp-erase, body.theme-newyear .sp-seg, body.theme-newyear .sp-erase { color: #f1f3f5; }
+body.dark .emoji-panel { background: #17212b; border-color: #0e1621; }
+body.theme-green .emoji-panel { background: #151b17; border-color: #24302a; }
+body.theme-amber .emoji-panel { background: #20170a; border-color: #3a2b12; }
+body.theme-white .emoji-panel { background: #1b1d20; border-color: #31343a; }
+body.theme-synth .emoji-panel { background: #200a35; border-color: #3d1a5e; }
+body.theme-newyear .emoji-panel { background: #112641; border-color: #1f3d63; }
+
+/* ---------- цвет подсказки в поле ввода задан явно ---------- */
+.composer textarea::-webkit-input-placeholder { color: #8d969c; opacity: 1; }
+.composer textarea::-moz-placeholder { color: #8d969c; opacity: 1; }
+.composer textarea:-ms-input-placeholder { color: #8d969c; opacity: 1; }
+.composer textarea::placeholder { color: #8d969c; opacity: 1; }
+body.dark .composer textarea::-webkit-input-placeholder { color: #6c7883; opacity: 1; }
+body.dark .composer textarea::-moz-placeholder { color: #6c7883; opacity: 1; }
+body.dark .composer textarea:-ms-input-placeholder { color: #6c7883; opacity: 1; }
+body.dark .composer textarea::placeholder { color: #6c7883; opacity: 1; }
+body.theme-green .composer textarea::-webkit-input-placeholder { color: #5f7a68; opacity: 1; }
+body.theme-green .composer textarea::-moz-placeholder { color: #5f7a68; opacity: 1; }
+body.theme-green .composer textarea:-ms-input-placeholder { color: #5f7a68; opacity: 1; }
+body.theme-green .composer textarea::placeholder { color: #5f7a68; opacity: 1; }
+body.theme-amber .composer textarea::-webkit-input-placeholder { color: #8c7440; opacity: 1; }
+body.theme-amber .composer textarea::-moz-placeholder { color: #8c7440; opacity: 1; }
+body.theme-amber .composer textarea:-ms-input-placeholder { color: #8c7440; opacity: 1; }
+body.theme-amber .composer textarea::placeholder { color: #8c7440; opacity: 1; }
+body.theme-white .composer textarea::-webkit-input-placeholder { color: #7a7f87; opacity: 1; }
+body.theme-white .composer textarea::-moz-placeholder { color: #7a7f87; opacity: 1; }
+body.theme-white .composer textarea:-ms-input-placeholder { color: #7a7f87; opacity: 1; }
+body.theme-white .composer textarea::placeholder { color: #7a7f87; opacity: 1; }
+body.theme-synth .composer textarea::-webkit-input-placeholder { color: #8a6aa8; opacity: 1; }
+body.theme-newyear .composer textarea::-webkit-input-placeholder { color: #6f8cb0; opacity: 1; }
+body.theme-synth .composer textarea::-moz-placeholder { color: #8a6aa8; opacity: 1; }
+body.theme-newyear .composer textarea::-moz-placeholder { color: #6f8cb0; opacity: 1; }
+body.theme-synth .composer textarea:-ms-input-placeholder { color: #8a6aa8; opacity: 1; }
+body.theme-newyear .composer textarea:-ms-input-placeholder { color: #6f8cb0; opacity: 1; }
+body.theme-synth .composer textarea::placeholder { color: #8a6aa8; opacity: 1; }
+body.theme-newyear .composer textarea::placeholder { color: #6f8cb0; opacity: 1; }
+
+/* ---------- системные чаты (Инфо канал, Избранные) и пересылка ---------- */
+.avatar.system, .chat-item[data-type="info"] .avatar, .chat-item[data-type="favorites"] .avatar { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+.avatar.system svg, .chat-item[data-type="info"] .avatar svg, .chat-item[data-type="favorites"] .avatar svg { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; margin: 0; color: #fff; }
+.avatar.info, .chat-item[data-type="info"] .avatar { background: #f4c542; }
+.avatar.favorites, .chat-item[data-type="favorites"] .avatar { background: #3390ec; }
+.avatar.ai, .chat-item .avatar.ai { background: #8a63e8; }
+.fwd { margin: 0 0 4px; padding-left: 8px; border-left: 2px solid rgba(127, 127, 127, .7); }
+.fwd-from { font-size: 13px; line-height: 1.3; opacity: .85; }
+.fwd-chat { font-size: 12px; line-height: 1.3; opacity: .7; word-wrap: break-word; }
+.forward-list { max-height: 45vh; margin-top: 10px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.forward-list .member-line { cursor: pointer; }
+.forward-list .member-line:active { background: rgba(127, 127, 127, .16); }
+.forward-list.busy { opacity: .55; pointer-events: none; }
+
+
+
+/* ---------- аватарки: фото поверх инициалов ---------- */
+.avatar-img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 50%; background-position: center; background-repeat: no-repeat; -webkit-background-size: cover; background-size: cover; }
+/* прозрачный input растянут на всю кнопку: на старых iOS это надёжнее программного клика */
+.modal-card .file-button { position: relative; overflow: hidden; margin: 0; text-align: center; line-height: 22px; color: inherit; font-size: 16px; cursor: pointer; }
+.modal-card .file-button input { position: absolute; top: 0; right: 0; width: 100%; height: 100%; opacity: 0; font-size: 100px; cursor: pointer; }
+/* окно обрезки: тень маски затемняет всё за пределами кружка */
+.crop-box { position: relative; width: 240px; height: 240px; margin: 12px auto 0; overflow: hidden; border-radius: 12px; cursor: move; -webkit-user-select: none; -moz-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; -webkit-mask-image: -webkit-radial-gradient(white, black); }
+.crop-box canvas { position: absolute; top: 0; left: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; }
+.crop-mask { position: absolute; top: 0; left: 0; width: 240px; height: 240px; border-radius: 50%; -webkit-box-shadow: 0 0 0 60px rgba(0, 0, 0, .55); box-shadow: 0 0 0 60px rgba(0, 0, 0, .55); }
+.modal-card input.crop-zoom { display: block; width: 240px; height: 36px; margin: 4px auto 0; padding: 0; border: 0; background: transparent; -webkit-box-shadow: none; box-shadow: none; -webkit-appearance: slider-horizontal; -moz-appearance: auto; appearance: auto; }
+.modal-card input.crop-zoom.hidden { display: none; }
+/* ---------- разделитель дней ---------- */
+.day-separator { clear: both; padding: 8px 0 5px; text-align: center; -webkit-user-select: none; -moz-user-select: none; user-select: none; }
+.day-separator span { display: inline-block; padding: 4px 12px; border-radius: 13px; background: rgba(0, 0, 0, .28); color: #fff; font-size: 13px; font-weight: 600; line-height: 18px; }
+
+/* ---------- фото и видео в сообщениях ---------- */
+/* Без Grid, gap, CSS-переменных и IntersectionObserver: должно работать на iOS 9. Плитки держат пропорции через padding-top в процентах,
+   поэтому лента не «прыгает», пока картинки догружаются. Темы подхватываются сами: фон плиток — полупрозрачный серый. */
+/* скрепка живёт внутри поля ввода, у левого края — зеркально кнопке смайлов */
+.composer-field textarea { padding-left: 48px; }
+.attach-button { position: absolute; z-index: 2; left: 2px; bottom: 0; width: 45px; height: 45px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; cursor: pointer; }
+.attach-button svg { display: block; margin: 0 auto; }
+.attach-button:active { background: rgba(128, 128, 128, .18); }
+.attach-button.active { color: #3390ec; }
+.attach-button.attach-disabled { opacity: .5; }
+/* меню скрепки открывается вверх, над самой кнопкой */
+.attach-menu { position: absolute; left: 0; bottom: 100%; z-index: 5; width: 190px; margin-bottom: 10px; padding: 6px 0; overflow: hidden; border: 1px solid #dadce0; border-radius: 14px; background: #fff; -webkit-box-shadow: 0 4px 16px rgba(0, 0, 0, .18); box-shadow: 0 4px 16px rgba(0, 0, 0, .18); }
+.attach-menu-item { position: relative; height: 44px; padding: 0 16px; overflow: hidden; font-size: 16px; line-height: 44px; white-space: nowrap; cursor: pointer; }
+.attach-menu-item:hover, .attach-menu-item:active { background: rgba(128, 128, 128, .18); }
+.attach-menu-item svg { display: inline-block; margin-right: 14px; vertical-align: middle; opacity: .75; }
+.attach-menu-item span { vertical-align: middle; }
+/* прозрачный input растянут на весь пункт: на старых iOS это надёжнее программного клика */
+.attach-menu-item input { position: absolute; top: 0; right: 0; width: 100%; height: 100%; margin: 0; opacity: 0; font-size: 100px; cursor: pointer; }
+.sticker-link { text-decoration: none; }
+#telegramLinkAction > * + * { margin-top: 8px; }
+.sticker-art { display: block; position: relative; width: 100%; height: 100%; overflow: hidden; text-align: center; line-height: 2; }
+.sticker-art img, .sticker-art video, .sticker-art canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.message-sticker { width: 154px; height: 154px; max-width: 100%; margin: 3px 0; }
+body.dark .attach-menu { background: #17212b; border-color: #0e1621; }
+body.theme-green .attach-button { color: #cfe8d6; }
+body.theme-amber .attach-button { color: #ffdfa6; }
+body.theme-white .attach-button { color: #dfe2e6; }
+body.theme-synth .attach-button { color: #ecd9ff; }
+body.theme-newyear .attach-button { color: #e8f1ff; }
+body.theme-green .attach-menu { background: #151b17; border-color: #24302a; }
+body.theme-amber .attach-menu { background: #20170a; border-color: #3a2b12; }
+body.theme-white .attach-menu { background: #1b1d20; border-color: #31343a; }
+body.theme-synth .attach-menu { background: #200a35; border-color: #3d1a5e; }
+body.theme-newyear .attach-menu { background: #112641; border-color: #1f3d63; }
+
+/* полоса выбранных файлов над полем ввода: её высота (76px) учитывается в fitInput() */
+.attach-strip { max-width: 740px; height: 76px; margin: 0 auto; padding: 4px 0 8px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+.attach-item { position: relative; display: inline-block; width: 64px; height: 64px; margin-right: 8px; overflow: hidden; vertical-align: top; border-radius: 10px; background: rgba(128, 128, 128, .28); }
+.attach-thumb { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-position: center; background-repeat: no-repeat; -webkit-background-size: cover; background-size: cover; }
+.attach-item.video .attach-thumb { background-color: #1c2733; }
+.attach-item.video .attach-thumb:after { content: ""; position: absolute; top: 20px; left: 25px; border-style: solid; border-width: 12px 0 12px 18px; border-color: transparent transparent transparent #fff; }
+.attach-size { position: absolute; left: 3px; bottom: 3px; padding: 1px 5px; border-radius: 7px; background: rgba(0, 0, 0, .5); color: #fff; font-size: 10px; line-height: 14px; }
+.attach-state { position: absolute; top: 0; left: 0; width: 100%; height: 100%; color: #fff; font-size: 15px; font-weight: 700; line-height: 64px; text-align: center; }
+.attach-item.uploading .attach-state { background: rgba(0, 0, 0, .5); }
+.attach-item.uploaded .attach-state { background: rgba(51, 144, 236, .55); }
+.attach-item.failed .attach-state { background: rgba(214, 48, 48, .7); }
+.attach-remove { position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; font-size: 18px; line-height: 24px; }
+.attach-strip.attach-busy .attach-remove { display: none; }
+
+/* вложения внутри сообщения */
+.message.has-media { max-width: 88%; }
+.att-grid { width: 280px; max-width: 100%; margin: 1px 0 5px; overflow: hidden; }
+.att-grid:after { content: ""; display: table; clear: both; }
+.att-tile { position: relative; float: left; width: 49%; margin: 0 2% 2% 0; padding-top: 49%; overflow: hidden; border-radius: 8px; background: rgba(128, 128, 128, .28) center center no-repeat; -webkit-background-size: cover; background-size: cover; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.att-many .att-tile:nth-child(2n) { margin-right: 0; }
+.att-many .att-tile:last-child:nth-child(odd) { width: 100%; margin-right: 0; padding-top: 56%; }
+.att-one .att-tile { width: 100%; margin: 0; padding-top: 72%; }
+.att-videos .att-tile { width: 100%; margin: 0 0 2% 0; padding-top: 56.25%; background-color: #1c2733; }
+.att-note { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 8px; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; font-size: 13px; line-height: 1.3; text-align: center; opacity: .85; }
+.att-note:empty { display: none; }
+.att-video .att-note { color: #fff; }
+.att-play { position: absolute; top: 50%; left: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(0, 0, 0, .55); }
+.att-play:after { content: ""; position: absolute; top: 16px; left: 22px; border-style: solid; border-width: 12px 0 12px 19px; border-color: transparent transparent transparent #fff; }
+.att-meta { position: absolute; left: 8px; bottom: 6px; color: #fff; font-size: 12px; line-height: 16px; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.att-tile[data-state="loading"] .att-play, .att-tile[data-state="error"] .att-play, .att-tile[data-state="playing"] .att-play, .att-tile[data-state="playing"] .att-meta { display: none; }
+.att-tile[data-state="playing"] { cursor: default; }
+.att-player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
+
+/* просмотр фото: на весь экран, закрывается по нажатию */
+.att-viewer { position: fixed; z-index: 25; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, .92); }
+.att-viewer-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.att-viewer-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; max-width: 100%; max-height: 100%; margin: auto; }
+.att-viewer-note { position: absolute; top: 50%; left: 0; width: 100%; color: #fff; font-size: 15px; text-align: center; }
+.att-viewer-note:empty { display: none; }
+/* Кнопки просмотра: одинаковые круги 44px, значки нарисованы линиями (не текстом), поэтому всегда ровно по центру */
+.att-viewer-close, .att-viewer-nav { position: absolute; display: block; width: 44px; height: 44px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%; background: rgba(35, 35, 35, .78); color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, .25); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.att-viewer-close:hover, .att-viewer-nav:hover { background: rgba(70, 70, 70, .92); }
+.att-viewer-close:active, .att-viewer-nav:active { background: rgba(95, 95, 95, .96); }
+.att-viewer-close { top: 12px; right: 12px; }
+.att-viewer-close:before, .att-viewer-close:after { content: ""; position: absolute; top: 50%; left: 50%; width: 18px; height: 2px; margin: -1px 0 0 -9px; border-radius: 1px; background: #fff; }
+.att-viewer-close:before { -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+.att-viewer-close:after { -webkit-transform: rotate(-45deg); transform: rotate(-45deg); }
+.att-viewer-nav { top: 50%; margin-top: -22px; }
+.att-viewer-nav:before { content: ""; position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; margin-top: -5px; border-top: 2px solid #fff; border-right: 2px solid #fff; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.att-viewer-prev { left: 18px; }
+.att-viewer-prev:before { margin-left: -2px; -webkit-transform: rotate(-135deg); transform: rotate(-135deg); }
+.att-viewer-next { right: 18px; }
+.att-viewer-next:before { margin-left: -9px; -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+.att-viewer-touch .att-viewer-nav { display: none; }
+.att-viewer-count { position: absolute; left: 0; bottom: 14px; width: 100%; color: #fff; font-size: 14px; text-align: center; }
+.att-viewer-count:empty { display: none; }
+.has-token #loginScreen { display: none; }
+/* Фон открытого чата: узор из значков (векторный, чёткий на любом экране), цвет подстраивается под тему.
+   Без открытого чата («Выберите чат или начните новый») фона нет. Узор — маска с цветом темы поверх цвета панели. */
+body .chat-panel.has-chat { background: #e6edf7; }
+body.dark .chat-panel.has-chat { background: #0e1621; }
+body.theme-green .chat-panel.has-chat { background: #0b0f0c; }
+body.theme-amber .chat-panel.has-chat { background: #130d04; }
+body.theme-white .chat-panel.has-chat { background: #101113; }
+body.theme-synth .chat-panel.has-chat { background: #12041f; }
+body.theme-newyear .chat-panel.has-chat { background: #0a1a2f; }
+@supports ((-webkit-mask-image: url(x.svg)) or (mask-image: url(x.svg))) {
+  body .chat-panel.has-chat:before {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+    background-color: #3390ec; opacity: .24;
+    -webkit-mask-image: url(../img/chat-doodle.svg); mask-image: url(../img/chat-doodle.svg);
+    -webkit-mask-repeat: repeat; mask-repeat: repeat;
+    -webkit-mask-size: 512px 512px; mask-size: 512px 512px;
+    -webkit-mask-position: center top; mask-position: center top;
+  }
+  body.dark .chat-panel.has-chat:before { background-color: #3390ec; opacity: .22; }
+  body.theme-green .chat-panel.has-chat:before { background-color: #4cf08a; opacity: .19; }
+  body.theme-amber .chat-panel.has-chat:before { background-color: #ffb000; opacity: .21; }
+  body.theme-white .chat-panel.has-chat:before { background-color: #ffffff; opacity: .15; }
+  body.theme-synth .chat-panel.has-chat:before { background-color: #ff5fae; opacity: .21; }
+  body.theme-newyear .chat-panel.has-chat:before { background-color: #ff4d62; opacity: .21; }
+}
+/* Сообщения на фоне-картинке: плотнее и светлее, с тонкой рамкой и тенью, чтобы не терялись */
+body .chat-panel.has-chat .message:not(.menu-target) { -webkit-box-shadow: 0 1px 4px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .13); box-shadow: 0 1px 4px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .13); }
+body:not(.dark) .chat-panel.has-chat .message:not(.menu-target) { -webkit-box-shadow: 0 1px 4px rgba(16, 35, 47, .3); box-shadow: 0 1px 4px rgba(16, 35, 47, .3); }
+body:not(.dark) .chat-panel.has-chat .message.mine { background: #dcf6c6; }
+body.dark .chat-panel.has-chat .message { background: #213448; }
+body.dark .chat-panel.has-chat .message.mine { background: #2f6194; }
+body.theme-green .chat-panel.has-chat .message { background: #1f2d24; }
+body.theme-green .chat-panel.has-chat .message.mine { background: #1f5c38; }
+body.theme-amber .chat-panel.has-chat .message { background: #33240f; }
+body.theme-amber .chat-panel.has-chat .message.mine { background: #6b4a06; }
+body.theme-white .chat-panel.has-chat .message { background: #2a2d31; }
+body.theme-white .chat-panel.has-chat .message.mine { background: #5c5c5f; }
+body.theme-synth .chat-panel.has-chat .message { background: #36104f; }
+body.theme-newyear .chat-panel.has-chat .message { background: #173456; }
+body.theme-synth .chat-panel.has-chat .message.mine { background: #6b2262; }
+body.theme-newyear .chat-panel.has-chat .message.mine { background: #8c2a3f; }
+/* ПК: сообщения растягиваются на всю ширину чата — чужие слева, свои справа, а не кучей в центре */
+.messages { max-width: none; }
+@media (min-width: 1200px) {
+  .message, .message.has-media { max-width: 620px; }
+  .message-area { padding-left: 28px; padding-right: 28px; }
+}
+/* Фото и видео в чате: свои пропорции, без больших рамок; кружок загрузки как в Telegram/WhatsApp */
+.att-spin { display: none; position: absolute; top: 50%; left: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; background: rgba(0, 0, 0, .5); }
+.att-spin:before { content: ""; position: absolute; top: 9px; left: 9px; width: 30px; height: 30px; -webkit-box-sizing: border-box; box-sizing: border-box; border: 3px solid rgba(255, 255, 255, .25); border-top-color: #fff; border-radius: 50%; -webkit-animation: att-rotate .9s linear infinite; animation: att-rotate .9s linear infinite; }
+@-webkit-keyframes att-rotate { from { -webkit-transform: rotate(0deg); } to { -webkit-transform: rotate(360deg); } }
+@keyframes att-rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.att-image[data-state="idle"] .att-spin, .att-image[data-state="loading"] .att-spin, .att-video[data-state="loading"] .att-spin { display: block; }
+.att-tile[data-state="loading"] .att-note { display: none; }
+.message.has-media { overflow: hidden; }
+.message.has-media .att-one, .message.has-media .att-videos { margin-left: -11px; margin-right: -11px; max-width: -webkit-calc(100% + 22px); max-width: calc(100% + 22px); }
+.message.media-flush .att-one:first-child, .message.media-flush .att-videos:first-child { margin-top: -7px; }
+.message.has-media .att-one .att-tile, .message.has-media .att-videos .att-tile { border-radius: 0; }
+.message.media-only { padding: 0; }
+.message.media-only .att-grid { margin: 0; }
+.message.media-only .att-grid + .att-grid { margin-top: 2px; }
+.message.media-only .message-author, .message.media-only .fwd { margin-left: 8px; margin-right: 8px; }
+.message.media-only .message-author { margin-top: 5px; }
+.message.media-only .fwd { margin-top: 5px; }
+.message.media-only .message-time { position: absolute; right: 8px; bottom: 8px; margin: 0; padding: 1px 7px; border-radius: 10px; background: rgba(0, 0, 0, .5); color: #fff; }
+.message.media-only.mine .message-time { color: #fff; }
+.message.has-media .att-videos .att-tile { margin-bottom: 0; }
+.att-videos .att-tile + .att-tile { margin-top: 2px; }
+.att-preview { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; -o-object-fit: cover; object-fit: cover; pointer-events: none; }
+.att-video .att-play, .att-video .att-spin, .att-video .att-meta, .att-video .att-note { z-index: 1; }
+/* без полей у пузыря фото/видео не шире самого пузыря (иначе правый край обрезается) */
+.message.media-only .att-grid { max-width: 100%; }
+/* превью видео показываем только когда плитка уже нужного размера — без обрезанного кадра в заглушке 16:9 */
+.att-preview { opacity: 0; }
+.att-video[data-probe="done"] .att-preview, .att-video[data-state="playing"] .att-preview { opacity: 1; }
+
+/* Скачивание в просмотре фото: значок «стрелка вниз над чертой» линиями, как у соседних кнопок */
+.att-viewer-save { position: absolute; display: block; top: 12px; right: 64px; width: 44px; height: 44px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%; background: rgba(35, 35, 35, .78); color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, .25); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.att-viewer-save:hover { background-color: rgba(70, 70, 70, .92); }
+.att-viewer-save { background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 3h11l4 4v13a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1zM8 3v5h7V3M7 21v-7h10v7'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center; }
+.att-viewer-copy { position: absolute; display: block; top: 12px; right: 116px; width: 44px; height: 44px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%; background-color: rgba(35, 35, 35, .78); background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 9h10v11H9zM5 15V4h10'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: center; color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.att-viewer-copy:hover { background-color: rgba(70, 70, 70, .92); }
+.att-viewer-toast { position: absolute; left: 50%; bottom: 28px; max-width: 80%; padding: 8px 16px; border-radius: 18px; background: rgba(35, 35, 35, .92); color: #fff; font-size: 14px; -webkit-transform: translateX(-50%); transform: translateX(-50%); }
+/* Кнопка «вниз чата» */
+.scroll-down { position: absolute; right: 16px; bottom: 74px; z-index: 5; width: 42px; height: 42px; margin: 0; padding: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .18); border-radius: 50%; background: rgba(30, 36, 48, .82); color: #fff; font-size: 0; line-height: 0; text-indent: -999px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-box-shadow: 0 2px 8px rgba(0, 0, 0, .3); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.scroll-down:hover { background: rgba(55, 64, 82, .92); }
+.scroll-down:before { content: ""; position: absolute; top: 50%; left: 50%; width: 11px; height: 11px; margin: -8px 0 0 -6px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; -webkit-transform: rotate(45deg); transform: rotate(45deg); -webkit-box-sizing: border-box; box-sizing: border-box; }
+@media (max-width: 520px) { .scroll-down { right: 10px; } }
+/* Время просмотра в меню сообщения */
+.mm-when { display: block; font-size: 12px; font-weight: 400; opacity: .6; }
+.mm-read { padding-top: 0; }
+.member-line .avatar.forward-group-avatar { margin-right: 11px; }
+
+/* Окно «Сохранить в галерею» (телефон) */
+.save-sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 60; background: rgba(0, 0, 0, .55); }
+.save-sheet-card { position: absolute; right: 12px; bottom: 12px; left: 12px; padding: 16px; border-radius: 16px; background: #fff; color: #17212b; text-align: center; -webkit-box-shadow: 0 6px 24px rgba(0, 0, 0, .35); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+body.dark .save-sheet-card, body.theme-green .save-sheet-card, body.theme-amber .save-sheet-card, body.theme-white .save-sheet-card, body.theme-synth .save-sheet-card, body.theme-newyear .save-sheet-card { background: #1c2430; color: #e6edf5; }
+.save-sheet-text { margin-bottom: 14px; font-size: 15px; line-height: 20px; }
+.save-sheet-go, .save-sheet-cancel { display: block; width: 100%; margin: 0; padding: 13px 10px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 600; -webkit-appearance: none; appearance: none; }
+.save-sheet-go { background: #3390ec; color: #fff; }
+.save-sheet-cancel { margin-top: 8px; background: rgba(127, 127, 127, .16); color: inherit; }
+
+/* Ответ на сообщение: плашка над полем ввода и цитата в пузыре */
+.reply-bar { position: relative; max-width: 740px; height: 46px; margin: 0 auto; padding: 4px 38px 4px 10px; overflow: hidden; border-left: 3px solid #3390ec; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.reply-bar-name { overflow: hidden; color: #3390ec; font-size: 13px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.reply-bar-snippet { overflow: hidden; font-size: 14px; line-height: 20px; opacity: .8; text-overflow: ellipsis; white-space: nowrap; }
+.reply-bar-close { position: absolute; top: 6px; right: 2px; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.reply-bar-close:before, .reply-bar-close:after { content: ""; position: absolute; top: 50%; left: 50%; width: 14px; height: 2px; margin: -1px 0 0 -7px; border-radius: 1px; background: currentColor; opacity: .6; }
+.reply-bar-close:before { -webkit-transform: rotate(45deg); transform: rotate(45deg); }
+.reply-bar-close:after { -webkit-transform: rotate(-45deg); transform: rotate(-45deg); }
+.reply-quote { margin: 0 0 4px; padding: 3px 8px; overflow: hidden; border-left: 3px solid #3390ec; border-radius: 4px; background: rgba(51, 144, 236, .12); cursor: pointer; }
+.message.mine .reply-quote { border-left-color: #4fae4e; background: rgba(79, 174, 78, .16); }
+.reply-quote.deleted { cursor: default; border-left-color: rgba(127, 127, 127, .6); background: rgba(127, 127, 127, .12); }
+.reply-quote-name { overflow: hidden; color: #3390ec; font-size: 13px; font-weight: 600; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.message.mine .reply-quote-name { color: #3d9a3c; }
+.reply-quote-snippet { overflow: hidden; font-size: 13px; line-height: 18px; opacity: .85; text-overflow: ellipsis; white-space: nowrap; }
+.reply-quote.deleted .reply-quote-snippet { font-style: italic; opacity: .65; }
+.message.media-only .reply-quote { margin-left: 8px; margin-right: 8px; margin-top: 5px; }
+.message.flash-hit { -webkit-animation: flash-hit 1.4s ease-out; animation: flash-hit 1.4s ease-out; }
+@-webkit-keyframes flash-hit { 0% { -webkit-filter: brightness(1.35); } 100% { -webkit-filter: none; } }
+@keyframes flash-hit { 0% { filter: brightness(1.35); } 100% { filter: none; } }
+body.dark .reply-quote-name, body.theme-green .reply-quote-name, body.theme-amber .reply-quote-name, body.theme-white .reply-quote-name, body.theme-synth .reply-quote-name, body.dark .reply-bar-name, body.theme-green .reply-bar-name, body.theme-amber .reply-bar-name, body.theme-white .reply-bar-name, body.theme-synth .reply-bar-name, body.theme-newyear .reply-quote-name, body.theme-newyear .reply-bar-name { color: #6cb4f5; }
+body.dark .message.mine .reply-quote-name, body.theme-green .message.mine .reply-quote-name, body.theme-amber .message.mine .reply-quote-name, body.theme-white .message.mine .reply-quote-name, body.theme-synth .message.mine .reply-quote-name, body.theme-newyear .message.mine .reply-quote-name { color: #8fd68c; }
+
+/* Несколько вложений: каждое в своих пропорциях друг под другом */
+.has-media .att-grid + .att-grid { margin-top: -3px; }
+
+/* «печатает…» с бегущими точками, как в Telegram */
+.chat-subtitle.is-typing, .chat-item-preview.is-typing { color: #3390ec; }
+body.dark .chat-subtitle.is-typing, body.dark .chat-item-preview.is-typing, body.theme-green .chat-subtitle.is-typing, body.theme-green .chat-item-preview.is-typing, body.theme-amber .chat-subtitle.is-typing, body.theme-amber .chat-item-preview.is-typing, body.theme-white .chat-subtitle.is-typing, body.theme-white .chat-item-preview.is-typing, body.theme-synth .chat-subtitle.is-typing, body.theme-synth .chat-item-preview.is-typing, body.theme-newyear .chat-subtitle.is-typing, body.theme-newyear .chat-item-preview.is-typing { color: #6cb4f5; }
+.typing-dots { display: inline-block; margin-left: 3px; white-space: nowrap; }
+.typing-dots i { display: inline-block; width: 4px; height: 4px; margin-left: 2px; border-radius: 50%; background: currentColor; vertical-align: middle; opacity: .35; -webkit-animation: typing-dot 1.2s infinite ease-in-out; animation: typing-dot 1.2s infinite ease-in-out; }
+.typing-dots i:nth-child(2) { -webkit-animation-delay: .2s; animation-delay: .2s; }
+.typing-dots i:nth-child(3) { -webkit-animation-delay: .4s; animation-delay: .4s; }
+@-webkit-keyframes typing-dot { 0%, 60%, 100% { opacity: .35; -webkit-transform: translateY(0); } 30% { opacity: 1; -webkit-transform: translateY(-3px); } }
+@keyframes typing-dot { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+
+/* Доступность ИИ-ассистента в шапке чата */
+.chat-subtitle.ai-online { color: #3cb454; }
+.chat-subtitle.ai-offline { color: #8b9aa8; }
+body.dark .chat-subtitle.ai-online, body.theme-green .chat-subtitle.ai-online, body.theme-amber .chat-subtitle.ai-online, body.theme-white .chat-subtitle.ai-online, body.theme-synth .chat-subtitle.ai-online, body.theme-newyear .chat-subtitle.ai-online { color: #5fd070; }
+
+/* Реакции: смайлы под сообщением (до трёх человек — аватарки, больше — число) */
+.reactions { margin: 5px -2px 1px; font-size: 0; }
+.react-chip { display: -webkit-inline-flex; display: inline-flex; -webkit-align-items: center; align-items: center; height: 26px; margin: 0 4px 4px 0; padding: 0 8px 0 6px; border: 0; border-radius: 13px; background: rgba(51, 144, 236, .14); color: inherit; font-size: 13px; line-height: 26px; cursor: pointer; -webkit-appearance: none; appearance: none; vertical-align: top; }
+.message.mine .react-chip { background: rgba(79, 174, 78, .2); }
+.react-chip.mine { background: #3390ec; color: #fff; }
+.message.mine .react-chip.mine { background: #4fae4e; }
+.rc-emoji { font-size: 16px; line-height: 26px; }
+.rc-who { display: -webkit-inline-flex; display: inline-flex; -webkit-align-items: center; align-items: center; margin-left: 5px; font-weight: 600; }
+.rc-who.avs { margin-left: 3px; }
+.rc-who .avatar { display: block; width: 18px; height: 18px; margin: 0 0 0 -4px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .85); border-radius: 50%; font-size: 10px; line-height: 16px; text-align: center; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.rc-who .avatar:first-child { margin-left: 0; }
+.rc-who .avatar img { display: block; width: 100%; height: 100%; }
+.rc-count { padding: 0 2px; font-size: 13px; }
+.message.media-only .reactions { margin: 0; padding: 5px 8px 3px; }
+/* меню: ряд быстрых реакций и сетка всех */
+.mm-reactions { padding: 6px 6px 2px; font-size: 0; border-bottom: 1px solid rgba(127, 127, 127, .25); }
+.mm-react, .mm-react-more { display: inline-block; width: 29px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 20px; line-height: 34px; text-align: center; vertical-align: top; cursor: pointer; -webkit-appearance: none; appearance: none; }
+@media (hover: hover) { .mm-react:hover, .mm-react-more:hover { background: rgba(127, 127, 127, .18); } } /* на телефоне :hover залипает после нажатия и выглядит как поставленная реакция */
+.mm-react.mine { background: rgba(51, 144, 236, .25); }
+.mm-react-more { position: relative; }
+.mm-react-more:before { content: ""; position: absolute; top: 50%; left: 50%; width: 7px; height: 7px; margin: -6px 0 0 -4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; opacity: .6; -webkit-transform: rotate(45deg); transform: rotate(45deg); -webkit-box-sizing: border-box; box-sizing: border-box; }
+.mm-react-more.open:before { margin-top: -2px; -webkit-transform: rotate(-135deg); transform: rotate(-135deg); }
+.mm-react-grid { display: block; width: 100%; max-height: 190px; padding: 4px 0 2px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.mm-emoji { margin-left: 8px; font-size: 18px; }
+.mm-react-tabs { padding: 2px 10px 4px; font-size: 0; }
+.mm-react-tab { margin: 0 4px 4px 0; padding: 3px 8px; border: 0; border-radius: 12px; background: rgba(127, 127, 127, .16); color: inherit; font-size: 13px; line-height: 18px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.mm-react-tab.on { background: #3390ec; color: #fff; }
+
+/* Реакции и время в одной нижней строке, как в Telegram: смайлы слева, время справа */
+.message:not(.media-only) .reactions { margin: 6px 0 0; padding-right: 30px; }
+.message.mine:not(.media-only) .reactions { padding-right: 50px; } /* у своих в строке времени ещё галочки */
+.message:not(.media-only) .reactions + .message-time { pointer-events: none; position: relative; height: 26px; margin-top: -26px; margin-bottom: 4px; line-height: 26px; }
+.mm-react-more { margin-left: 6px; }
+
+/* свайп по списку чатов: вкладка выезжает с той стороны, куда провели */
+@-webkit-keyframes swipeNext { from { -webkit-transform: translateX(28px); } to { -webkit-transform: translateX(0); } }
+@keyframes swipeNext { from { transform: translateX(28px); } to { transform: translateX(0); } }
+@-webkit-keyframes swipePrev { from { -webkit-transform: translateX(-28px); } to { -webkit-transform: translateX(0); } }
+@keyframes swipePrev { from { transform: translateX(-28px); } to { transform: translateX(0); } }
+.chat-list.swipe-next { -webkit-animation: swipeNext .16s ease-out; animation: swipeNext .16s ease-out; }
+.chat-list.swipe-prev { -webkit-animation: swipePrev .16s ease-out; animation: swipePrev .16s ease-out; }
+
+/* только вертикальная прокрутка браузером: горизонтальное движение пальца остаётся свайпу и не прокручивает список заодно */
+.chat-list, .message-area { touch-action: pan-y; }
+
+/* «Добавить стикерпак» и «Управление стикерами» */
+.sticker-steps { margin: 8px 2px 0; padding-left: 22px; font-size: 14px; line-height: 1.4; }
+.sticker-steps li { margin: 6px 0; }
+#telegramSteps .account-hint { margin: 12px 2px 0; }
+#telegramLinkAction { margin-top: 16px; }
+#telegramLinkAction .notify-btn + .notify-btn { margin-top: 10px; }
+#telegramStatus { margin-top: 10px; }
+.sm-entry { margin-top: 12px; }
+.sm-hint { margin: 0 2px 12px; }
+.sm-sub { margin: -2px 2px 10px; }
+.sm-empty { margin-top: 14px; }
+.sm-pack { margin-bottom: 12px; padding: 12px; border: 1px solid #e6e8ea; border-radius: 12px; }
+.sm-head { display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; }
+.sm-title { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.sm-count { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-left: 10px; font-size: 12px; opacity: .6; white-space: nowrap; }
+.sm-body { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 8px; }
+.sm-examples { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; font-size: 0; }
+.sm-ex { display: inline-block; position: relative; vertical-align: top; width: 48px; height: 48px; margin-right: 6px; font-size: 20px; }
+.sm-ex .sticker-art { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: auto; height: auto; }
+.sm-side { -webkit-flex: 0 0 auto; flex: 0 0 auto; width: 112px; margin-left: 10px; }
+.sm-open, .sm-arrow { -webkit-box-sizing: border-box; box-sizing: border-box; margin: 0; padding: 0 8px; border: 1px solid rgba(127, 127, 127, .5); border-radius: 12px; background: transparent; color: inherit; font-family: inherit; }
+.sm-open { display: block; width: 100%; min-height: 40px; font-size: 14px; font-weight: 600; }
+.sm-move { display: -webkit-flex; display: flex; margin-top: 8px; }
+.sm-arrow { -webkit-flex: 1 1 0; flex: 1 1 0; height: 36px; text-align: center; }
+.sm-arrow + .sm-arrow { margin-left: 8px; }
+.sm-arrow svg { display: block; margin: 0 auto; }
+.sm-arrow:disabled { opacity: .35; }
+.sm-open:active, .sm-arrow:active { background: rgba(127, 127, 127, .16); }
+.sm-grid { margin-bottom: 14px; }
+/* окна наборов: влезают в экран, кнопка внизу всегда на виду, стикеры листаются внутри окна */
+.modal-card.fit { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; height: auto; max-height: -webkit-calc(100vh - 32px); max-height: calc(100vh - 32px); }
+.modal-card.fit #modalContent { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; }
+.modal-card.fit #modalContent > * { -webkit-flex-shrink: 0; flex-shrink: 0; }
+.modal-card.fit #modalContent > .sm-scroll { -webkit-flex: 1 1 auto; flex: 1 1 auto; -webkit-flex-shrink: 1; flex-shrink: 1; min-height: 96px; width: 100%; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+.modal-card.fit #modalContent > .sm-scroll.sm-grid { margin-bottom: 10px; }
+#spAction { margin-top: 4px; }
+body.dark .sm-pack { border-color: #2b3945; }
+body.theme-green .sm-pack { border-color: #24302a; }
+body.theme-amber .sm-pack { border-color: #3a2b12; }
+body.theme-white .sm-pack { border-color: #31343a; }
+body.theme-synth .sm-pack { border-color: #3d1a5e; }
+body.theme-newyear .sm-pack { border-color: #1f3d63; }
+
+/* панель стикеров: режимы (телефон / всплывающее окно / боковая колонка), вкладки и полоса паков */
+.tab-s .sp-emoji, .tab-e .sp-stickers { display: none; }
+.tab-s .sp-erase { display: none; }
+.emoji-panel:not(.has-st) .sp-switch, .emoji-panel:not(.has-st) .sp-tab[data-tab="s"] { display: none; }
+.sp-tabs { display: none; position: absolute; top: 0; left: 0; right: 0; height: 41px; text-align: center; font-size: 0; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+.sp-tab { -webkit-box-sizing: border-box; box-sizing: border-box; width: 50%; height: 41px; margin: 0; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #8a949e; font-family: inherit; font-size: 14px; font-weight: 600; }
+.emoji-panel:not(.has-st) .sp-tab { width: 100%; }
+.sp-tab.on { color: #3390ec; border-bottom-color: #3390ec; }
+.sp-bar { display: none; position: absolute; left: 0; right: 0; height: 47px; }
+.sp-bar-in { position: relative; height: 47px; padding: 0 6px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; font-size: 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.sp-bar-in::-webkit-scrollbar { display: none; }
+.sp-bi { display: inline-block; position: relative; vertical-align: top; width: 38px; height: 38px; margin: 4px 2px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: #8a949e; text-align: center; }
+.sp-bi svg { position: absolute; top: 50%; left: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+.sp-bi .sticker-art { position: absolute; top: 3px; left: 3px; right: 3px; bottom: 3px; width: auto; height: auto; }
+.sp-bi.on { background: rgba(128, 128, 128, .25); color: #3390ec; }
+@media (hover: hover) { .sp-bi:hover { background: rgba(128, 128, 128, .2); color: #3390ec; } .sp-bi.on:hover { background: rgba(128, 128, 128, .3); } }
+.sp-bi:active { background: rgba(128, 128, 128, .28); }
+.sp-ph { display: block; width: 24px; height: 24px; margin: 7px auto 0; border-radius: 50%; background: rgba(128, 128, 128, .25); }
+.mode-phone .sp-gear { display: none; }
+.mode-phone .sp-tabs { display: none; }
+.mode-phone.tab-s .sp-bar { display: block; top: 0; border-bottom: 1px solid rgba(128, 128, 128, .25); }
+.mode-phone.tab-s .sp-stickers { top: 48px; }
+.mode-pop .sp-switch, .mode-side .sp-switch, .mode-pop .sp-erase, .mode-side .sp-erase { display: none; }
+.mode-pop .sp-tabs, .mode-side .sp-tabs { display: block; }
+.mode-pop .sp-view, .mode-side .sp-view { top: 42px; padding-bottom: 8px; }
+.mode-pop.tab-s .sp-bar, .mode-side.tab-s .sp-bar { display: block; bottom: 0; border-top: 1px solid rgba(128, 128, 128, .25); }
+.mode-pop.tab-s .sp-stickers, .mode-side.tab-s .sp-stickers { bottom: 48px; }
+.emoji-panel.mode-pop { left: auto; right: 14px; width: 344px; height: 420px; max-height: 70%; z-index: 6; border: 1px solid rgba(128, 128, 128, .35); border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .28); }
+.emoji-panel.mode-side { left: auto; top: 0; right: 0; bottom: 0; width: 300px; height: auto; z-index: 5; border-top: 0; border-left: 1px solid rgba(128, 128, 128, .35); }
+.mode-side .sp-tile { width: 25%; }
+.mode-side .emoji-cell { width: 40px; margin: 1px; }
+
+/* «Управление стикерами»: на телефоне все 6 примеров в ряд, на ПК три */
+.sm-ex:nth-child(n+4) { display: none; }
+@media (max-width: 699px) {
+  .sm-body { display: block; }
+  .sm-examples { display: block; }
+  .sm-ex, .sm-ex:nth-child(n+4) { display: inline-block; width: 15%; height: 0; margin-right: 2%; padding-bottom: 15%; }
+  .sm-ex:nth-child(6) { margin-right: 0; }
+  .sm-side { display: -webkit-flex; display: flex; width: auto; margin: 10px 0 0; }
+  .sm-open { -webkit-flex: 1 1 0; flex: 1 1 0; width: auto; min-width: 0; }
+  .sm-move { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin: 0 0 0 8px; }
+  .sm-arrow { -webkit-flex: 0 0 48px; flex: 0 0 48px; width: 48px; min-width: 0; height: 40px; padding: 0; }
+}
+/* стикер в чате без пузыря: время поверх стикера (на телефоне всегда, на ПК при наведении) */
+.sticker-live { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+.message.sticker-only { padding: 0; min-width: 0; overflow: visible; background: none !important; }
+body .chat-panel .message.sticker-only, body .chat-panel .message.sticker-only.menu-target { -webkit-box-shadow: none !important; box-shadow: none !important; }
+/* выделенный стикер подсвечивается заливкой, а не рамкой пузыря: углы стикера не выходят за рамку */
+body .chat-panel .message.sticker-only.menu-target { background: rgba(51, 144, 236, .3) !important; border-radius: 12px; }
+.message.sticker-only .message-sticker { width: 170px; height: 170px; margin: 0; cursor: pointer; }
+.message.sticker-only .message-time { position: absolute; right: 6px; top: 148px; margin: 0; padding: 1px 7px; border-radius: 10px; background: rgba(0, 0, 0, .45); color: #fff !important; }
+.message.sticker-only:not(.media-only) .reactions { margin: 4px 0 0; padding: 0; }
+.message.sticker-only.mine:not(.media-only) .reactions { padding: 0; }
+.message.sticker-only .reactions + .message-time { position: absolute; height: auto; margin: 0; line-height: 14px; pointer-events: auto; }
+.message.sticker-only .message-author { display: inline-block; margin: 0 0 3px; padding: 1px 8px; border-radius: 10px; background: rgba(0, 0, 0, .45); color: #fff !important; font-size: 13px; }
+@media (hover: hover) and (pointer: fine) {
+  .message.sticker-only .message-time { opacity: 0; -webkit-transition: opacity .15s; transition: opacity .15s; }
+  .message.sticker-only:hover .message-time, .message.sticker-only.menu-target .message-time { opacity: 1; }
+}
+/* шестерёнка в полосе паков закреплена слева, паки прокручиваются правее неё */
+.sp-bar .sp-gear { display: none; position: absolute; top: 0; left: 6px; z-index: 1; margin: 4px 0; }
+.sp-bar.has-gear .sp-gear { display: block; }
+.sp-bar.has-gear .sp-bar-in { margin-left: 48px; padding-left: 0; }
+/* яркая кнопка действия под цвет темы */
+.notify-accent { background: #3390ec; color: #fff; border-color: #2b7cd3; }
+.notify-accent svg { color: #fff; }
+.notify-accent:active { -webkit-filter: brightness(.88); filter: brightness(.88); }
+body.theme-green .notify-accent { background: #4cf08a; color: #07140c; border-color: #2fbf68; }
+body.theme-green .notify-accent svg { color: #07140c; }
+body.theme-amber .notify-accent { background: #ffb000; color: #1a1200; border-color: #cc8d00; }
+body.theme-amber .notify-accent svg { color: #1a1200; }
+body.theme-white .notify-accent { background: #ffffff; color: #111316; border-color: #cfd3d8; }
+body.theme-white .notify-accent svg { color: #111316; }
+body.theme-synth .notify-accent { background: #ff5fae; color: #2a0620; border-color: #d63f8e; }
+body.theme-newyear .notify-accent { background: #ff4d62; color: #2a0610; border-color: #c93347; }
+body.theme-synth .notify-accent svg { color: #2a0620; }
+body.theme-newyear .notify-accent svg { color: #2a0610; }
+.sm-one { width: 150px; margin: 6px auto 14px; }
+.sm-one .sp-tile { width: 100%; }
+/* вкладки, полоса паков: цвет акцента темы */
+body.theme-green .sp-tab.on { color: #4cf08a; border-bottom-color: #4cf08a; }
+body.theme-green .sp-bi.on { color: #4cf08a; }
+body.theme-amber .sp-tab.on { color: #ffb000; border-bottom-color: #ffb000; }
+body.theme-amber .sp-bi.on { color: #ffb000; }
+body.theme-white .sp-tab.on { color: #ffffff; border-bottom-color: #ffffff; }
+body.theme-white .sp-bi.on { color: #ffffff; }
+body.theme-synth .sp-tab.on { color: #ff5fae; border-bottom-color: #ff5fae; }
+body.theme-newyear .sp-tab.on { color: #ff4d62; border-bottom-color: #ff4d62; }
+body.theme-synth .sp-bi.on { color: #ff5fae; }
+body.theme-newyear .sp-bi.on { color: #ff4d62; }
+@media (hover: hover) {
+  body.theme-green .sp-bi:hover { color: #4cf08a; }
+  body.theme-amber .sp-bi:hover { color: #ffb000; }
+  body.theme-white .sp-bi:hover { color: #ffffff; }
+  body.theme-synth .sp-bi:hover { color: #ff5fae; }
+  body.theme-newyear .sp-bi:hover { color: #ff4d62; }
+}
+/* увеличение стикера при удержании в меню */
+.sp-tile, .sm-tile, .sm-ex { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.sticker-preview { color: #fff; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 200; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; background: rgba(0, 0, 0, .5); pointer-events: none; opacity: 0; visibility: hidden; -webkit-transition: opacity .12s, visibility 0s .12s; transition: opacity .12s, visibility 0s .12s; }
+.sticker-preview.on { opacity: 1; visibility: visible; -webkit-transition: opacity .12s; transition: opacity .12s; }
+.sticker-preview-emoji { min-height: 40px; margin-bottom: 8px; font-size: 32px; line-height: 40px; }
+.sticker-preview-box { position: relative; width: 220px; height: 220px; font-size: 90px; -webkit-transform: scale(.85); transform: scale(.85); -webkit-transition: -webkit-transform .12s; transition: transform .12s; }
+.sticker-preview.on .sticker-preview-box { -webkit-transform: scale(1); transform: scale(1); }
+.sticker-preview-box .sticker-art { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: auto; height: auto; }
+@media (min-width: 700px) { .sticker-preview-box { width: 260px; height: 260px; } }
+.sticker-holding .sp-tile, .sticker-holding .sp-tile:hover, .sticker-holding .sp-tile:active { background: transparent; }
+.sticker-holding .sp-tile.held-tile { background: rgba(128, 128, 128, .25); }
+
+/* ---------- «Уведомления и звуки» (js/notify.js): на компьютере как Telegram Desktop, на телефоне как Telegram для iPhone ---------- */
+.ns { color: #17212b; }
+.ns-head { position: relative; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 60px; padding: 0 52px 0 16px; }
+.ns-title { margin: 0 !important; font-size: 18px !important; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ns-back { cursor: pointer; -webkit-flex-shrink: 0; flex-shrink: 0; width: 36px; height: 36px; margin: 0 8px 0 -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #707579; }
+.ns-back svg { margin: 0 auto; }
+.ns-back:active { background: rgba(127, 127, 127, .18); }
+.ns-scroll { padding-bottom: 6px; }
+.ns-section { padding: 16px 20px 6px; color: #3390ec; font-size: 15px; font-weight: 600; }
+.ns-section-vol { padding-bottom: 2px; }
+.ns-band { height: 10px; background: rgba(127, 127, 127, .14); }
+.ns-band-dark { height: auto; margin-top: 8px; padding: 18px 0 14px; background: rgba(0, 0, 0, .16); }
+.ns-row { position: relative; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: 100%; min-height: 56px; padding: 6px 16px 6px 20px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
+.ns-link { cursor: pointer; }
+.ns-link:active, .ns-pick:active { background: rgba(127, 127, 127, .14); }
+.ns-ico { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 30px; height: 30px; margin: 0 16px 0 0; color: #707579; }
+.ns-ico svg { margin: 4px auto 0; width: 22px; height: 22px; }
+.ns-text { display: block; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; }
+.ns-name { display: block; font-size: 16px; line-height: 21px; word-wrap: break-word; }
+.ns-sub { display: block; margin-top: 1px; color: #707579; font-size: 13px; line-height: 17px; }
+.ns-sep { -webkit-flex-shrink: 0; flex-shrink: 0; width: 1px; height: 36px; margin: 0 14px; background: rgba(127, 127, 127, .3); }
+.ns-static .ns-sep, .ns-row > .ns-ico + .ns-text + .ns-toggle { margin-left: 14px; }
+.ns-static .ns-sep { display: none; }
+.ns-chev { display: none; }
+.ns-hint { padding: 8px 20px 4px; color: #707579; font-size: 13px; line-height: 18px; }
+
+/* тумблер: серый — выключено, зелёный — включено, жёлтый — включено, но есть исключения или часть отключена */
+.ns-toggle { position: relative; display: block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 42px; height: 22px; margin: 0; padding: 0; border: 2px solid #6b7580; border-radius: 13px; background: transparent; }
+.ns-knob { position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #6b7580; -webkit-transition: left .15s, background .15s; transition: left .15s, background .15s; }
+.ns-t-on { border-color: #3ecf6e; }
+.ns-t-on .ns-knob { left: 23px; background: #3ecf6e; }
+.ns-t-mixed { border-color: #ffb000; }
+.ns-t-mixed .ns-knob { left: 23px; background: #ffb000; }
+
+/* громкость */
+.ns-volume { padding: 4px 20px 14px; }
+.ns-vol-head { display: -webkit-flex; display: flex; -webkit-justify-content: flex-end; justify-content: flex-end; color: #707579; font-size: 14px; }
+.ns-volume input[type=range] { display: block; width: 100%; height: 6px; margin: 6px 0 0; padding: 0; border: 0; border-radius: 3px; -webkit-appearance: none; appearance: none; background: rgba(127, 127, 127, .35) linear-gradient(#3ecf6e, #3ecf6e) no-repeat left center; background-size: 100% 100%; }
+.ns-volume input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border: 2px solid #3ecf6e; border-radius: 50%; background: #fff; }
+.ns-volume input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #3ecf6e; border-radius: 50%; background: #fff; }
+
+/* образец уведомления и кнопки «Имя» / «Текст» */
+.ns-pv-card { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: -webkit-calc(100% - 40px); width: calc(100% - 40px); margin: 0 auto; padding: 12px 14px; border-radius: 10px; background: #fff; color: #17212b; -webkit-box-shadow: 0 1px 6px rgba(0, 0, 0, .2); box-shadow: 0 1px 6px rgba(0, 0, 0, .2); }
+.ns-pv-av { -webkit-flex-shrink: 0; flex-shrink: 0; width: 40px; height: 40px; margin: 0 12px 0 0; border-radius: 50%; background: #3390ec; color: #fff; font-size: 18px; font-weight: 600; line-height: 40px; text-align: center; }
+.ns-pv-av.ns-pv-brand { font-size: 14px; background: #17212b; }
+.ns-pv-text { display: block; min-width: 0; }
+.ns-pv-text b, .ns-pv-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ns-pv-text b { font-size: 15px; }
+.ns-pv-text span { margin-top: 2px; font-size: 14px; color: #707579; }
+.ns-chips { display: -webkit-flex; display: flex; -webkit-justify-content: center; justify-content: center; margin-top: 12px; }
+.ns-chip { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 32px; margin: 0 6px; padding: 0 14px 0 8px; border: 0; border-radius: 16px; background: rgba(127, 127, 127, .26); color: inherit; font-size: 14px; font-weight: 600; }
+.ns-check { display: block; width: 18px; height: 18px; margin: 0 6px 0 0; border: 2px solid #707579; border-radius: 50%; color: #fff; line-height: 0; }
+.ns-chip.on .ns-check { border-color: #fff; background: #fff; color: #17212b; }
+.ns-check svg { width: 12px; height: 12px; margin: 1px auto 0; }
+
+/* цветные значки категорий (на телефоне) */
+.ns-ico.c-blue, .ns-ico.c-green, .ns-ico.c-purple { color: inherit; }
+
+/* страница категории */
+.ns-add { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; width: 100%; min-height: 56px; padding: 6px 20px; border: 0; background: transparent; color: #3390ec; font: inherit; font-size: 16px; text-align: left; }
+.ns-add .ns-ico { color: #3390ec; }
+.ns-add:active { background: rgba(127, 127, 127, .14); }
+.ns-ex .ns-av, .ns-pick .ns-av { -webkit-flex-shrink: 0; flex-shrink: 0; width: 44px; height: 44px; margin: 0 14px 0 0; line-height: 44px; font-size: 18px; }
+.ns-remove { -webkit-flex-shrink: 0; flex-shrink: 0; margin: 0 0 0 10px; padding: 8px 6px; border: 0; background: transparent; color: #3390ec; font-size: 15px; font-weight: 600; }
+.ns-pick { cursor: pointer; }
+
+/* тема: цвета акцента */
+body.dark .ns-section, body.dark .ns-add, body.dark .ns-add .ns-ico, body.dark .ns-remove { color: #5ea9f0; }
+body.theme-green .ns-section, body.theme-green .ns-add, body.theme-green .ns-add .ns-ico, body.theme-green .ns-remove { color: #4cf08a; }
+body.theme-amber .ns-section, body.theme-amber .ns-add, body.theme-amber .ns-add .ns-ico, body.theme-amber .ns-remove { color: #ffb000; }
+body.theme-white .ns-section, body.theme-white .ns-add, body.theme-white .ns-add .ns-ico, body.theme-white .ns-remove { color: #ffffff; }
+body.theme-synth .ns-section, body.theme-synth .ns-add, body.theme-synth .ns-add .ns-ico, body.theme-synth .ns-remove { color: #ff5fae; }
+body.theme-newyear .ns-section, body.theme-newyear .ns-add, body.theme-newyear .ns-add .ns-ico, body.theme-newyear .ns-remove { color: #ff4d62; }
+body.dark .ns, body.theme-green .ns, body.theme-amber .ns, body.theme-white .ns, body.theme-synth .ns, body.theme-newyear .ns { color: #f5f5f5; }
+body.dark .ns-sub, body.dark .ns-hint, body.dark .ns-ico, body.dark .ns-back, body.theme-green .ns-sub, body.theme-green .ns-hint, body.theme-green .ns-ico, body.theme-green .ns-back,
+body.theme-amber .ns-sub, body.theme-amber .ns-hint, body.theme-amber .ns-ico, body.theme-amber .ns-back, body.theme-white .ns-sub, body.theme-white .ns-hint, body.theme-white .ns-ico, body.theme-white .ns-back,
+body.theme-synth .ns-sub, body.theme-synth .ns-hint, body.theme-synth .ns-ico, body.theme-synth .ns-back { color: #8b97a3; }
+body.theme-newyear .ns-sub, body.theme-newyear .ns-hint, body.theme-newyear .ns-ico, body.theme-newyear .ns-back { color: #8b97a3; }
+body.dark .ns-pv-card, body.theme-green .ns-pv-card, body.theme-amber .ns-pv-card, body.theme-white .ns-pv-card, body.theme-synth .ns-pv-card, body.theme-newyear .ns-pv-card { background: rgba(255, 255, 255, .09); color: #f5f5f5; }
+body.dark .ns-pv-text span, body.theme-green .ns-pv-text span, body.theme-amber .ns-pv-text span, body.theme-white .ns-pv-text span, body.theme-synth .ns-pv-text span, body.theme-newyear .ns-pv-text span { color: #8b97a3; }
+
+/* телефон: карточки со скруглением, цветные значки, ряд-ссылка с тумблером и стрелкой */
+.ns-phone { padding: 0 0 8px; background: rgba(127, 127, 127, .12); }
+.ns-phone .ns-head { height: 56px; -webkit-justify-content: center; justify-content: center; padding: 0 56px; }
+.ns-phone .ns-back { position: absolute; z-index: 2; top: 10px; left: 12px; width: 38px; height: 38px; margin: 0; background: transparent; }
+.ns-phone .ns-title { text-align: center; }
+.ns-phone .ns-section { padding: 18px 28px 7px; color: #707579; font-size: 12.5px; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; }
+body.dark .ns-phone .ns-section, body.theme-green .ns-phone .ns-section, body.theme-amber .ns-phone .ns-section, body.theme-white .ns-phone .ns-section, body.theme-synth .ns-phone .ns-section, body.theme-newyear .ns-phone .ns-section { color: #8b97a3; }
+.ns-phone .ns-card { margin: 0 16px; overflow: hidden; border-radius: 14px; background: #fff; }
+body.dark .ns-phone .ns-card, body.theme-green .ns-phone .ns-card, body.theme-amber .ns-phone .ns-card, body.theme-white .ns-phone .ns-card, body.theme-synth .ns-phone .ns-card, body.theme-newyear .ns-phone .ns-card { background: rgba(255, 255, 255, .07); }
+.ns-phone .ns-card-gap { margin-top: 22px; }
+.ns-phone .ns-card:first-child { margin-top: 4px; }
+.ns-phone .ns-row { min-height: 60px; padding: 8px 14px 8px 16px; border-bottom: 1px solid rgba(127, 127, 127, .22); }
+.ns-phone .ns-row:last-child { border-bottom: 0; }
+.ns-phone .ns-ico { width: 32px; height: 32px; margin-right: 14px; border-radius: 8px; color: #fff !important; }
+.ns-phone .ns-ico svg { width: 20px; height: 20px; margin-top: 6px; }
+.ns-phone .ns-ico.c-blue { background: #3d8bf5; }
+.ns-phone .ns-ico.c-green { background: #4cc764; }
+.ns-phone .ns-ico.c-purple { background: #8a6ff0; }
+.ns-phone .ns-sep { display: none; }
+.ns-phone .ns-toggle { width: 51px; height: 31px; margin-left: 10px; border: 0; background: #6b7580; border-radius: 16px; }
+.ns-phone .ns-knob { top: 2px; left: 2px; width: 27px; height: 27px; background: #fff; -webkit-box-shadow: 0 2px 4px rgba(0, 0, 0, .3); box-shadow: 0 2px 4px rgba(0, 0, 0, .3); }
+.ns-phone .ns-t-on { background: #34c759; }
+.ns-phone .ns-t-mixed { background: #ffb000; }
+.ns-phone .ns-t-on .ns-knob, .ns-phone .ns-t-mixed .ns-knob { left: 22px; background: #fff; }
+.ns-phone .ns-chev { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; margin: 0 0 0 8px; color: #8b97a3; }
+.ns-phone .ns-chev svg { margin: 0; }
+.ns-phone .ns-hint { padding: 8px 28px 0; }
+.ns-phone .ns-add, .ns-phone .ns-ex, .ns-phone .ns-pick { background: transparent; }
+.ns-phone .ns-scroll > .ns-row, .ns-phone .ns-scroll > .ns-add { background: #fff; }
+body.dark .ns-phone .ns-scroll > .ns-row, body.dark .ns-phone .ns-scroll > .ns-add, body.theme-green .ns-phone .ns-scroll > .ns-row, body.theme-green .ns-phone .ns-scroll > .ns-add,
+body.theme-amber .ns-phone .ns-scroll > .ns-row, body.theme-amber .ns-phone .ns-scroll > .ns-add, body.theme-white .ns-phone .ns-scroll > .ns-row, body.theme-white .ns-phone .ns-scroll > .ns-add,
+body.theme-synth .ns-phone .ns-scroll > .ns-row, body.theme-synth .ns-phone .ns-scroll > .ns-add { background: rgba(255, 255, 255, .07); }
+body.theme-newyear .ns-phone .ns-scroll > .ns-row, body.theme-newyear .ns-phone .ns-scroll > .ns-add { background: rgba(255, 255, 255, .07); }
+.ns-phone .ns-band { background: transparent; height: 14px; }
+
+/* уведомление внутри приложения */
+.ns-toast { position: fixed; z-index: 40; top: 14px; right: 14px; display: -webkit-flex; display: flex; width: 340px; max-width: -webkit-calc(100% - 28px); max-width: calc(100% - 28px); border-radius: 14px; background: #fff; color: #17212b; -webkit-box-shadow: 0 6px 28px rgba(0, 0, 0, .3); box-shadow: 0 6px 28px rgba(0, 0, 0, .3); }
+.ns-toast-body { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; padding: 12px 8px 12px 12px; border: 0; border-radius: 14px; background: transparent; color: inherit; text-align: left; }
+.ns-toast-av { -webkit-flex-shrink: 0; flex-shrink: 0; width: 44px; height: 44px; margin: 0 12px 0 0; line-height: 44px; font-size: 19px; }
+.ns-toast-text { display: block; min-width: 0; }
+.ns-toast-text b, .ns-toast-text i, .ns-toast-text span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+.ns-toast-text b { font-size: 15px; }
+.ns-toast-text i { color: #707579; font-size: 13px; }
+.ns-toast-text span { margin-top: 2px; color: #707579; font-size: 14px; }
+.ns-toast-x { -webkit-flex-shrink: 0; flex-shrink: 0; width: 34px; height: 34px; margin: 6px 6px 0 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #8b97a3; font-size: 22px; line-height: 30px; }
+body.dark .ns-toast, body.theme-green .ns-toast, body.theme-amber .ns-toast, body.theme-white .ns-toast, body.theme-synth .ns-toast, body.theme-newyear .ns-toast { background: #26323f; color: #f5f5f5; }
+body.dark .ns-toast-text span, body.theme-green .ns-toast-text span, body.theme-amber .ns-toast-text span, body.theme-white .ns-toast-text span, body.theme-synth .ns-toast-text span, body.theme-newyear .ns-toast-text span { color: #8b97a3; }
+@media (max-width: 700px) { .ns-toast { top: 8px; right: 8px; left: 8px; width: auto; max-width: none; } }
+/* окно настроек уведомлений: без внутренних полей карточки, шапка на месте, список прокручивается внутри окна */
+.modal-card.ns-host { padding: 0; overflow: hidden; }
+.modal-card.ns-host #modalContent > .ns { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; -webkit-flex: 1 1 auto; flex: 1 1 auto; -webkit-flex-shrink: 1; flex-shrink: 1; min-height: 0; }
+.ns > .ns-head { -webkit-flex-shrink: 0; flex-shrink: 0; }
+.ns > .ns-scroll { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.modal-card.ns-host #modalContent > .ns > .ns-scroll { width: 100%; min-height: 0; }
+.ns-pc .ns-head { padding-right: 56px; }
+.ns-phone .ns-head { padding-right: 56px; }
+.ns-phone { border-radius: 16px; }
+.ns-scroll::-webkit-scrollbar { width: 6px; }
+.ns-scroll::-webkit-scrollbar-track { background: transparent; }
+.ns-scroll::-webkit-scrollbar-thumb { border-radius: 3px; background: rgba(127, 127, 127, .4); }
+@supports (scrollbar-width: thin) { .ns-scroll { scrollbar-width: thin; scrollbar-color: rgba(127, 127, 127, .45) transparent; } }
+/* красный кружок «есть обновление» (приложение для компьютера) */
+.upd-dot { display: inline-block; -webkit-flex-shrink: 0; flex-shrink: 0; width: 10px; height: 10px; margin-left: auto; border-radius: 50%; background: #f23b3b; }
+.menu-item .upd-dot { position: absolute; top: 16px; right: 14px; margin: 0; }
+.modal-action .upd-dot { margin-left: auto; }
+.icon-button.has-upd { position: relative; }
+.icon-button.has-upd:after { content: ""; position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #f23b3b; }
+/* окно подтверждения (askConfirm) */
+.cf-layer { z-index: 30; }
+.cf-card { max-width: 340px; padding: 22px 22px 18px; }
+.cf-text { margin: 0 0 18px; font-size: 16px; line-height: 22px; word-wrap: break-word; }
+.cf-buttons { display: -webkit-flex; display: flex; }
+.modal-card .cf-buttons button { -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-flex: 1 1 0; flex: 1 1 0; width: auto; height: 42px; min-height: 42px; margin: 0; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 40px; text-align: center; background: transparent; }
+.modal-card .cf-buttons .cf-cancel { margin-right: 10px; border-color: rgba(127, 127, 127, .5); }
+.modal-card .cf-buttons .cf-ok.cf-danger { background: #e53935; }
+.cf-buttons .cf-ok:active { opacity: .85; }
+.cf-buttons .cf-cancel:focus { outline: 0; border-color: #3390ec; }
+/* новогодняя тема: мигающая гирлянда сверху и падающий снег (анимация на transform, без перерисовки фона; в режиме «меньше движения» — статично) */
+body.theme-newyear:before { content: ""; position: fixed; right: 0; left: 0; height: 22px; pointer-events: none; background-repeat: repeat-x; -webkit-background-size: 88px 22px; background-size: 88px 22px; z-index: 19; top: 0; opacity: .75; background-image: -webkit-linear-gradient(top, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 2px, rgba(120, 140, 170, .75) 2px, rgba(120, 140, 170, .75) 3px, rgba(0, 0, 0, 0) 3px), -webkit-radial-gradient(11px 11px, circle, #ff4d62 0, #ff4d62 4.5px, rgba(0, 0, 0, 0) 5.2px), -webkit-radial-gradient(33px 11px, circle, #ffd166 0, #ffd166 4.5px, rgba(0, 0, 0, 0) 5.2px), -webkit-radial-gradient(55px 11px, circle, #3ecf6e 0, #3ecf6e 4.5px, rgba(0, 0, 0, 0) 5.2px), -webkit-radial-gradient(77px 11px, circle, #5ea9f0 0, #5ea9f0 4.5px, rgba(0, 0, 0, 0) 5.2px); background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 2px, rgba(120, 140, 170, .75) 2px, rgba(120, 140, 170, .75) 3px, rgba(0, 0, 0, 0) 3px), radial-gradient(circle at 11px 11px, #ff4d62 0, #ff4d62 4.5px, rgba(0, 0, 0, 0) 5.2px), radial-gradient(circle at 33px 11px, #ffd166 0, #ffd166 4.5px, rgba(0, 0, 0, 0) 5.2px), radial-gradient(circle at 55px 11px, #3ecf6e 0, #3ecf6e 4.5px, rgba(0, 0, 0, 0) 5.2px), radial-gradient(circle at 77px 11px, #5ea9f0 0, #5ea9f0 4.5px, rgba(0, 0, 0, 0) 5.2px); }
+body.theme-newyear .app:before { content: ""; position: fixed; right: 0; left: 0; height: 22px; pointer-events: none; background-repeat: repeat-x; -webkit-background-size: 88px 22px; background-size: 88px 22px; z-index: 19; top: 0; background-image: -webkit-radial-gradient(11px 11px, circle, #fff 0, #ff4d62 2px, #ff4d62 4.6px, rgba(255, 77, 98, 0.42) 7px, rgba(0, 0, 0, 0) 10.5px), -webkit-radial-gradient(55px 11px, circle, #fff 0, #3ecf6e 2px, #3ecf6e 4.6px, rgba(62, 207, 110, 0.42) 7px, rgba(0, 0, 0, 0) 10.5px); background-image: radial-gradient(circle at 11px 11px, #fff 0, #ff4d62 2px, #ff4d62 4.6px, rgba(255, 77, 98, 0.42) 7px, rgba(0, 0, 0, 0) 10.5px), radial-gradient(circle at 55px 11px, #fff 0, #3ecf6e 2px, #3ecf6e 4.6px, rgba(62, 207, 110, 0.42) 7px, rgba(0, 0, 0, 0) 10.5px); -webkit-animation: nyGlow 2.4s ease-in-out infinite; animation: nyGlow 2.4s ease-in-out infinite; }
+body.theme-newyear .app:after { content: ""; position: fixed; right: 0; left: 0; height: 22px; pointer-events: none; background-repeat: repeat-x; -webkit-background-size: 88px 22px; background-size: 88px 22px; z-index: 19; top: 0; background-image: -webkit-radial-gradient(33px 11px, circle, #fff 0, #ffd166 2px, #ffd166 4.6px, rgba(255, 209, 102, 0.42) 7px, rgba(0, 0, 0, 0) 10.5px), -webkit-radial-gradient(77px 11px, circle, #fff 0, #5ea9f0 2px, #5ea9f0 4.6px, rgba(94, 169, 240, 0.42) 7px, rgba(0, 0, 0, 0) 10.5px); background-image: radial-gradient(circle at 33px 11px, #fff 0, #ffd166 2px, #ffd166 4.6px, rgba(255, 209, 102, 0.42) 7px, rgba(0, 0, 0, 0) 10.5px), radial-gradient(circle at 77px 11px, #fff 0, #5ea9f0 2px, #5ea9f0 4.6px, rgba(94, 169, 240, 0.42) 7px, rgba(0, 0, 0, 0) 10.5px); -webkit-animation: nyGlow 2.4s ease-in-out -1.2s infinite; animation: nyGlow 2.4s ease-in-out -1.2s infinite; }
+body.theme-newyear:after { content: ""; position: fixed; z-index: 18; top: -600px; right: -24px; bottom: 0; left: -24px; pointer-events: none; opacity: .8;
+  background-image: -webkit-radial-gradient(circle, #fff 0, #fff 1.2px, rgba(255, 255, 255, 0) 1.8px), -webkit-radial-gradient(circle, #fff 0, #fff 1px, rgba(255, 255, 255, 0) 1.6px), -webkit-radial-gradient(circle, #fff 0, #fff 1.8px, rgba(255, 255, 255, 0) 2.6px);
+  background-image: radial-gradient(circle, #fff 0, #fff 1.2px, rgba(255, 255, 255, 0) 1.8px), radial-gradient(circle, #fff 0, #fff 1px, rgba(255, 255, 255, 0) 1.6px), radial-gradient(circle, #fff 0, #fff 1.8px, rgba(255, 255, 255, 0) 2.6px);
+  -webkit-background-size: 97px 120px, 131px 200px, 173px 150px; background-size: 97px 120px, 131px 200px, 173px 150px; background-position: 12px 20px, 60px 70px, 100px 40px;
+  -webkit-animation: nySnow 22s linear infinite; animation: nySnow 22s linear infinite; }
+@-webkit-keyframes nyGlow { 0% { opacity: .08; } 50% { opacity: 1; } 100% { opacity: .08; } }
+@keyframes nyGlow { 0% { opacity: .08; } 50% { opacity: 1; } 100% { opacity: .08; } }
+@-webkit-keyframes nySnow { 0% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); } 25% { -webkit-transform: translate3d(16px, 150px, 0); transform: translate3d(16px, 150px, 0); } 50% { -webkit-transform: translate3d(0, 300px, 0); transform: translate3d(0, 300px, 0); } 75% { -webkit-transform: translate3d(-16px, 450px, 0); transform: translate3d(-16px, 450px, 0); } 100% { -webkit-transform: translate3d(0, 600px, 0); transform: translate3d(0, 600px, 0); } }
+@keyframes nySnow { 0% { -webkit-transform: translate3d(0, 0, 0); transform: translate3d(0, 0, 0); } 25% { -webkit-transform: translate3d(16px, 150px, 0); transform: translate3d(16px, 150px, 0); } 50% { -webkit-transform: translate3d(0, 300px, 0); transform: translate3d(0, 300px, 0); } 75% { -webkit-transform: translate3d(-16px, 450px, 0); transform: translate3d(-16px, 450px, 0); } 100% { -webkit-transform: translate3d(0, 600px, 0); transform: translate3d(0, 600px, 0); } }
+@media (prefers-reduced-motion: reduce) { body.theme-newyear:after, body.theme-newyear .app:before, body.theme-newyear .app:after { -webkit-animation: none; animation: none; } body.theme-newyear:after { top: 0; } body.theme-newyear .app:before { opacity: .8; } body.theme-newyear .app:after { opacity: .0; } }
 body.theme-newyear .brand-mark, body.theme-newyear .fab { -webkit-box-shadow: 0 0 0 2px rgba(255, 209, 102, .55); box-shadow: 0 0 0 2px rgba(255, 209, 102, .55); }
 body.theme-newyear .chat-item-name, body.theme-newyear .chat-title { color: #ffffff; }
+/* аватарка группы в списках настроек: не 96px с рамкой, а во весь кружок */
+.ns-av { overflow: hidden; }
+.ns-av .group-avatar-img { width: 100%; height: 100%; border: 0; -webkit-box-shadow: none; box-shadow: none; }
+/* ответ на стикер: стикер без пузыря, цитата над ним отдельной плашкой (как в Telegram) */
+.message.sticker-only .reply-quote { display: block; width: 170px; -webkit-box-sizing: border-box; box-sizing: border-box; margin: 0 0 4px; padding: 3px 8px; border-left-color: #6cb4f5; border-radius: 10px; background: rgba(0, 0, 0, .45); }
+.message.sticker-only.mine .reply-quote { border-left-color: #8fd68c; }
+.message.sticker-only .reply-quote-name, .message.sticker-only.mine .reply-quote-name { color: #9fd2ff; }
+.message.sticker-only.mine .reply-quote-name { color: #a9e6a6; }
+.message.sticker-only .reply-quote-snippet { color: #fff; opacity: .92; }
+.message.sticker-only.sticker-reply .message-time { top: 193px; }
+/* приложение для компьютера: расположение и число окон уведомлений (монитор с углами) */
+.ns-tp { padding: 6px 20px 26px; }
+.ns-tp-title { margin: 14px 0 12px; color: #2bb5a0; font-size: 17px; font-weight: 600; line-height: 22px; }
+.ns-mon { width: 300px; max-width: 100%; margin: 0 auto; }
+.ns-mon-bezel { padding: 7px 7px 7px; border-radius: 12px; background: #f1f3f4; }
+.ns-mon-screen { position: relative; height: 150px; overflow: hidden; border-radius: 3px; background: #009688; }
+.ns-mon-neck { width: 44px; height: 26px; margin: 0 auto; background: #d3d8db; background: -webkit-linear-gradient(left, #c3c9cd, #e4e8ea 50%, #c3c9cd); background: linear-gradient(to right, #c3c9cd, #e4e8ea 50%, #c3c9cd); }
+.ns-mon-foot { width: 130px; height: 9px; margin: 0 auto; border-radius: 6px; background: #e7eaec; }
+.ns-mon-c { position: absolute; width: 76px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; opacity: .55; -webkit-tap-highlight-color: transparent; }
+.ns-mon-c.sel { opacity: 1; }
+.ns-mon-tl { top: 4px; left: 4px; } .ns-mon-tr { top: 4px; right: 4px; } .ns-mon-bl { bottom: 4px; left: 4px; } .ns-mon-br { bottom: 4px; right: 4px; }
+.ns-mon-card { display: block; position: relative; height: 18px; margin: 2px 0 0; border-radius: 2px; background: #3b4b50; background: rgba(33, 46, 52, .72); }
+.ns-mon-c.sel .ns-mon-card { background: #1f2a30; }
+.ns-mon-ava { position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #2bd4b8; }
+.ns-mon-l1, .ns-mon-l2 { position: absolute; left: 19px; height: 3px; border-radius: 2px; background: #cfd8dc; }
+.ns-mon-l1 { top: 4px; width: 38px; } .ns-mon-l2 { top: 10px; width: 50px; background: #eceff1; }
+.ns-mon-dot { position: absolute; top: 2px; right: 3px; width: 2px; height: 2px; background: #fff; }
+.ns-cnt { display: -webkit-flex; display: flex; margin: 0 -2px; }
+.ns-cnt-b { -webkit-flex: 1 1 0; flex: 1 1 0; margin: 0 2px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ns-cnt-b i { display: block; height: 4px; margin: 0 0 10px; border-radius: 2px; background: rgba(127, 127, 127, .35); }
+.ns-cnt-b span { font-size: 15px; opacity: .6; }
+.ns-cnt-b.on i { background: #2bd4b8; }
+.ns-cnt-b.on span { color: #2bb5a0; opacity: 1; }
