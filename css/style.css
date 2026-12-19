@@ -2390,3 +2390,5 @@ body.theme-newyear .chat-item-name, body.theme-newyear .chat-title { color: #fff
 .ns-cnt-b span { font-size: 15px; opacity: .6; }
 .ns-cnt-b.on i { background: #2bd4b8; }
 .ns-cnt-b.on span { color: #2bb5a0; opacity: 1; }
+/* имя скрыто: вместо буквы — значок приложения AXML */
+.ns-pv-av.ns-pv-brand, .ns-toast-av.ns-toast-brand { font-size: 0; color: transparent; background: #1a6fd6 url(../icons/icon-192.png) center center no-repeat; -webkit-background-size: cover; background-size: cover; }
