@@ -2390,3 +2390,13 @@ body.theme-newyear .chat-item-name, body.theme-newyear .chat-title { color: #fff
 .ns-cnt-b.on span { color: #2bb5a0; opacity: 1; }
 /* имя скрыто: вместо буквы — значок приложения AXML */
 .ns-pv-av.ns-pv-brand, .ns-toast-av.ns-toast-brand { font-size: 0; color: transparent; background: #1a6fd6 url(../icons/icon-192.png) center center no-repeat; -webkit-background-size: cover; background-size: cover; }
+/* файлы и документы в сообщениях и в ленте вложений */
+.att-file { position: relative; display: block; min-width: 200px; max-width: 320px; margin: 0 0 4px; padding: 6px 4px; overflow: hidden; border-radius: 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.att-file:hover { background: rgba(128, 128, 128, .14); }
+.att-file-icon { display: inline-block; width: 44px; height: 44px; margin-right: 10px; border-radius: 22px; background: #3390ec; color: #fff; font-size: 12px; font-weight: bold; line-height: 44px; text-align: center; vertical-align: middle; overflow: hidden; }
+.att-file-text { display: inline-block; max-width: 230px; vertical-align: middle; }
+.att-file-name { display: block; overflow: hidden; font-size: 15px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.att-file-size { display: block; font-size: 13px; line-height: 18px; opacity: .65; }
+.attach-item.file .attach-thumb { background-color: #3390ec; text-align: center; }
+.attach-ext { display: block; margin-top: 12px; color: #fff; font-size: 15px; font-weight: bold; line-height: 18px; }
+.attach-fname { display: block; padding: 0 4px; overflow: hidden; color: #fff; font-size: 10px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }

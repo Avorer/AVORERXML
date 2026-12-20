@@ -793,7 +793,7 @@
   // цитата сообщения, на которое ответили (поля сервера только через escapeHtml)
   function quoteSnippet(r) {
     if (r.text) return r.text;
-    return r.mediaType === "video" ? "Видео" : r.mediaType === "image" ? "Фото" : r.mediaType === "sticker" ? "Стикер" : "";
+    return r.mediaType === "video" ? "Видео" : r.mediaType === "image" ? "Фото" : r.mediaType === "file" ? "Файл" : r.mediaType === "sticker" ? "Стикер" : "";
   }
   function replyHtml(m) {
     var r = m.replyTo;
@@ -805,14 +805,15 @@
   function messageHtml(m) {
     var mine = isMine(m), receipt = mine && !(currentChat && currentChat.type === "favorites");
     var d = new Date(m.time), time = "", media = !!(window.AvorerMedia && window.AvorerMedia.has(m));
+    var files = !!(window.AvorerMedia && window.AvorerMedia.hasFiles && window.AvorerMedia.hasFiles(m));
     var role = currentChat && currentChat.type === "group" ? roleLabel(m.senderRole) : "";
     if (!isNaN(d.getTime())) time = pad(d.getHours()) + ":" + pad(d.getMinutes());
     var stickerOnly = !!m.sticker && !m.text && !media && !m.forwardedFrom;   // стикер без пузыря, как в Telegram (ответ на него — плашка с цитатой над стикером)
     return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (stickerOnly ? ' sticker-only' : '') + (stickerOnly && m.replyTo && m.replyTo.id ? ' sticker-reply' : '') + (media ? ' has-media' : '') + (media && !m.text ? ' media-only' : '') + (media && !(!mine && currentChat && currentChat.type === "group" || mine && role) && !m.forwardedFrom ? ' media-flush' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" || mine && role ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + (role ? roleBadgeHtml(m.senderRole) : '') + '</div>': '') +
-      forwardedHtml(m) + replyHtml(m) + (media ? window.AvorerMedia.html(m) : '') +
+      forwardedHtml(m) + replyHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (files ? window.AvorerMedia.filesHtml(m) : '') +
       (m.sticker ? '<div class="message-sticker">' + window.AvorerStickers.html(m.sticker, escapeHtml) + '</div>' : '') +
-      (m.text || !media && !m.sticker ? '<div>' + linkify(m.text) + '</div>' : '') + reactionsHtml(m) + '<div class="message-time">' + time +
+      (m.text || !media && !files && !m.sticker ? '<div>' + linkify(m.text) + '</div>' : '') + reactionsHtml(m) + '<div class="message-time">' + time +
       (receipt ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
   }
   /* ---------- реакции ---------- */
@@ -2118,7 +2119,7 @@
   function hasDownloadable(m) {
     var i, list = m && m.attachments;
     if (!window.AvorerMedia || !window.AvorerMedia.download || !list) return false;
-    for (i = 0; i < list.length; i++) if (list[i].mediaType === "image" || list[i].mediaType === "video") return true;
+    for (i = 0; i < list.length; i++) if (list[i].mediaType === "image" || list[i].mediaType === "video" || list[i].mediaType === "file") return true;
     return false;
   }
   function canForwardFromCurrent() { return !!currentChat && currentChat.type !== "info"; }
