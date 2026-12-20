@@ -1054,6 +1054,20 @@
   /* ---------- видео ---------- */
   // Видео не качаем заранее: по нажатию просим временную ссылку и отдаём её обычному <video>, дальше его ведёт сам браузер.
   function fetchAccess(id, cb) {
+    var L = window.AvorerLocalCache, URLAPI = window.URL || window.webkitURL;
+    // компьютер: видео, которое уже сохранено на диске (после «Скачать»), играет оттуда
+    if (L && URLAPI && URLAPI.createObjectURL) {
+      try {
+        L.get("f" + id, function (blob) {
+          if (blob) { cb(null, URLAPI.createObjectURL(blob)); return; }
+          fetchAccessNet(id, cb);
+        });
+        return;
+      } catch (e) {}
+    }
+    fetchAccessNet(id, cb);
+  }
+  function fetchAccessNet(id, cb) {
     http("POST", "/media/file/" + id + "/access", { timeout: 30000, done: function (status, body, text) {
       var data = null;
       try { data = JSON.parse(text); } catch (x) {}

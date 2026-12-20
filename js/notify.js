@@ -241,10 +241,23 @@
   function el(id) { return document.getElementById(id); }
   function text(node, value) { if (node) node.textContent = value; }
 
+  // перерисовка той же страницы (после тумблера) не должна сбрасывать прокрутку вверх
+  function openKeep(html, page) {
+    var prev = document.querySelector(".ns-scroll"), top = prev && prev.getAttribute("data-page") === page ? prev.scrollTop : 0, next;
+    api.openModal(html);
+    next = document.querySelector(".ns-scroll");
+    if (next) next.setAttribute("data-page", page);
+    return top;
+  }
+  function restoreTop(top) {
+    var next = document.querySelector(".ns-scroll");
+    if (next && top) next.scrollTop = top;
+  }
   function showMain(back) {
     function paint(info) {
-      api.openModal(mainPage(back, info));
+      var top = openKeep(mainPage(back, info), "main");
       api.fitModal(true, "ns-host");
+      restoreTop(top);
       bindMain(back, info);
       if (isDesktopHost()) { listenToastPrefs(); bindToastPos(); hostSend({ type: "avorerxml-toast-settings-get" }); }
     }
@@ -287,8 +300,9 @@
           '<button class="ns-remove" type="button" data-chat="' + list[i].chatId + '">Убрать</button></div>';
       }
       html += '</div>';
-      api.openModal(wrap(html));
+      var topCat = openKeep(wrap(html), "cat-" + key);
       api.fitModal(true, "ns-host");
+      restoreTop(topCat);
       api.refreshAvatars();
       serialAtOpen = api.serial();
       el("nsBack").onclick = function () { showMain(back); };
