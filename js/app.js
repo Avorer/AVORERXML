@@ -2095,9 +2095,7 @@
   // { label: "…", danger: false, available: function (message) {…}, run: function (message) {…} }
   var MESSAGE_ACTIONS = [
     { label: "Ответить", available: function () { return !!currentChat && canSendToChat(currentChat); }, run: function (message) { setReply(message); } },
-    // у сообщения с вложением кнопка называется «Скопировать текст»
-    { label: function (message) { return message && hasMediaKind(message, "image") || message && hasMediaKind(message, "video") ? "Скопировать текст" : "Скопировать"; },
-      available: function (message) { return !!message.text; }, run: function (message) { copyMessage(message.text); },
+    { label: "Скопировать", available: function (message) { return !!message.text; }, run: function (message) { copyMessage(message.text); },
       runMany: function (messages) {
         var texts = [], i;
         for (i = 0; i < messages.length; i++) if (messages[i].text) texts.push(messages[i].text); // сообщения только с фото и видео пропускаются
@@ -2117,11 +2115,6 @@
       },
       runMany: function (messages) { deleteOwnMessages(messages); } }
   ];
-  function hasMediaKind(m, kind) {
-    var i, list = m && m.attachments;
-    for (i = 0; list && i < list.length; i++) if (list[i] && list[i].mediaType === kind) return true;
-    return false;
-  }
   function hasDownloadable(m) {
     var i, list = m && m.attachments;
     if (!window.AvorerMedia || !window.AvorerMedia.download || !list) return false;
@@ -2296,7 +2289,7 @@
       actions.push(MESSAGE_ACTIONS[i]);
     }
     for (i = 0; i < actions.length; i++) html += '<button class="mm-action' + (many ? ' first' : '') + (actions[i].danger ? ' danger' : '') + '" type="button" role="menuitem">' +
-      escapeHtml(typeof actions[i].label === "function" ? actions[i].label(many ? null : m) : actions[i].label) + (many ? ' (' + list.length + ')' : '') + '</button>';
+      escapeHtml(actions[i].label) + (many ? ' (' + list.length + ')' : '') + '</button>';
     menu.innerHTML = html;
     avatars.refresh(menu); // аватарки просмотревших: из кэша сразу, остальные подгрузятся
     var buttons = menu.getElementsByClassName("mm-action");
