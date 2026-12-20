@@ -945,27 +945,68 @@
     img.onerror = function () { URLAPI.revokeObjectURL(url); cb(null); };
     img.src = url;
   }
-  function copyImage(id) {
+  function copyImage(id, toast) {
+    var tell = toast || viewerToast;
     wantImage(id, false, function (err, e) {
-      if (err) { viewerToast("Не удалось скопировать фото."); return; }
+      if (err) { tell("Не удалось скопировать фото."); return; }
       blobOf(e.url, function (blob) {
-        if (!blob) { viewerToast("Не удалось скопировать фото."); return; }
+        if (!blob) { tell("Не удалось скопировать фото."); return; }
         toPng(blob, function (png) {
           var reader;
-          if (!png) { viewerToast("Не удалось скопировать фото."); return; }
+          if (!png) { tell("Не удалось скопировать фото."); return; }
           if (hostCopy()) {   // приложение для компьютера кладёт картинку в буфер сама: надёжнее, чем разрешения браузера
             reader = new FileReader();
-            reader.onload = function () { try { window.chrome.webview.postMessage({ type: "avorerxml-copy-image", dataUrl: String(reader.result) }); viewerToast("Фото скопировано"); } catch (x) { viewerToast("Не удалось скопировать фото."); } };
-            reader.onerror = function () { viewerToast("Не удалось скопировать фото."); };
+            reader.onload = function () { try { window.chrome.webview.postMessage({ type: "avorerxml-copy-image", dataUrl: String(reader.result) }); tell("Фото скопировано"); } catch (x) { tell("Не удалось скопировать фото."); } };
+            reader.onerror = function () { tell("Не удалось скопировать фото."); };
             reader.readAsDataURL(png);
             return;
           }
           try {
-            navigator.clipboard.write([new window.ClipboardItem({ "image/png": png })]).then(function () { viewerToast("Фото скопировано"); }, function () { viewerToast("Не удалось скопировать фото."); });
-          } catch (x) { viewerToast("Не удалось скопировать фото."); }
+            navigator.clipboard.write([new window.ClipboardItem({ "image/png": png })]).then(function () { tell("Фото скопировано"); }, function () { tell("Не удалось скопировать фото."); });
+          } catch (x) { tell("Не удалось скопировать фото."); }
         });
       });
     });
+  }
+
+  // «Скопировать видео» из меню сообщения. Компьютер: файл кладётся в буфер как файл (его можно вставить в проводник или в другой чат).
+  // Браузер и телефон не умеют класть видео в буфер — там файл просто скачивается.
+  function copyVideo(att) {
+    var id = Number(att.id), L = window.AvorerLocalCache;
+    if (!(hostCopy() && L && L.request)) { say("В этом приложении видео нельзя положить в буфер обмена: скачиваем файл"); download([att]); return; }
+    say("Копируем видео…");
+    http("GET", "/media/file/" + id, { responseType: "blob", timeout: 600000, done: function (status, body) {
+      var reader;
+      if (status !== 200 || !body) { say("Не удалось скопировать видео"); return; }
+      try { L.put("f" + id, body); } catch (e) {}
+      reader = new FileReader();
+      reader.onload = function () {
+        var data = String(reader.result || ""), i = data.indexOf(",");
+        L.request("avorerxml-local-copy-file", { name: "video-" + id + (EXT[body.type] || EXT[att.mimeType] || ".mp4"), data: i >= 0 ? data.slice(i + 1) : "" }, function (r) {
+          say(r && r.ok ? "Видео скопировано" : "Не удалось скопировать видео");
+        }, 60000);
+      };
+      reader.onerror = function () { say("Не удалось скопировать видео"); };
+      reader.readAsDataURL(body);
+    } });
+  }
+  // list — вложения сообщения; kind: "image" или "video"; копируется первое подходящее вложение
+  function copyMedia(list, kind) {
+    var i;
+    for (i = 0; i < (list || []).length; i++) {
+      if (list[i] && list[i].mediaType === kind) {
+        if (kind === "image") {
+          if (canCopyImage()) copyImage(Number(list[i].id), say);
+          else { say("В этом браузере фото нельзя положить в буфер обмена: скачиваем файл"); download([list[i]]); }
+        } else copyVideo(list[i]);
+        return;
+      }
+    }
+  }
+  function hasKind(list, kind) {
+    var i;
+    for (i = 0; i < (list || []).length; i++) if (list[i] && list[i].mediaType === kind) return true;
+    return false;
   }
 
   /* ---------- скачивание ---------- */
@@ -1193,7 +1234,7 @@
 
   window.AvorerMedia = {
     init: init, html: html, has: has, scanSoon: scanSoon, reset: reset,
-    count: function () { return items.length; }, download: download, busy: busy, stripHeight: stripHeight, upload: upload,
+    count: function () { return items.length; }, download: download, copyMedia: copyMedia, hasKind: hasKind, busy: busy, stripHeight: stripHeight, upload: upload,
     closeMenu: function () { setMenu(false); }
   };
 }());

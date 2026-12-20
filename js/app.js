@@ -2095,19 +2095,31 @@
   // { label: "…", danger: false, available: function (message) {…}, run: function (message) {…} }
   var MESSAGE_ACTIONS = [
     { label: "Ответить", available: function () { return !!currentChat && canSendToChat(currentChat); }, run: function (message) { setReply(message); } },
-    { label: "Скопировать", available: function (message) { return !!message.text; }, run: function (message) { copyMessage(message.text); },
+    // у сообщения с вложением кнопка текста называется «Скопировать текст»; для фото и видео есть свои кнопки
+    { label: function (message) { return message && hasMediaKind(message, "image") || message && hasMediaKind(message, "video") ? "Скопировать текст" : "Скопировать"; },
+      available: function (message) { return !!message.text; }, run: function (message) { copyMessage(message.text); },
       runMany: function (messages) {
         var texts = [], i;
         for (i = 0; i < messages.length; i++) if (messages[i].text) texts.push(messages[i].text); // сообщения только с фото и видео пропускаются
         if (texts.length) copyMessage(texts.join("\n")); else flash("В выбранных сообщениях нет текста");
       } },
+    { label: "Скопировать фото", available: function (message) { return hasMediaKind(message, "image"); }, run: function (message) { window.AvorerMedia.copyMedia(message.attachments, "image"); } },
+    { label: "Скопировать видео", available: function (message) { return hasMediaKind(message, "video"); }, run: function (message) { window.AvorerMedia.copyMedia(message.attachments, "video"); } },
     { label: "Скачать", available: function (message) { return hasDownloadable(message); }, run: function (message) { window.AvorerMedia.download(message.attachments); } },
     // из Инфо канала пересылать нельзя; для нескольких выбранных сообщений порядок сохраняется (selectedMessages идёт по id)
     { label: "Переслать", available: function () { return canForwardFromCurrent(); }, manyAvailable: function () { return canForwardFromCurrent(); },
       run: function (message) { forwardMessages([message]); }, runMany: function (messages) { forwardMessages(messages); } },
-    // только свои сообщения (даже администратор группы чужие удалить не может); для нескольких выбранных пункта нет — runMany не задан
-    { label: "Удалить", danger: true, available: function (message) { return isMine(message) && !!currentChat && currentChat.type !== "info"; }, run: function (message) { deleteOwnMessage(message); } }
+    // только свои сообщения (даже администратор группы чужие удалить не может); несколько выбранных удаляются, только если все свои
+    { label: "Удалить", danger: true, available: function (message) { return isMine(message) && !!currentChat && currentChat.type !== "info"; }, run: function (message) { deleteOwnMessage(message); },
+      manyAvailable: function (list) {
+        var i;
+        if (!currentChat || currentChat.type === "info" || !list || !list.length) return false;
+        for (i = 0; i < list.length; i++) if (!isMine(list[i])) return false;
+        return true;
+      },
+      runMany: function (messages) { deleteOwnMessages(messages); } }
   ];
+  function hasMediaKind(m, kind) { return !!(m && window.AvorerMedia && window.AvorerMedia.hasKind && window.AvorerMedia.copyMedia && window.AvorerMedia.hasKind(m.attachments, kind)); }
   function hasDownloadable(m) {
     var i, list = m && m.attachments;
     if (!window.AvorerMedia || !window.AvorerMedia.download || !list) return false;
@@ -2125,6 +2137,27 @@
       if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
       showError(e);
     });
+  }
+  // несколько выбранных сообщений: одно подтверждение, потом по одному запросу; пропавшие на сервере считаются удалёнными
+  function deleteOwnMessages(list, ok) {
+    var mine = [], i, chatId, done = [], index = 0;
+    if (!currentChat || currentChat.type === "info") return;
+    for (i = 0; i < list.length; i++) if (isMine(list[i])) mine.push(list[i]);
+    if (!mine.length) return;
+    if (!ok) { askConfirm("Удалить сообщения (" + mine.length + ") у всех участников чата? Восстановить их будет нельзя.", "Удалить", function () { deleteOwnMessages(mine, true); }, true); return; }
+    chatId = currentChat.id;
+    function finish() { if (currentChat && currentChat.id === chatId && done.length) removeMessages(done); refreshLists(); }
+    (function next() {
+      var message;
+      if (index >= mine.length) { finish(); return; }
+      message = mine[index++];
+      request("deleteMessage", { chatId: chatId, messageId: message.id }).then(function () { done.push(message.id); next(); }).catch(function (e) {
+        if (e && e.code === "message_not_found") { done.push(message.id); next(); return; }
+        finish();
+        if (e && e.code === "auth") { signOut("Сессия завершена. Войдите снова."); return; }
+        showError(e);
+      });
+    }());
   }
   /* ---------- пересылка ---------- */
   var FORWARD_MAX = 50; // столько же принимает сервер за один запрос
@@ -2257,11 +2290,11 @@
     if (!m) return;
     html = many ? '' : reactionStripHtml(m) + '<div class="mm-section">' + readInfoHtml(m) + reactionListHtml(m) + '</div>';
     for (i = 0; i < MESSAGE_ACTIONS.length; i++) {
-      if (many ? (!MESSAGE_ACTIONS[i].runMany || (MESSAGE_ACTIONS[i].manyAvailable && !MESSAGE_ACTIONS[i].manyAvailable())) : (MESSAGE_ACTIONS[i].available && !MESSAGE_ACTIONS[i].available(m))) continue;
+      if (many ? (!MESSAGE_ACTIONS[i].runMany || (MESSAGE_ACTIONS[i].manyAvailable && !MESSAGE_ACTIONS[i].manyAvailable(list))) : (MESSAGE_ACTIONS[i].available && !MESSAGE_ACTIONS[i].available(m))) continue;
       actions.push(MESSAGE_ACTIONS[i]);
     }
     for (i = 0; i < actions.length; i++) html += '<button class="mm-action' + (many ? ' first' : '') + (actions[i].danger ? ' danger' : '') + '" type="button" role="menuitem">' +
-      escapeHtml(actions[i].label) + (many ? ' (' + list.length + ')' : '') + '</button>';
+      escapeHtml(typeof actions[i].label === "function" ? actions[i].label(many ? null : m) : actions[i].label) + (many ? ' (' + list.length + ')' : '') + '</button>';
     menu.innerHTML = html;
     avatars.refresh(menu); // аватарки просмотревших: из кэша сразу, остальные подгрузятся
     var buttons = menu.getElementsByClassName("mm-action");
