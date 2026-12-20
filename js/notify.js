@@ -348,9 +348,9 @@
     try { if (audio.state === "suspended" && audio.resume) audio.resume(); } catch (e2) {}
     return audio;
   }
-  // Новогодний сигнал: начало «Jingle Bells» колокольчиками (основной тон + неточные обертоны) и звон бубенцов саней
+  // Короткий «дзынь», как у системных уведомлений телефона: чистый тон с быстрым затуханием и тихим верхним обертоном
   function playSound(force) {
-    var now = new Date().getTime(), ctx, volume = local.volume / 100;
+    var now = new Date().getTime(), ctx, volume = local.volume / 100, t;
     if (!isDesktopHost()) return;   // в браузере и на телефоне звук у системных уведомлений
     if (!force && (!local.sound || now - lastSoundAt < 1600)) return;
     if (!volume) return;
@@ -358,13 +358,10 @@
     ctx = audioContext();
     if (!ctx) return;
     try {
-      var t = ctx.currentTime + 0.02, i, k, notes = [[659.25, 0, 0.5], [659.25, 0.15, 0.5], [659.25, 0.3, 0.75], [783.99, 0.7, 0.6], [1046.5, 0.88, 1.1]];
-      var parts = [[1, 1], [2.76, 0.32], [5.4, 0.12]];   // колокольчик: гармоника, вес
-      for (i = 0; i < notes.length; i++) {
-        for (k = 0; k < parts.length; k++) bell(ctx, t + notes[i][1], notes[i][0] * parts[k][0], 0.22 * parts[k][1] * volume, notes[i][2] * (k === 0 ? 1 : 0.55));
-      }
-      for (i = 0; i < 4; i++) shimmer(ctx, t + i * 0.15, 0.07 * volume);
-      shimmer(ctx, t + 0.88, 0.09 * volume);
+      t = ctx.currentTime + 0.02;
+      bell(ctx, t, 1567.98, 0.34 * volume, 0.9);
+      bell(ctx, t, 3135.96, 0.09 * volume, 0.35);
+      bell(ctx, t, 4186.0, 0.035 * volume, 0.18);
     } catch (e) {}
   }
   function bell(ctx, at, freq, level, length) {
@@ -375,16 +372,6 @@
     gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
     osc.connect(gain); gain.connect(ctx.destination);
     osc.start(at); osc.stop(at + length + 0.05);
-  }
-  // бубенцы: короткий всплеск высокочастотного шума
-  function shimmer(ctx, at, level) {
-    var length = Math.floor(ctx.sampleRate * 0.14), buffer = ctx.createBuffer(1, length, ctx.sampleRate), data = buffer.getChannelData(0), n, src, filter, gain;
-    for (n = 0; n < length; n++) data[n] = (Math.random() * 2 - 1) * (1 - n / length);
-    src = ctx.createBufferSource(); src.buffer = buffer;
-    filter = ctx.createBiquadFilter(); filter.type = "highpass"; filter.frequency.value = 6500;
-    gain = ctx.createGain(); gain.gain.value = Math.max(0.0002, level);
-    src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-    src.start(at);
   }
   function vibrate() { try { if (window.navigator.vibrate) window.navigator.vibrate(40); } catch (e) {} }
   // iOS и Safari разрешают звук только после касания: готовим AudioContext при первом нажатии
