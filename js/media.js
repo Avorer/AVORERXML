@@ -1005,7 +1005,7 @@
     try { file = new File([blob], name, { type: blob.type || "" }); } catch (e) { file = null; }
     if (window.AvorerLocalCache && window.AvorerLocalCache.save) {   // компьютер: сразу в папку для сохранения
       window.AvorerLocalCache.save(blob, name, function (ok, where) {
-        if (ok) { say("Сохранено: " + where); if (revoke) revoke(); } else saveBlob(url, name);
+        if (ok) { say("Сохранено: " + where, 6000); if (revoke) revoke(); } else saveBlob(url, name);
       });
       return;
     }
@@ -1013,7 +1013,7 @@
     saveBlob(url, name);
     if (revoke) window.setTimeout(function () { try { revoke(); } catch (e) {} }, 120000);
   }
-  function say(text) { try { if (options.info) options.info(text); } catch (e) {} }
+  function say(text, ms) { try { if (options.info) options.info(text, ms); } catch (e) {} }
   function blobOf(url, cb) {
     var x;
     try { x = new XMLHttpRequest(); x.open("GET", url); x.responseType = "blob"; x.onload = function () { cb(x.status === 200 ? x.response : null); }; x.onerror = function () { cb(null); }; x.send(); } catch (e) { cb(null); }
@@ -1028,6 +1028,7 @@
       });
       return;
     }
+    say("Скачивание видео…", 120000);   // висит, пока файл не сохранится
     http("GET", "/media/file/" + id, { responseType: "blob", timeout: 600000, done: function (status, body) {
       var URLAPI = window.URL || window.webkitURL, url;
       if (status === 401) { try { options.onAuth(); } catch (e) {} done(fail("Сессия завершена. Войдите снова.", "auth")); return; }
