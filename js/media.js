@@ -945,24 +945,25 @@
     img.onerror = function () { URLAPI.revokeObjectURL(url); cb(null); };
     img.src = url;
   }
-  function copyImage(id) {
+  function copyImage(id, toast) {
+    var tell = toast || viewerToast;
     wantImage(id, false, function (err, e) {
-      if (err) { viewerToast("Не удалось скопировать фото."); return; }
+      if (err) { tell("Не удалось скопировать фото."); return; }
       blobOf(e.url, function (blob) {
-        if (!blob) { viewerToast("Не удалось скопировать фото."); return; }
+        if (!blob) { tell("Не удалось скопировать фото."); return; }
         toPng(blob, function (png) {
           var reader;
-          if (!png) { viewerToast("Не удалось скопировать фото."); return; }
+          if (!png) { tell("Не удалось скопировать фото."); return; }
           if (hostCopy()) {   // приложение для компьютера кладёт картинку в буфер сама: надёжнее, чем разрешения браузера
             reader = new FileReader();
-            reader.onload = function () { try { window.chrome.webview.postMessage({ type: "avorerxml-copy-image", dataUrl: String(reader.result) }); viewerToast("Фото скопировано"); } catch (x) { viewerToast("Не удалось скопировать фото."); } };
-            reader.onerror = function () { viewerToast("Не удалось скопировать фото."); };
+            reader.onload = function () { try { window.chrome.webview.postMessage({ type: "avorerxml-copy-image", dataUrl: String(reader.result) }); tell("Фото скопировано"); } catch (x) { tell("Не удалось скопировать фото."); } };
+            reader.onerror = function () { tell("Не удалось скопировать фото."); };
             reader.readAsDataURL(png);
             return;
           }
           try {
-            navigator.clipboard.write([new window.ClipboardItem({ "image/png": png })]).then(function () { viewerToast("Фото скопировано"); }, function () { viewerToast("Не удалось скопировать фото."); });
-          } catch (x) { viewerToast("Не удалось скопировать фото."); }
+            navigator.clipboard.write([new window.ClipboardItem({ "image/png": png })]).then(function () { tell("Фото скопировано"); }, function () { tell("Не удалось скопировать фото."); });
+          } catch (x) { tell("Не удалось скопировать фото."); }
         });
       });
     });
