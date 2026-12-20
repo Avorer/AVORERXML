@@ -39,7 +39,7 @@
   if (window.AvorerMedia) window.AvorerMedia.init({
     api: API, token: function () { return token; },
     notify: function (message) { showError(new Error(message)); },
-    info: function (message) { flash(message); },
+    info: function (message, ms) { flash(message, ms); },
     layout: function () { fitInput(); },
     onAuth: function () { signOut("Сессия завершена. Войдите снова."); }
   });
