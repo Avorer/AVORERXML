@@ -7,7 +7,7 @@
   <!-- установка как приложение: iOS/iPadOS (в т.ч. iOS 9), Android, ПК -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="AVORERXML">
+  <meta name="apple-mobile-web-app-title" content="AXML">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="manifest.webmanifest">
@@ -16,8 +16,8 @@
   <link rel="apple-touch-icon" sizes="167x167" href="icons/apple-touch-icon-167.png">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <meta name="description" content="AVORERXML — современный интерфейс мессенджера AVORERXM">
-  <title>AVORERXML</title>
+  <meta name="description" content="AXML — современный интерфейс мессенджера AXML">
+  <title>AXML</title>
   <script>/* страховка загрузки: если файл сайта не пришёл (сеть, VPN) или приложение не запустилось, страница один-два раза перезагружается сама, а потом показывает причину */
 (function () {
   var KEY = "avorerxml-boot", errors = [], shown = false;
@@ -55,7 +55,7 @@
     }, 2500);
   }, false);
 }());</script>
-  <link rel="stylesheet" href="css/style.css?v=105">
+  <link rel="stylesheet" href="css/style.css?v=106">
   <script>/* есть сохранённый вход — экран входа не показываем ни на кадр, пока приложение восстанавливает сеанс */try { if (window.localStorage.getItem("avorerxml-token")) document.documentElement.className += " has-token"; } catch (e) {}</script>
 </head>
 <body>
@@ -63,7 +63,7 @@
     <section id="loginScreen" class="login-screen">
       <form id="loginForm" class="login-card">
         <div class="brand-mark">X</div>
-        <h1>AVORERXML</h1>
+        <h1>AXML</h1>
         <p id="authDescription" class="muted">Войдите в свой аккаунт</p>
         <div id="inviteNotice" class="invite-notice hidden">Вас пригласили. Войдите или зарегистрируйтесь, чтобы продолжить.</div>
         <div class="auth-switch">
@@ -146,13 +146,13 @@
           <div class="avatar-wrap"><div class="avatar" id="chatAvatar">X</div><span id="chatDot" class="presence-dot hidden"></span></div>
           <div class="chat-heading">
             <div id="chatTitle" class="chat-title">Выберите чат</div>
-            <div id="chatSubtitle" class="chat-subtitle">AVORERXML</div>
+            <div id="chatSubtitle" class="chat-subtitle">AXML</div>
           </div>
           <button id="chatMoreButton" class="icon-button" type="button" aria-label="Информация"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 3.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4z"/></svg></button>
         </header>
         <div id="emptyState" class="empty-state">
           <div class="empty-logo">X</div>
-          <h2>Добро пожаловать в AVORERXML</h2>
+          <h2>Добро пожаловать в AXML</h2>
           <p>Выберите чат слева или начните новый диалог.</p>
         </div>
         <div id="messageArea" class="message-area hidden">
@@ -189,14 +189,14 @@
     </div>
   </div>
   <script src="js/config.js"></script>
-  <script src="js/push.js?v=4"></script>
-  <script src="js/notify.js?v=10"></script>
+  <script src="js/push.js?v=5"></script>
+  <script src="js/notify.js?v=11"></script>
   <script src="js/avatars.js?v=4"></script>
-  <script src="js/media.js?v=27"></script>
+  <script src="js/media.js?v=28"></script>
   <script src="vendor/lottie_light_canvas.min.js?v=5.13.0"></script>
-  <script src="js/stickers.js?v=12"></script>
-  <script src="js/app.js?v=102"></script>
-  <script src="js/emoji.js?v=11"></script>
-  <script src="js/install.js?v=1"></script>
+  <script src="js/stickers.js?v=13"></script>
+  <script src="js/app.js?v=103"></script>
+  <script src="js/emoji.js?v=12"></script>
+  <script src="js/install.js?v=2"></script>
 </body>
 </html>

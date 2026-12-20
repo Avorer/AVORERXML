@@ -1,11 +1,11 @@
-/* Сервис-воркер AVORERXML. Нужен только для установки на Android/ПК и для открытия оболочки без сети.
+/* Сервис-воркер AXML. Нужен только для установки на Android/ПК и для открытия оболочки без сети.
    Сообщения идут по WebSocket — воркер их не трогает и не кэширует.
    Ещё воркер принимает Web Push: показывает «Новое сообщение от …» (без текста сообщения) и по нажатию открывает нужный чат.
    Стратегия: сначала сеть, при её отсутствии — копия из кэша. Так обновления сайта приходят сразу.
    Написан без async/await, чтобы работать в старых Chrome/Android WebView. */
-var CACHE = "avorerxml-shell-v106";
-var SHELL = ["./", "index.html", "css/style.css?v=105", "js/config.js", "js/push.js?v=4", "js/notify.js?v=10", "js/emoji.js?v=11", "js/avatars.js?v=4", "js/media.js?v=27", "js/app.js?v=102",
-             "js/stickers.js?v=12", "vendor/lottie_light_canvas.min.js?v=5.13.0",
+var CACHE = "avorerxml-shell-v107";
+var SHELL = ["./", "index.html", "css/style.css?v=106", "js/config.js", "js/push.js?v=5", "js/notify.js?v=11", "js/emoji.js?v=12", "js/avatars.js?v=4", "js/media.js?v=28", "js/app.js?v=103",
+             "js/stickers.js?v=13", "vendor/lottie_light_canvas.min.js?v=5.13.0",
              "img/chat-doodle.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", function (event) {

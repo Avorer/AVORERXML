@@ -449,7 +449,7 @@
     var adminBadge = adminRole ? '<span class="chat-admin-badge ' + item.role + '" title="Ваша роль: ' + adminRole + '" aria-label="Ваша роль: ' + adminRole + '" role="img">' + roleIcon(item.role, 12) + '</span>' : "";
     return '<div class="chat-item' + (current ? ' selected' : '') + '" data-id="' + escapeHtml(item.id) + '" data-type="' + item.type + '" data-name="' + escapeHtml(item.name) + '"' + (system ? ' data-chat="' + Number(item.chatId) + '"' : '') + (item.isAi ? ' data-login="' + AI_LOGIN + '"' : '') + '>' +
       '<div class="avatar' + avatarClass + '"' + avatarHtml + (item.type === "user" && !item.isAi ? '<span class="' + dotClass(presenceOf(item.name)) + '"></span>' : '') + '</div>' + adminBadge + '<div class="chat-item-text"><div class="chat-item-name">' + escapeHtml(item.name) + '</div><div class="chat-item-preview' + (typingNow(item.chatId).length ? ' is-typing' : '') + '">' +
-      (typingNow(item.chatId).length ? typingHtml(typingNow(item.chatId), item.type === "group", true) : escapeHtml(item.lastMessage || (item.lastMessageId > 0 ? "Вложение" : item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AVORERXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат"))) +
+      (typingNow(item.chatId).length ? typingHtml(typingNow(item.chatId), item.type === "group", true) : escapeHtml(item.lastMessage || (item.lastMessageId > 0 ? "Вложение" : item.type === "group" ? "Группа · " + (item.count || 0) + " участников" : item.type === "info" ? "Новости AXML" : item.type === "favorites" ? "Сохранённые сообщения" : "личный чат"))) +
       '</div></div>' + (item.unread ? '<span class="unread-badge">' + (item.unread > 99 ? '99+' : item.unread) + '</span>' : '') + '</div>';
   }
   function renderChatList() {
@@ -800,7 +800,7 @@
     if (!r || !r.id) return '';
     if (r.deleted) return '<div class="reply-quote deleted" data-reply="' + Number(r.id) + '"><div class="reply-quote-snippet">Сообщение удалено</div></div>';
     return '<div class="reply-quote" data-reply="' + Number(r.id) + '" role="button" tabindex="0"><div class="reply-quote-name">' +
-      escapeHtml(String(r.from || "").toLowerCase() === myLogin.toLowerCase() ? "Вы" : (r.from || "AVORERXML")) + '</div><div class="reply-quote-snippet">' + escapeHtml(quoteSnippet(r)) + '</div></div>';
+      escapeHtml(String(r.from || "").toLowerCase() === myLogin.toLowerCase() ? "Вы" : (r.from || "AXML")) + '</div><div class="reply-quote-snippet">' + escapeHtml(quoteSnippet(r)) + '</div></div>';
   }
   function messageHtml(m) {
     var mine = isMine(m), receipt = mine && !(currentChat && currentChat.type === "favorites");
@@ -909,7 +909,7 @@
   function replyHeight() { return replyTo ? REPLY_H : 0; }
   function setReply(m) {
     if (!m || !currentChat || !canSendToChat(currentChat)) return;
-    replyTo = { chatId: currentChat.id, id: m.id, from: m.from || "AVORERXML", text: m.text || "", mediaType: m.sticker ? "sticker" : m.attachments && m.attachments.length ? m.attachments[0].mediaType : "" };
+    replyTo = { chatId: currentChat.id, id: m.id, from: m.from || "AXML", text: m.text || "", mediaType: m.sticker ? "sticker" : m.attachments && m.attachments.length ? m.attachments[0].mediaType : "" };
     text(el("replyBarName"), "Ответ · " + (isMine(m) ? "Вы" : replyTo.from));
     text(el("replyBarSnippet"), quoteSnippet(replyTo));
     show(el("replyBar")); fitInput();
@@ -1319,14 +1319,14 @@
     if (ai) {
       openModal('<div class="profile"><div class="avatar profile-avatar system ai">' + icon("robot", 38) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
         '<div class="profile-type">ИИ-ассистент · личный чат</div></div>' +
-        '<div class="account-hint ai-hint">Задавайте вопросы обычными сообщениями: ассистент отвечает прямо в этом чате.</div>' +
+        '<div class="account-hint">Задавайте вопросы обычными сообщениями: ассистент отвечает прямо в этом чате. Он помогает с текстами и переводами, объясняет сложное простыми словами, подсказывает идеи и помогает с расчётами. Это личный чат, другие пользователи его не видят. Ответы формируются автоматически и могут содержать неточности, поэтому важное лучше перепроверять. Не отправляйте ассистенту пароли и другие личные данные.</div>' +
         '<button id="systemInfoOk" class="notify-btn notify-on system-info-close" type="button">Закрыть</button>');
       el("systemInfoOk").onclick = closeModal;
       return;
     }
     openModal('<div class="profile"><div class="avatar profile-avatar system ' + currentChat.type + '">' + icon(info ? "megaphone" : "bookmark", 38) + '</div><h3>' + escapeHtml(currentChat.name) + '</h3>' +
       '<div class="profile-type">' + (info ? 'Общий канал · только чтение' : 'Личный чат · виден только вам') + '</div></div>' +
-      '<div class="account-hint">' + (info ? 'Здесь публикуются новости и обновления AVORERXML. Писать и удалять сообщения в канале нельзя, уведомления о нём не приходят.' :
+      '<div class="account-hint">' + (info ? 'Здесь публикуются новости и обновления AXML. Писать и удалять сообщения в канале нельзя, уведомления о нём не приходят.' :
         'Пересылайте сюда сообщения из личных чатов и групп, чтобы сохранить их. Копия остаётся здесь, даже если оригинал удалят.') + '</div>' +
       '<button id="systemInfoOk" class="notify-btn notify-on system-info-close" type="button">Закрыть</button>');
     el("systemInfoOk").onclick = closeModal;
@@ -2041,7 +2041,7 @@
     }
     node.removeAttribute("data-typing");
     node.className = "chat-subtitle";
-    if (isSystemChat(currentChat)) { text(node, currentChat.type === "info" ? "Новости AVORERXML" : "Только для вас"); return; }
+    if (isSystemChat(currentChat)) { text(node, currentChat.type === "info" ? "Новости AXML" : "Только для вас"); return; }
     if (currentChat.isAi) {
       // доступность ИИ-моста: «онлайн», пока мост на связи; при лимитах OpenRouter или обрыве — «офлайн»
       if (aiOnline === true) { text(node, "онлайн"); node.className = "chat-subtitle ai-online"; }
@@ -2248,7 +2248,7 @@
   }
   function readInfoHtml(m) {
     var group = currentChat.type === "group", html = "", i, readers, count, when;
-    if (!isMine(m)) return '<div class="mm-title">' + (m.from ? 'Сообщение от ' + escapeHtml(m.from) : 'Сообщение AVORERXML') + '</div>' + sentLine(m);
+    if (!isMine(m)) return '<div class="mm-title">' + (m.from ? 'Сообщение от ' + escapeHtml(m.from) : 'Сообщение AXML') + '</div>' + sentLine(m);
     if (currentChat.type === "favorites") return sentLine(m);
     if (!m.readBy) return sentLine(m) + '<div class="mm-empty">Сведения о просмотрах пока недоступны.</div>';
     readers = m.readBy.readers || []; count = Number(m.readBy.count) || 0;
@@ -2968,7 +2968,7 @@
   }
 
   /* ---------- персональная ссылка профиля ---------- */
-  var PROFILE_INVITE_TEXT = "Привет! Я пользуюсь AVORERXML — быстрым и лёгким мессенджером с хорошей оптимизацией, который можно использовать без VPN. Присоединяйся: зарегистрируйся и переходи по моей ссылке, чтобы начать личную переписку со мной!";
+  var PROFILE_INVITE_TEXT = "Привет! Я пользуюсь AXML — быстрым и лёгким мессенджером с хорошей оптимизацией, который можно использовать без VPN. Присоединяйся: зарегистрируйся и переходи по моей ссылке, чтобы начать личную переписку со мной!";
   function readProfileParam() {
     var parts = window.location.search.replace(/^\?/, "").split("&"), i, pair;
     for (i = 0; i < parts.length; i++) {
@@ -3092,7 +3092,7 @@
     if (el("profileCopyStatus")) text(el("profileCopyStatus"), "Автокопирование недоступно. Выделите текст и скопируйте вручную.");
   }
   function shareProfile() {
-    var shareData = { title: "AVORERXML", text: PROFILE_INVITE_TEXT, url: profileUrl };
+    var shareData = { title: "AXML", text: PROFILE_INVITE_TEXT, url: profileUrl };
     if (window.navigator.share) {
       try {
         window.navigator.share(shareData).then(function () {}, function (e) {
@@ -3172,7 +3172,7 @@
       el("smBody").innerHTML = html;
       if (el("smAdd")) el("smAdd").onclick = function () { telegramSettingsModal(stickerManageModal); };
     }
-    el("smBack").onclick = function () { if (deskSettings()) chatSettingsModal(); else appModal(); };
+    el("smBack").onclick = function () { chatSettingsModal(); };
     el("smBody").onclick = function (event) {
       var n = event.target || event.srcElement, open, dir;
       while (n && n !== el("smBody") && !(n.getAttribute && (n.getAttribute("data-open") || n.getAttribute("data-move")))) n = n.parentNode;
@@ -3288,7 +3288,7 @@
   /* ---------- уведомления (Web Push) ---------- */
   var PUSH_UNSUPPORTED = {
     "insecure": "Уведомления работают только на защищённом соединении (https).",
-    "ios-install": "На iPhone и iPad уведомления доступны только в приложении с экрана «Домой». Откройте сайт в Safari, нажмите «Поделиться» → «На экран «Домой»», затем запустите AVORERXML с главного экрана и включите уведомления здесь.",
+    "ios-install": "На iPhone и iPad уведомления доступны только в приложении с экрана «Домой». Откройте сайт в Safari, нажмите «Поделиться» → «На экран «Домой»», затем запустите AXML с главного экрана и включите уведомления здесь.",
     "ios-old": "Для уведомлений нужна iOS / iPadOS 16.4 или новее.",
     "no-sw": "Этот браузер не поддерживает уведомления. Мессенджер работает как обычно.",
     "no-push": "Этот браузер не поддерживает уведомления. Мессенджер работает как обычно."
@@ -3296,20 +3296,22 @@
   var PUSH_STATUS_CLASS = { on: "st-ok", off: "st-bad", denied: "st-bad", conflict: "st-bad", "server-off": "st-bad", unsupported: "st-bad" };
   var PUSH_STATUS = { on: "включены", off: "выключены", denied: "заблокированы в браузере", conflict: "привязаны к другому аккаунту", "server-off": "недоступны на сервере", unsupported: "не поддерживаются" };
   // «Приложение»: темы, стикеры и уведомления; сами настройки уведомлений — в окне из js/notify.js
-  // Приложение для компьютера: окно «Настройки» без заголовков разделов — только кнопки
-  function deskSettings() { return !!(window.AvorerUpdate && window.AvorerUpdate.openAdvanced); }
+  // окно «Настройки» на всех платформах: только кнопки; «Продвинутые настройки» и «Версия и обновления» есть там, где поддерживаются
   function desktopSettings(message, isError) {
+    var upd = window.AvorerUpdate, adv = !!(upd && upd.openAdvanced);
     openModal('<h3>Настройки</h3><div class="action-list">' +
       actionButton("chatSetOpen", "modal-action", "chat", "Настройки чатов") +
       actionButton("notifyOpen", "modal-action", "bell", "Уведомления и звуки") +
-      actionButton("advancedOpen", "modal-action", "sliders", "Продвинутые настройки") +
-      actionButton("updateOpen", "modal-action upd-action", "refresh", "Версия и обновления") + '</div>' +
+      (adv ? actionButton("advancedOpen", "modal-action", "sliders", "Продвинутые настройки") : '') +
+      (upd ? actionButton("updateOpen", "modal-action upd-action", "refresh", "Версия и обновления") : '') + '</div>' +
       '<div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>');
     el("chatSetOpen").onclick = function () { chatSettingsModal(); };
     el("notifyOpen").onclick = function () { if (window.AvorerNotify) window.AvorerNotify.open(function () { appModal(); }); };
-    if (el("advancedOpen")) el("advancedOpen").onclick = function () { window.AvorerUpdate.openAdvanced(function () { appModal(); }); };
-    if (window.AvorerUpdate.hasNew()) el("updateOpen").insertAdjacentHTML("beforeend", '<i class="upd-dot" aria-label="Есть обновление"></i>');
-    el("updateOpen").onclick = function () { window.AvorerUpdate.open(function () { appModal(); }); };
+    if (adv) el("advancedOpen").onclick = function () { upd.openAdvanced(function () { appModal(); }); };
+    if (upd) {
+      if (upd.hasNew()) el("updateOpen").insertAdjacentHTML("beforeend", '<i class="upd-dot" aria-label="Есть обновление"></i>');
+      el("updateOpen").onclick = function () { upd.open(function () { appModal(); }); };
+    }
     text(el("notifyMsg"), message || "");
   }
   function chatSettingsModal() {
@@ -3325,26 +3327,7 @@
     };
     el("chatSetBack").onclick = function () { appModal(); };
   }
-  function appModal(message, isError) {
-    if (deskSettings()) { desktopSettings(message, isError); return; }
-    openModal('<h3>Приложение</h3><div class="section-title first">Темы</div>' + themesHtml() +
-      (stickersAvailable ? '<div class="section-title">Чаты</div><div class="action-list">' + actionButton("stickerManageOpen", "modal-action", "sticker", "Управление стикерами") + '</div>' : '') +
-      '<div class="section-title">Уведомления</div><div class="action-list">' + actionButton("notifyOpen", "modal-action", "bell", "Уведомления и звуки") + '</div>' +
-      (window.AvorerUpdate && window.AvorerUpdate.openAdvanced ? '<div class="section-title">Настройки</div><div class="action-list">' + actionButton("advancedOpen", "modal-action", "sliders", "Продвинутые настройки") + '</div>' : '') +
-      (window.AvorerUpdate ? '<div class="section-title">Версия и обновления</div><div class="action-list">' + actionButton("updateOpen", "modal-action upd-action", "refresh", "Версия и обновления") + '</div>' : '') +
-      '<div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + '" aria-live="polite"></div>');
-    bindThemes();
-    if (el("stickerManageOpen")) el("stickerManageOpen").onclick = function () { stickerManageModal(); };
-    el("notifyOpen").onclick = function () {
-      if (window.AvorerNotify) window.AvorerNotify.open(function () { appModal(); });
-    };
-    if (el("advancedOpen")) el("advancedOpen").onclick = function () { window.AvorerUpdate.openAdvanced(function () { appModal(); }); };
-    if (el("updateOpen")) {
-      if (window.AvorerUpdate.hasNew()) el("updateOpen").insertAdjacentHTML("beforeend", '<i class="upd-dot" aria-label="Есть обновление"></i>');
-      el("updateOpen").onclick = function () { window.AvorerUpdate.open(function () { appModal(); }); };
-    }
-    text(el("notifyMsg"), message || "");
-  }
+  function appModal(message, isError) { desktopSettings(message, isError); }
 
   var accountInfo = null; // email и его статус из whoami
   function emailFact(info) {
@@ -3878,7 +3861,7 @@
   el("menuButton").onclick = toggleMenu;
   el("menuBackdrop").onclick = closeMenu;
   el("logoutButton").onclick = logout;
-  el("appItem").innerHTML = icon("gear") + "<span>" + (deskSettings() ? "Настройки" : "Приложение") + "</span>";
+  el("appItem").innerHTML = icon("gear") + "<span>" + "Настройки" + "</span>";
   el("accountItem").innerHTML = icon("user") + "<span>Аккаунт</span>";
   el("appItem").onclick = function () { closeMenu(); appModal(); };
   // красный кружок «есть обновление» (только в приложении для компьютера, где есть AvorerUpdate)

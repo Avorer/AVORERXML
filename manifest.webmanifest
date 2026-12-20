@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "AVORERXML",
-  "short_name": "AVORERXML",
-  "description": "Веб-мессенджер AVORERXML",
+  "name": "AXML",
+  "short_name": "AXML",
+  "description": "Веб-мессенджер AXML",
   "lang": "ru",
   "dir": "ltr",
   "start_url": "./",

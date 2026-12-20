@@ -1,4 +1,4 @@
-/* Установка AVORERXML как приложения. Отдельный файл: app.js и сервер не затрагиваются.
+/* Установка AXML как приложения. Отдельный файл: app.js и сервер не затрагиваются.
    ES5, всё в try/catch — на старых браузерах (iOS 9, iPad 2/3) скрипт может только ничего не делать,
    но не может сломать мессенджер. */
 (function () {
@@ -69,7 +69,7 @@
     // Chrome, Edge, Samsung Internet, Opera: браузер сам сообщает, что установка возможна
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault(); deferred = e; setMenu(true);
-      if (!snoozed()) window.setTimeout(function () { if (deferred) makeBanner("Установите AVORERXML как приложение — без адресной строки.", true); }, 3000);
+      if (!snoozed()) window.setTimeout(function () { if (deferred) makeBanner("Установите AXML как приложение — без адресной строки.", true); }, 3000);
     });
     window.addEventListener("appinstalled", function () { deferred = null; hideBanner(); setMenu(false); });
 
