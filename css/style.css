@@ -1,4 +1,4 @@
-/* AVORERXML — оформление в духе Telegram.
+/* AXML — оформление в духе Telegram.
    Должно работать в Safari на iOS 9 (iPad 2 и 3), поэтому без Grid, gap, inset, CSS-переменных,
    min()/max()/clamp() и dvh. Крупные блоки расставлены через position: absolute. */
 
@@ -364,7 +364,7 @@ body.dark .copy-area { background: #17212b; border-color: #344454; color: #f5f5f
 body.dark .menu-item.with-icon svg { color: #6ab3f3; }
 body.dark .ok-text { color: #4dcd5e; }
 
-/* ---------- тема green (цвета из AVORERXM) ---------- */
+/* ---------- тема green (цвета из AXML) ---------- */
 body.theme-green, body.theme-green .login-screen, body.theme-green .chat-panel { background: #0b0f0c; color: #cfe8d6; }
 body.theme-green .sidebar, body.theme-green .side-footer, body.theme-green .chat-header, body.theme-green .composer, body.theme-green .modal-card, body.theme-green .menu, body.theme-green .auth-switch { background: #151b17; color: #cfe8d6; }
 body.theme-green .sidebar, body.theme-green .side-tabs, body.theme-green .side-footer, body.theme-green .chat-header, body.theme-green .composer, body.theme-green .modal-action, body.theme-green .member-line, body.theme-green .menu { border-color: #24302a; }
@@ -401,7 +401,7 @@ body.theme-green body.theme-green .receipt.read { color: #4cf08a; }
 body.theme-green .member-chat { color: #4cf08a; background: rgba(76,240,138, .14); }
 body.theme-green .message.menu-target { -webkit-box-shadow: 0 0 0 2px #4cf08a; box-shadow: 0 0 0 2px #4cf08a; }
 
-/* ---------- тема amber (цвета из AVORERXM) ---------- */
+/* ---------- тема amber (цвета из AXML) ---------- */
 body.theme-amber, body.theme-amber .login-screen, body.theme-amber .chat-panel { background: #130d04; color: #ffdfa6; }
 body.theme-amber .sidebar, body.theme-amber .side-footer, body.theme-amber .chat-header, body.theme-amber .composer, body.theme-amber .modal-card, body.theme-amber .menu, body.theme-amber .auth-switch { background: #20170a; color: #ffdfa6; }
 body.theme-amber .sidebar, body.theme-amber .side-tabs, body.theme-amber .side-footer, body.theme-amber .chat-header, body.theme-amber .composer, body.theme-amber .modal-action, body.theme-amber .member-line, body.theme-amber .menu { border-color: #3a2b12; }
@@ -438,7 +438,7 @@ body.theme-amber body.theme-amber .receipt.read { color: #ffb000; }
 body.theme-amber .member-chat { color: #ffb000; background: rgba(255,176,0, .14); }
 body.theme-amber .message.menu-target { -webkit-box-shadow: 0 0 0 2px #ffb000; box-shadow: 0 0 0 2px #ffb000; }
 
-/* ---------- тема white (цвета из AVORERXM) ---------- */
+/* ---------- тема white (цвета из AXML) ---------- */
 body.theme-white, body.theme-white .login-screen, body.theme-white .chat-panel { background: #101113; color: #dfe2e6; }
 body.theme-white .sidebar, body.theme-white .side-footer, body.theme-white .chat-header, body.theme-white .composer, body.theme-white .modal-card, body.theme-white .menu, body.theme-white .auth-switch { background: #1b1d20; color: #dfe2e6; }
 body.theme-white .sidebar, body.theme-white .side-tabs, body.theme-white .side-footer, body.theme-white .chat-header, body.theme-white .composer, body.theme-white .modal-action, body.theme-white .member-line, body.theme-white .menu { border-color: #31343a; }
@@ -475,7 +475,7 @@ body.theme-white body.theme-white .receipt.read { color: #8cc8ff; }
 body.theme-white .member-chat { color: #8cc8ff; background: rgba(140,200,255, .14); }
 body.theme-white .message.menu-target { -webkit-box-shadow: 0 0 0 2px #8cc8ff; box-shadow: 0 0 0 2px #8cc8ff; }
 
-/* ---------- тема synth (цвета из AVORERXM) ---------- */
+/* ---------- тема synth (цвета из AXML) ---------- */
 body.theme-synth, body.theme-synth .login-screen, body.theme-synth .chat-panel { background: #12041f; color: #ecd9ff; }
 body.theme-newyear, body.theme-newyear .login-screen, body.theme-newyear .chat-panel { background: #0a1a2f; color: #e8f1ff; }
 body.theme-synth .sidebar, body.theme-synth .side-footer, body.theme-synth .chat-header, body.theme-synth .composer, body.theme-synth .modal-card, body.theme-synth .menu, body.theme-synth .auth-switch { background: #200a35; color: #ecd9ff; }

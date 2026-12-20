@@ -1,4 +1,4 @@
-/* Фото и видео в сообщениях AVORERXML.
+/* Фото и видео в сообщениях AXML.
    Выбор файлов, предпросмотр, загрузка по HTTP (XMLHttpRequest), показ вложений, просмотр фото и видеоплеер.
    Файлы идут не через WebSocket: сначала POST /media/upload, потом сообщение «send» с attachmentIds (это делает app.js).
    ES5 без библиотек и без обязательных современных API: должно работать в Safari на iOS 9 (iPad 2/3).
@@ -1194,7 +1194,7 @@
 
   window.AvorerMedia = {
     init: init, html: html, has: has, scanSoon: scanSoon, reset: reset,
-    count: function () { return items.length; }, download: download, busy: busy, stripHeight: stripHeight, upload: upload,
+    count: function () { return items.length; }, download: download, notice: say, busy: busy, stripHeight: stripHeight, upload: upload,
     closeMenu: function () { setMenu(false); }
   };
 }());
