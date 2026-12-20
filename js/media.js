@@ -969,46 +969,6 @@
     });
   }
 
-  // «Скопировать видео» из меню сообщения. Компьютер: файл кладётся в буфер как файл (его можно вставить в проводник или в другой чат).
-  // Браузер и телефон не умеют класть видео в буфер — там файл просто скачивается.
-  function copyVideo(att) {
-    var id = Number(att.id), L = window.AvorerLocalCache;
-    if (!(hostCopy() && L && L.request)) { say("В этом приложении видео нельзя положить в буфер обмена: скачиваем файл"); download([att]); return; }
-    say("Копируем видео…");
-    http("GET", "/media/file/" + id, { responseType: "blob", timeout: 600000, done: function (status, body) {
-      var reader;
-      if (status !== 200 || !body) { say("Не удалось скопировать видео"); return; }
-      try { L.put("f" + id, body); } catch (e) {}
-      reader = new FileReader();
-      reader.onload = function () {
-        var data = String(reader.result || ""), i = data.indexOf(",");
-        L.request("avorerxml-local-copy-file", { name: "video-" + id + (EXT[body.type] || EXT[att.mimeType] || ".mp4"), data: i >= 0 ? data.slice(i + 1) : "" }, function (r) {
-          say(r && r.ok ? "Видео скопировано" : "Не удалось скопировать видео");
-        }, 60000);
-      };
-      reader.onerror = function () { say("Не удалось скопировать видео"); };
-      reader.readAsDataURL(body);
-    } });
-  }
-  // list — вложения сообщения; kind: "image" или "video"; копируется первое подходящее вложение
-  function copyMedia(list, kind) {
-    var i;
-    for (i = 0; i < (list || []).length; i++) {
-      if (list[i] && list[i].mediaType === kind) {
-        if (kind === "image") {
-          if (canCopyImage()) copyImage(Number(list[i].id), say);
-          else { say("В этом браузере фото нельзя положить в буфер обмена: скачиваем файл"); download([list[i]]); }
-        } else copyVideo(list[i]);
-        return;
-      }
-    }
-  }
-  function hasKind(list, kind) {
-    var i;
-    for (i = 0; i < (list || []).length; i++) if (list[i] && list[i].mediaType === kind) return true;
-    return false;
-  }
-
   /* ---------- скачивание ---------- */
   var EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif", "video/mp4": ".mp4", "video/webm": ".webm", "video/quicktime": ".mov" };
   function saveBlob(url, name) {
@@ -1234,7 +1194,7 @@
 
   window.AvorerMedia = {
     init: init, html: html, has: has, scanSoon: scanSoon, reset: reset,
-    count: function () { return items.length; }, download: download, copyMedia: copyMedia, hasKind: hasKind, busy: busy, stripHeight: stripHeight, upload: upload,
+    count: function () { return items.length; }, download: download, busy: busy, stripHeight: stripHeight, upload: upload,
     closeMenu: function () { setMenu(false); }
   };
 }());
