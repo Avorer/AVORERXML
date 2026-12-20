@@ -58,7 +58,18 @@
       return fetchSticker(id, token).then(function (blob) { remember(blobs, blobOrder, BLOB_MAX, id, blob); pPut("./__sticker/f" + id, blob); return blob; });
     });
   }
+  // компьютер: стикер сначала с диска (window.AvorerLocalCache), потом с сервера
   function fetchSticker(id, token) {
+    var L = window.AvorerLocalCache;
+    if (!L) return fetchStickerNet(id, token);
+    return new Promise(function (resolve, reject) {
+      L.get("s" + id, function (blob) {
+        if (blob) { resolve(blob); return; }
+        fetchStickerNet(id, token).then(function (b) { try { L.put("s" + id, b, "stickers"); } catch (e) {} resolve(b); }, reject);
+      });
+    });
+  }
+  function fetchStickerNet(id, token) {
     return new Promise(function (resolve, reject) {
       var xhr = new XMLHttpRequest();
       xhr.open("GET", mediaPath("/media/sticker/" + id));

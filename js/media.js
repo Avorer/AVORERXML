@@ -68,7 +68,24 @@
   /* ---------- HTTP ---------- */
   // Всё через XMLHttpRequest: он есть и в iOS 9. Авторизация — заголовок Bearer, как у аватарок.
   // cfg: { responseType, body, contentType, timeout, progress(frac), done(status, response, text) }
+  // В приложении для компьютера (window.AvorerLocalCache) файлы сначала берутся с диска, и только потом с сервера
   function http(method, path, cfg) {
+    var L = window.AvorerLocalCache, match = L && method === "GET" && cfg.responseType === "blob" ? /^\/media\/file\/(\d+)$/.exec(path) : null, inner = null, cancelled = false, net;
+    if (!match) return httpNet(method, path, cfg);
+    net = { responseType: cfg.responseType, timeout: cfg.timeout, done: function (status, body, text) {
+      if (status === 200 && body) { try { L.put("f" + match[1], body); } catch (e) {} }
+      cfg.done(status, body, text);
+    } };
+    try {
+      L.get("f" + match[1], function (blob) {
+        if (cancelled) { cfg.done(0, null, ""); return; }
+        if (blob) { cfg.done(200, blob, ""); return; }
+        inner = httpNet(method, path, net);
+      });
+    } catch (e) { return httpNet(method, path, cfg); }
+    return { isUpload: false, abort: function () { cancelled = true; if (inner) inner.abort(); } };
+  }
+  function httpNet(method, path, cfg) {
     var x, finished = false, timer = null, handle;
     if (!window.XMLHttpRequest) { window.setTimeout(function () { cfg.done(0, null, ""); }, 0); return null; }
     x = new XMLHttpRequest();
@@ -985,6 +1002,12 @@
   function saveFile(blob, name, url, revoke) {
     var file = null, done = function () {};
     try { file = new File([blob], name, { type: blob.type || "" }); } catch (e) { file = null; }
+    if (window.AvorerLocalCache && window.AvorerLocalCache.save) {   // компьютер: сразу в папку для сохранения
+      window.AvorerLocalCache.save(blob, name, function (ok, where) {
+        if (ok) { say("Сохранено: " + where); if (revoke) revoke(); } else saveBlob(url, name);
+      });
+      return;
+    }
     if (file && canShareFiles(file)) { shareFile(file, done); return; }
     saveBlob(url, name);
     if (revoke) window.setTimeout(function () { try { revoke(); } catch (e) {} }, 120000);
