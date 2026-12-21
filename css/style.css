@@ -2423,20 +2423,22 @@ body.theme-newyear .chat-item-name, body.theme-newyear .chat-title { color: #fff
 .att-voice-time { display: block; margin-top: 4px; font-size: 12px; opacity: .65; }
 
 /* устройства звука в настройках уведомлений */
-.vs-box { padding: 4px 20px 16px; overflow: hidden; }
-.vs-col { float: left; width: 48%; margin: 0 4% 12px 0; -webkit-box-sizing: border-box; box-sizing: border-box; }
-.vs-col:nth-child(even) { margin-right: 0; }
-.vs-label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
-.vs-num { float: right; font-weight: normal; opacity: .65; }
-.vs-select { display: block; width: 100%; height: 40px; padding: 0 10px; border: 1px solid rgba(128, 128, 128, .4); border-radius: 10px; background: transparent; color: inherit; font-size: 14px; }
+.vs-box { padding: 6px 20px 18px; }
+.vs-row { margin: 0 -8px; padding: 0 0 18px; overflow: hidden; }
+.vs-col { float: left; width: 50%; padding: 0 8px; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.vs-label { display: block; height: 20px; margin-bottom: 8px; overflow: hidden; color: #707579; font-size: 14px; line-height: 20px; white-space: nowrap; }
+.vs-num { float: right; margin-left: 6px; }
+.vs-box select.vs-select, .modal-card .vs-box select.vs-select, body.dark .modal-card .vs-box select.vs-select { display: block; width: 100%; height: 42px; margin: 0; padding: 0 12px; border: 0; border-radius: 12px; background: rgba(128, 128, 128, .16); color: inherit; font-size: 15px; cursor: pointer; }
+.vs-box select.vs-select:disabled { opacity: .55; cursor: default; }
 .vs-select option { color: #000; }
-.vs-box input[type=range] { display: block; width: 100%; height: 6px; margin: 12px 0 0; padding: 0; border: 0; border-radius: 3px; -webkit-appearance: none; appearance: none; background: rgba(127, 127, 127, .35) linear-gradient(#3390ec, #3390ec) no-repeat left center; background-size: 100% 100%; }
-.vs-box input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border: 2px solid #3390ec; border-radius: 50%; background: #fff; }
-.vs-box input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #3390ec; border-radius: 50%; background: #fff; }
-.vs-test { clear: both; padding-top: 4px; white-space: nowrap; overflow: hidden; }
-.vs-test-btn { height: 40px; margin-right: 14px; padding: 0 18px; border: 0; border-radius: 10px; background: #3390ec; color: #fff; font-size: 14px; vertical-align: middle; cursor: pointer; }
+.vs-box input.vs-range, .modal-card .vs-box input.vs-range, body.dark .modal-card .vs-box input.vs-range { display: block; width: 100%; height: 6px; margin: 18px 0 0; padding: 0; border: 0; border-radius: 3px; -webkit-appearance: none; appearance: none; background: rgba(127, 127, 127, .35) linear-gradient(#3390ec, #3390ec) no-repeat left center; background-size: 100% 100%; }
+.vs-range::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border: 2px solid #3390ec; border-radius: 50%; background: #fff; }
+.vs-range::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #3390ec; border-radius: 50%; background: #fff; }
+.vs-row.vs-test { margin: 0; padding-bottom: 4px; white-space: nowrap; }
+.vs-test-btn { height: 42px; margin-right: 16px; padding: 0 20px; border: 0; border-radius: 12px; background: #3390ec; color: #fff; font-size: 15px; font-weight: 600; vertical-align: middle; cursor: pointer; }
+.vs-test-btn:active { opacity: .85; }
 .vs-meter { display: inline-block; vertical-align: middle; }
-.vs-bar { display: inline-block; width: 4px; height: 24px; margin-right: 3px; border-radius: 2px; background: rgba(128, 128, 128, .35); vertical-align: middle; }
+.vs-bar { display: inline-block; width: 4px; height: 26px; margin-right: 3px; border-radius: 2px; background: rgba(128, 128, 128, .3); vertical-align: middle; }
 .vs-bar.on { background: #3ecf6e; }
-.vs-note { clear: both; padding-top: 8px; font-size: 13px; opacity: .7; }
-@media (max-width: 520px) { .vs-col { float: none; width: 100%; margin-right: 0; } .vs-bar { width: 3px; margin-right: 2px; } .vs-test-btn { margin-right: 8px; } }
+.vs-note { padding: 0 2px; color: #707579; font-size: 13px; line-height: 18px; }
+@media (max-width: 520px) { .vs-col { float: none; width: 100%; padding-bottom: 14px; } .vs-row { padding-bottom: 4px; } .vs-test-btn { margin-right: 10px; padding: 0 14px; } .vs-bar { width: 3px; margin-right: 2px; } }

@@ -107,17 +107,17 @@
   }
 
   /* ---------- устройства звука: микрофон, динамик, громкость, проверка (браузер и компьютер; на Android нет) ---------- */
-  var METER_BARS = 36;
+  var METER_BARS = 30;
   function voiceAvailable() { return !isNative() && !!(window.AvorerAudio && window.AvorerAudio.supported()); }
   function voiceHtml() {
     var c = window.AvorerAudio.config(), sink = window.AvorerAudio.sinkSupported(), bars = "", i;
     for (i = 0; i < METER_BARS; i++) bars += '<span class="vs-bar"></span>';
     return '<div class="ns-section">Голос и звук</div><div class="vs-box">' +
-      '<div class="vs-col"><label class="vs-label" for="vsIn">Микрофон</label><select id="vsIn" class="vs-select"><option value="">По умолчанию</option></select></div>' +
-      '<div class="vs-col"><label class="vs-label" for="vsOut">Динамик</label><select id="vsOut" class="vs-select"' + (sink ? '' : ' disabled') + '><option value="">' + (sink ? "По умолчанию" : "Выбор не поддерживается") + '</option></select></div>' +
-      '<div class="vs-col vs-vol"><div class="vs-label">Громкость микрофона <span id="vsInLabel" class="vs-num">' + c.inVol + '%</span></div><input id="vsInVol" type="range" min="0" max="100" step="1" value="' + c.inVol + '" aria-label="Громкость микрофона"></div>' +
-      '<div class="vs-col vs-vol"><div class="vs-label">Громкость динамика <span id="vsOutLabel" class="vs-num">' + c.outVol + '%</span></div><input id="vsOutVol" type="range" min="0" max="100" step="1" value="' + c.outVol + '" aria-label="Громкость динамика"></div>' +
-      '<div class="vs-test"><button id="vsTest" class="vs-test-btn" type="button">Проверка микрофона</button><span id="vsMeter" class="vs-meter" aria-hidden="true">' + bars + '</span></div>' +
+      '<div class="vs-row"><div class="vs-col"><label class="vs-label" for="vsIn">Микрофон</label><select id="vsIn" class="vs-select"><option value="">По умолчанию</option></select></div>' +
+      '<div class="vs-col"><label class="vs-label" for="vsOut">Динамик</label><select id="vsOut" class="vs-select"' + (sink ? '' : ' disabled') + '><option value="">' + (sink ? "По умолчанию" : "Выбор не поддерживается") + '</option></select></div></div>' +
+      '<div class="vs-row"><div class="vs-col"><div class="vs-label"><span>Громкость микрофона</span></div><input id="vsInVol" class="vs-range" type="range" min="0" max="100" step="1" value="' + c.inVol + '" aria-label="Громкость микрофона"></div>' +
+      '<div class="vs-col"><div class="vs-label"><span>Громкость динамика</span></div><input id="vsOutVol" class="vs-range" type="range" min="0" max="100" step="1" value="' + c.outVol + '" aria-label="Громкость динамика"></div></div>' +
+      '<div class="vs-row vs-test"><button id="vsTest" class="vs-test-btn" type="button">Проверка микрофона</button><span id="vsMeter" class="vs-meter" aria-hidden="true">' + bars + '</span></div>' +
       '<div id="vsNote" class="vs-note"></div></div>';
   }
   function fillSelect(node, list, current, fallback) {
