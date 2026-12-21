@@ -456,11 +456,11 @@
     if (items.length >= FILES_MAX) { try { options.notify("В одном сообщении можно отправить не больше " + FILES_MAX + " файлов."); } catch (e) {} return; }
     if (!voiceSupported()) { try { options.notify("Запись голоса не поддерживается на этом устройстве."); } catch (e) {} return; }
     setMenu(false);
-    window.navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-      var mime = pickMime(), recorder, state;
+    (window.AvorerAudio ? window.AvorerAudio.openMic() : window.navigator.mediaDevices.getUserMedia({ audio: true })).then(function (raw) {
+      var mime = pickMime(), recorder, state, proc = window.AvorerAudio ? window.AvorerAudio.processStream(raw) : { stream: raw, stop: function () {} }, stream = proc.stream;
       try { recorder = mime ? new window.MediaRecorder(stream, { mimeType: mime }) : new window.MediaRecorder(stream); }
-      catch (e) { stopTracks(stream); try { options.notify("Не удалось начать запись."); } catch (x) {} return; }
-      state = { stream: stream, recorder: recorder, chunks: [], start: new Date().getTime(), mime: recorder.mimeType || mime || "audio/webm", keep: false, timer: 0 };
+      catch (e) { stopTracks(raw); proc.stop(); try { options.notify("Не удалось начать запись."); } catch (x) {} return; }
+      state = { stream: stream, raw: raw, proc: proc, recorder: recorder, chunks: [], start: new Date().getTime(), mime: recorder.mimeType || mime || "audio/webm", keep: false, timer: 0 };
       rec = state;
       recorder.ondataavailable = function (e) { if (e.data && e.data.size) state.chunks.push(e.data); };
       recorder.onstop = function () { finishVoice(state); };
@@ -483,7 +483,7 @@
   }
   function finishVoice(state) {
     var sec, blob, ext, name, file, item;
-    stopTracks(state.stream);
+    stopTracks(state.stream); stopTracks(state.raw); if (state.proc) state.proc.stop();
     if (!state.keep || !state.chunks.length) return;
     sec = Math.max(1, Math.round((new Date().getTime() - state.start) / 1000));
     ext = mimeExt(state.mime); name = "voice_" + sec + "." + ext;
@@ -524,7 +524,7 @@
       if (status === 401) { stopPlayer(); try { options.onAuth(); } catch (e) {} return; }
       if (status !== 200 || !body) { stopPlayer(); say("Не удалось загрузить голосовое сообщение"); return; }
       mine.url = makeUrl(new window.Blob([body], { type: mime }));
-      audio = new window.Audio(); mine.audio = audio;
+      audio = new window.Audio(); mine.audio = audio; if (window.AvorerAudio) window.AvorerAudio.prepare(audio);
       audio.onended = function () { if (player === mine) stopPlayer(); };
       audio.onerror = function () { if (player === mine) { stopPlayer(); say("Не удалось воспроизвести голосовое сообщение"); } };
       audio.ontimeupdate = function () { var d = audio.duration && isFinite(audio.duration) ? audio.duration : total; if (d) setVoiceFill(node, audio.currentTime / d); };

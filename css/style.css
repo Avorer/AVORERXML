@@ -2421,3 +2421,22 @@ body.theme-newyear .chat-item-name, body.theme-newyear .chat-title { color: #fff
 .att-voice-bar { display: block; height: 4px; border-radius: 2px; background: rgba(128, 128, 128, .35); overflow: hidden; }
 .att-voice-fill { display: block; width: 0; height: 4px; background: #3390ec; }
 .att-voice-time { display: block; margin-top: 4px; font-size: 12px; opacity: .65; }
+
+/* устройства звука в настройках уведомлений */
+.vs-box { padding: 4px 20px 16px; overflow: hidden; }
+.vs-col { float: left; width: 48%; margin: 0 4% 12px 0; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.vs-col:nth-child(even) { margin-right: 0; }
+.vs-label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.vs-num { float: right; font-weight: normal; opacity: .65; }
+.vs-select { display: block; width: 100%; height: 40px; padding: 0 10px; border: 1px solid rgba(128, 128, 128, .4); border-radius: 10px; background: transparent; color: inherit; font-size: 14px; }
+.vs-select option { color: #000; }
+.vs-box input[type=range] { display: block; width: 100%; height: 6px; margin: 12px 0 0; padding: 0; border: 0; border-radius: 3px; -webkit-appearance: none; appearance: none; background: rgba(127, 127, 127, .35) linear-gradient(#3390ec, #3390ec) no-repeat left center; background-size: 100% 100%; }
+.vs-box input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border: 2px solid #3390ec; border-radius: 50%; background: #fff; }
+.vs-box input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #3390ec; border-radius: 50%; background: #fff; }
+.vs-test { clear: both; padding-top: 4px; white-space: nowrap; overflow: hidden; }
+.vs-test-btn { height: 40px; margin-right: 14px; padding: 0 18px; border: 0; border-radius: 10px; background: #3390ec; color: #fff; font-size: 14px; vertical-align: middle; cursor: pointer; }
+.vs-meter { display: inline-block; vertical-align: middle; }
+.vs-bar { display: inline-block; width: 4px; height: 24px; margin-right: 3px; border-radius: 2px; background: rgba(128, 128, 128, .35); vertical-align: middle; }
+.vs-bar.on { background: #3ecf6e; }
+.vs-note { clear: both; padding-top: 8px; font-size: 13px; opacity: .7; }
+@media (max-width: 520px) { .vs-col { float: none; width: 100%; margin-right: 0; } .vs-bar { width: 3px; margin-right: 2px; } .vs-test-btn { margin-right: 8px; } }
