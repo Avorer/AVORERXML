@@ -106,6 +106,75 @@
     return '<button id="' + id + '" class="ns-chip' + (on ? ' on' : '') + '" type="button" aria-pressed="' + (on ? "true" : "false") + '"><span class="ns-check">' + (on ? api.icon("check", 14) : "") + '</span>' + label + '</button>';
   }
 
+  /* ---------- устройства звука: микрофон, динамик, громкость, проверка (браузер и компьютер; на Android нет) ---------- */
+  var METER_BARS = 30;
+  function voiceAvailable() { return !isNative() && !!(window.AvorerAudio && window.AvorerAudio.supported()); }
+  function voiceHtml() {
+    var c = window.AvorerAudio.config(), sink = window.AvorerAudio.sinkSupported(), bars = "", i;
+    for (i = 0; i < METER_BARS; i++) bars += '<span class="vs-bar"></span>';
+    return '<div class="ns-section">Голос и звук</div><div class="vs-box">' +
+      '<div class="vs-row"><div class="vs-col"><label class="vs-label" for="vsIn">Микрофон</label><select id="vsIn" class="vs-select"><option value="">По умолчанию</option></select></div>' +
+      '<div class="vs-col"><label class="vs-label" for="vsOut">Динамик</label><select id="vsOut" class="vs-select"' + (sink ? '' : ' disabled') + '><option value="">' + (sink ? "По умолчанию" : "Выбор не поддерживается") + '</option></select></div></div>' +
+      '<div class="vs-row"><div class="vs-col"><div class="vs-label"><span>Громкость микрофона</span></div><input id="vsInVol" class="vs-range" type="range" min="0" max="100" step="1" value="' + c.inVol + '" aria-label="Громкость микрофона"></div>' +
+      '<div class="vs-col"><div class="vs-label"><span>Громкость динамика</span></div><input id="vsOutVol" class="vs-range" type="range" min="0" max="100" step="1" value="' + c.outVol + '" aria-label="Громкость динамика"></div></div>' +
+      '<div class="vs-row vs-test"><button id="vsTest" class="vs-test-btn" type="button">Проверка микрофона</button><span id="vsMeter" class="vs-meter" aria-hidden="true">' + bars + '</span></div>' +
+      '<div id="vsNote" class="vs-note"></div></div>';
+  }
+  function fillSelect(node, list, current, fallback) {
+    var html = '<option value="">По умолчанию</option>', i, found = false, label;
+    for (i = 0; i < list.length; i++) {
+      label = list[i].label || (fallback + " " + (i + 1));
+      if (list[i].id === current) found = true;
+      html += '<option value="' + esc(list[i].id) + '">' + esc(label) + '</option>';
+    }
+    node.innerHTML = html;
+    node.value = found ? current : "";
+  }
+  function refreshDevices() {
+    var A = window.AvorerAudio;
+    if (!el("vsIn")) return;
+    A.devices().then(function (d) {
+      var c = A.config();
+      if (!el("vsIn")) return;
+      fillSelect(el("vsIn"), d.inputs, c.inId, "Микрофон");
+      if (A.sinkSupported()) fillSelect(el("vsOut"), d.outputs, c.outId, "Динамик");
+      if (!d.labels) text(el("vsNote"), "Названия устройств появятся после проверки микрофона: браузер сначала спросит доступ.");
+      else text(el("vsNote"), "");
+    });
+  }
+  function paintMeter(level) {
+    var box = el("vsMeter"), nodes, i, lit;
+    if (!box) return;
+    nodes = box.children; lit = Math.round(level * nodes.length);
+    for (i = 0; i < nodes.length; i++) nodes[i].className = i < lit ? "vs-bar on" : "vs-bar";
+  }
+  function bindVoice() {
+    var A = window.AvorerAudio, btn;
+    if (!el("vsIn")) return;
+    A.stopTest();
+    refreshDevices();
+    el("vsIn").onchange = function () { A.set({ inId: this.value }); if (A.testing()) startMeter(); };
+    el("vsOut").onchange = function () { A.set({ outId: this.value }); if (window.AvorerAudio) A.prepareContext(audio); };
+    function slider(id, labelId, key) {
+      var node = el(id);
+      node.setAttribute("style", sliderStyle(Number(node.value)));
+      node.oninput = function () { var v = Math.round(Number(this.value)) || 0; text(el(labelId), v + "%"); this.setAttribute("style", sliderStyle(v)); var p = {}; p[key] = v; A.set(p); };
+    }
+    slider("vsInVol", "vsInLabel", "inVol"); slider("vsOutVol", "vsOutLabel", "outVol");
+    btn = el("vsTest");
+    function startMeter() {
+      A.startTest(paintMeter, function () { if (el("vsTest")) { text(el("vsTest"), "Проверка микрофона"); paintMeter(0); } }).then(function () {
+        if (el("vsTest")) text(el("vsTest"), "Остановить");
+        refreshDevices();
+        // модальное окно закрыли или перерисовали: проверку останавливаем
+        var guard = window.setInterval(function () { if (!A.testing()) window.clearInterval(guard); else if (!el("vsTest")) { window.clearInterval(guard); A.stopTest(); } }, 400);
+      }, function (e) {
+        text(el("vsNote"), e && (e.name === "NotAllowedError" || e.name === "SecurityError") ? "Нет доступа к микрофону. Разрешите его в настройках браузера или системы." : "Микрофон не найден или занят другим приложением.");
+      });
+    }
+    btn.onclick = function () { if (A.testing()) A.stopTest(); else startMeter(); };
+  }
+
   /* ---------- главная страница ---------- */
   function mainPage(back, deviceInfo) {
     var phone = isPhone(), html, s = state.settings, desktop = isDesktopHost();
@@ -131,13 +200,13 @@
         section("Настройки уведомлений") + '<div class="ns-card">' + soundRow + vibrateRow +
           row({ id: "nsText", cls: "ns-static", name: "Показывать текст", toggleHtml: toggle("nsTextToggle", s.showText ? "on" : "off", "Показывать текст") }) + '</div>' +
         '<div class="ns-card ns-card-gap">' + row({ id: "nsNames", cls: "ns-static", name: "Имена в уведомлениях", toggleHtml: toggle("nsNamesToggle", s.showName ? "on" : "off", "Имена в уведомлениях") }) + '</div>' +
-        (desktop ? toastPosHtml() : '') + '</div>';
+        (desktop ? toastPosHtml() : '') + (voiceAvailable() ? voiceHtml() : '') + '</div>';
     } else {
       html = head("Уведомления и звуки", back) + '<div class="ns-scroll sm-scroll">' + master + '<div class="ns-band"></div>' +
         section("Общие настройки") + deviceRow + unsupported + flashRow + soundRow +
         (desktop ? '<div class="ns-section ns-section-vol">Громкость</div>' + volume.replace('<div class="ns-vol-head"><span>Громкость</span>', '<div class="ns-vol-head"><span></span>') : '') +
         '<div class="ns-band ns-band-dark">' + previewHtml() + '</div>' +
-        section("Уведомления из чатов") + cats + (desktop ? toastPosHtml() : '') + '</div>';
+        section("Уведомления из чатов") + cats + (desktop ? toastPosHtml() : '') + (voiceAvailable() ? voiceHtml() : '') + '</div>';
     }
     return wrap(html);
   }
@@ -259,6 +328,7 @@
       api.fitModal(true, "ns-host");
       restoreTop(top);
       bindMain(back, info);
+      if (voiceAvailable()) bindVoice();
       if (isDesktopHost()) { listenToastPrefs(); bindToastPos(); hostSend({ type: "avorerxml-toast-settings-get" }); }
     }
     var pushApi = isNative() ? window.AvorerNativePush : window.AvorerPush;
@@ -357,6 +427,7 @@
     lastSoundAt = now;
     ctx = audioContext();
     if (!ctx) return;
+    if (window.AvorerAudio) window.AvorerAudio.prepareContext(ctx);
     try {
       t = ctx.currentTime + 0.02;
       bell(ctx, t, 1567.98, 0.34 * volume, 0.9);

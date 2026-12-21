@@ -220,7 +220,7 @@
   }
   function itemHtml(item) {
     return '<div class="attach-item' + (item.kind === "video" ? ' video' : item.kind === "file" ? ' file' : '') + '" id="att-u' + item.uid + '">' +
-      '<div class="attach-thumb">' + (item.kind === "file" ? '<span class="attach-ext">' + esc(extLabel(item.file.name)) + '</span><span class="attach-fname">' + esc(shortName(item.file.name)) + '</span>' : '') + '</div>' +
+      '<div class="attach-thumb">' + (item.kind === "file" ? (isVoice(item.file.name) ? '<span class="attach-ext">ГС</span><span class="attach-fname">' + clock(voiceSeconds(item.file.name)) + '</span>' : '<span class="attach-ext">' + esc(extLabel(item.file.name)) + '</span><span class="attach-fname">' + esc(shortName(item.file.name)) + '</span>') : '') + '</div>' +
       '<span class="attach-size">' + fmtSize(item.file.size) + '</span>' +
       '<span class="attach-state"></span>' +
       '<button type="button" class="attach-remove" data-remove="' + item.uid + '" aria-label="Убрать файл">×</button></div>';
@@ -413,6 +413,126 @@
   var fileNames = {}, fileBusy = {};
   function extOf(name) { var m = /\.([A-Za-z0-9]{1,12})$/.exec(String(name || "")); return m ? m[1].toLowerCase() : ""; }
   function extLabel(name) { var e = extOf(name); return e ? e.slice(0, 4).toUpperCase() : "FILE"; }
+  /* ---------- голосовые сообщения ----------
+     гс — обычный файл с именем voice_<секунды>.<webm|ogg|m4a>, отдельного типа на сервере нет */
+  var VOICE_MAX = 300, rec = null, player = null;
+  function isVoice(name) { return /^voice_\d+\.[a-z0-9]+$/i.test(String(name || "")); }
+  function voiceSeconds(name) { var r = /^voice_(\d+)\./i.exec(String(name || "")); return r ? Number(r[1]) : 0; }
+  function clock(sec) { sec = Math.max(0, Math.round(sec || 0)); return Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60); }
+  function voiceSupported() {
+    var n = window.navigator;
+    return !!(window.MediaRecorder && n && n.mediaDevices && n.mediaDevices.getUserMedia && (window.Blob));
+  }
+  function pickMime() {
+    var list = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"], i;
+    if (!window.MediaRecorder.isTypeSupported) return "";
+    for (i = 0; i < list.length; i++) { try { if (window.MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
+    return "";
+  }
+  function mimeExt(mime) { return /mp4|aac/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm"; }
+  function voiceBar() {
+    var bar = el("voiceBar"), strip = el("attachStrip");
+    if (bar || !strip || !strip.parentNode) return bar;
+    bar = document.createElement("div");
+    bar.id = "voiceBar"; bar.className = "voice-bar hidden";
+    bar.innerHTML = '<span class="voice-dot"></span><span id="voiceTime" class="voice-time">0:00</span><span class="voice-hint">Запись…</span>' +
+      '<button type="button" class="voice-cancel" data-voice-act="cancel">Отмена</button><button type="button" class="voice-done" data-voice-act="done">Готово</button>';
+    strip.parentNode.insertBefore(bar, strip);
+    bar.onclick = function (event) {
+      var node = event.target, act = "";
+      while (node && node !== bar) { if (node.getAttribute && node.getAttribute("data-voice-act")) { act = node.getAttribute("data-voice-act"); break; } node = node.parentNode; }
+      if (act === "cancel") stopVoice(false); else if (act === "done") stopVoice(true);
+    };
+    return bar;
+  }
+  function paintVoice() {
+    var t = el("voiceTime");
+    if (rec && t) t.innerHTML = clock((new Date().getTime() - rec.start) / 1000);
+    if (rec && (new Date().getTime() - rec.start) / 1000 >= VOICE_MAX) stopVoice(true);
+  }
+  function startVoice() {
+    var bar;
+    if (rec || busy()) return;
+    if (items.length >= FILES_MAX) { try { options.notify("В одном сообщении можно отправить не больше " + FILES_MAX + " файлов."); } catch (e) {} return; }
+    if (!voiceSupported()) { try { options.notify("Запись голоса не поддерживается на этом устройстве."); } catch (e) {} return; }
+    setMenu(false);
+    (window.AvorerAudio ? window.AvorerAudio.openMic() : window.navigator.mediaDevices.getUserMedia({ audio: true })).then(function (raw) {
+      var mime = pickMime(), recorder, state, proc = window.AvorerAudio ? window.AvorerAudio.processStream(raw) : { stream: raw, stop: function () {} }, stream = proc.stream;
+      try { recorder = mime ? new window.MediaRecorder(stream, { mimeType: mime }) : new window.MediaRecorder(stream); }
+      catch (e) { stopTracks(raw); proc.stop(); try { options.notify("Не удалось начать запись."); } catch (x) {} return; }
+      state = { stream: stream, raw: raw, proc: proc, recorder: recorder, chunks: [], start: new Date().getTime(), mime: recorder.mimeType || mime || "audio/webm", keep: false, timer: 0 };
+      rec = state;
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) state.chunks.push(e.data); };
+      recorder.onstop = function () { finishVoice(state); };
+      recorder.start(1000);
+      bar = voiceBar();
+      if (bar) bar.className = "voice-bar";
+      state.timer = window.setInterval(paintVoice, 250);
+      paintVoice(); relayout();
+    }, function () { try { options.notify("Нет доступа к микрофону. Разрешите его в настройках."); } catch (e) {} });
+  }
+  function stopTracks(stream) { var t = stream && stream.getTracks ? stream.getTracks() : [], i; for (i = 0; i < t.length; i++) { try { t[i].stop(); } catch (e) {} } }
+  function stopVoice(keep) {
+    var state = rec, bar;
+    if (!state) return;
+    state.keep = !!keep; rec = null;
+    window.clearInterval(state.timer);
+    bar = el("voiceBar"); if (bar) bar.className = "voice-bar hidden";
+    try { if (state.recorder.state !== "inactive") state.recorder.stop(); else finishVoice(state); } catch (e) { finishVoice(state); }
+    relayout();
+  }
+  function finishVoice(state) {
+    var sec, blob, ext, name, file, item;
+    stopTracks(state.stream); stopTracks(state.raw); if (state.proc) state.proc.stop();
+    if (!state.keep || !state.chunks.length) return;
+    sec = Math.max(1, Math.round((new Date().getTime() - state.start) / 1000));
+    ext = mimeExt(state.mime); name = "voice_" + sec + "." + ext;
+    blob = new window.Blob(state.chunks, { type: state.mime });
+    try { file = new window.File([blob], name, { type: state.mime }); } catch (e) { file = blob; try { file.name = name; } catch (x) {} }
+    if (!file.size) return;
+    if (items.length >= FILES_MAX || busy()) return;
+    item = { uid: ++seq, file: file, kind: "file", thumb: "", mediaId: 0, error: "", percent: 0, state: "", freed: false };
+    items.push(item); renderStrip();
+  }
+  function stopPlayer() {
+    var p = player, node;
+    if (!p) return;
+    player = null;
+    try { p.audio.pause(); } catch (e) {}
+    freeUrl(p.url);
+    node = p.node;
+    if (node) { node.className = "att-voice"; setVoiceFill(node, 0); }
+  }
+  function setVoiceFill(node, ratio) {
+    var f = node.getElementsByClassName("att-voice-fill")[0];
+    if (f) f.style.width = Math.round(Math.max(0, Math.min(1, ratio)) * 100) + "%";
+  }
+  function toggleVoice(node) {
+    var id = Number(node.getAttribute("data-voice")), same = player && player.node === node, name = fileNames[id] || "voice_0.webm", mime;
+    if (same && player.audio) {
+      if (player.audio.paused) { player.audio.play(); node.className = "att-voice playing"; } else { player.audio.pause(); node.className = "att-voice"; }
+      return;
+    }
+    stopPlayer();
+    node.className = "att-voice loading";
+    mime = /m4a$/i.test(name) ? "audio/mp4" : /ogg$/i.test(name) ? "audio/ogg" : "audio/webm";
+    player = { node: node, audio: null, url: "" };
+    var mine = player;
+    http("GET", "/media/file/" + id, { responseType: "blob", timeout: 120000, done: function (status, body) {
+      var audio, total = Number(node.getAttribute("data-sec")) || 0;
+      if (player !== mine) return;
+      if (status === 401) { stopPlayer(); try { options.onAuth(); } catch (e) {} return; }
+      if (status !== 200 || !body) { stopPlayer(); say("Не удалось загрузить голосовое сообщение"); return; }
+      mine.url = makeUrl(new window.Blob([body], { type: mime }));
+      audio = new window.Audio(); mine.audio = audio; if (window.AvorerAudio) window.AvorerAudio.prepare(audio);
+      audio.onended = function () { if (player === mine) stopPlayer(); };
+      audio.onerror = function () { if (player === mine) { stopPlayer(); say("Не удалось воспроизвести голосовое сообщение"); } };
+      audio.ontimeupdate = function () { var d = audio.duration && isFinite(audio.duration) ? audio.duration : total; if (d) setVoiceFill(node, audio.currentTime / d); };
+      audio.src = mine.url;
+      node.className = "att-voice playing";
+      try { var pr = audio.play(); if (pr && pr.catch) pr.catch(function () { if (player === mine) stopPlayer(); say("Не удалось воспроизвести голосовое сообщение"); }); } catch (e) { stopPlayer(); }
+    } });
+  }
   // карточки файлов: значок с расширением, имя и размер; нажатие скачивает файл
   function filesHtml(m) {
     var list = m && m.attachments, i, a, id, name, out = "";
@@ -420,6 +540,12 @@
       a = list[i] || {}; id = Number(a.id);
       if (a.mediaType !== "file" || !(id > 0)) continue;
       name = String(a.name || "Файл"); fileNames[id] = name;
+      if (isVoice(name)) {
+        out += '<div class="att-voice" data-voice="' + id + '" data-sec="' + voiceSeconds(name) + '" role="button" tabindex="0" aria-label="Голосовое сообщение">' +
+          '<span class="att-voice-btn"></span><span class="att-voice-body"><span class="att-voice-bar"><span class="att-voice-fill"></span></span>' +
+          '<span class="att-voice-time">' + clock(voiceSeconds(name)) + '</span></span></div>';
+        continue;
+      }
       out += '<div class="att-file" data-file="' + id + '" role="button" tabindex="0" aria-label="Скачать файл ' + esc(name) + '">' +
         '<span class="att-file-icon">' + esc(extLabel(name)) + '</span>' +
         '<span class="att-file-text"><span class="att-file-name">' + esc(name) + '</span><span class="att-file-size">' + fmtSize(a.sizeBytes) + '</span></span>' +
@@ -1175,7 +1301,8 @@
 
   /* ---------- нажатия в ленте ---------- */
   function onMessagesClick(event) {
-    var card = up(event.target, "att-file", this), tile, grid, nodes, ids = [], index = 0, i, state, fid;
+    var card = up(event.target, "att-file", this), voice = up(event.target, "att-voice", this), tile, grid, nodes, ids = [], index = 0, i, state, fid;
+    if (voice) { toggleVoice(voice); return; }
     if (card) {
       fid = Number(card.getAttribute("data-file"));
       downloadFileById(fid, fileNames[fid] || "file", function (err) { if (err) say(err.message || "Не удалось скачать файл"); });
@@ -1199,7 +1326,7 @@
     openViewer(ids, index);
   }
   function onMessagesKey(event) {
-    var tile = up(event.target, "att-tile", this) || up(event.target, "att-file", this);
+    var tile = up(event.target, "att-tile", this) || up(event.target, "att-file", this) || up(event.target, "att-voice", this);
     if (tile && (event.keyCode === 13 || event.keyCode === 32)) { event.preventDefault(); onMessagesClick.call(this, event); }
   }
 
@@ -1210,6 +1337,7 @@
     epoch += 1;
     closeViewer();
     setMenu(false);
+    stopVoice(false); stopPlayer();
     queue = []; thumbQueue = []; probeQueue = [];   // до abort: иначе отмена запроса тут же запускает очередь прошлого чата
     for (i = 0; i < snapshot.length; i++) { if (snapshot[i] && !snapshot[i].isUpload) snapshot[i].abort(); }
     for (i in cache) if (cache.hasOwnProperty(i)) { freeUrl(cache[i].url); }
@@ -1236,6 +1364,9 @@
       };
     }
     if (strip) strip.onclick = onStripClick;
+    if (el("attachVoiceItem")) {
+      if (voiceSupported()) el("attachVoiceItem").onclick = startVoice; else el("attachVoiceItem").style.display = "none";
+    }
     if (messages) { messages.addEventListener("click", onMessagesClick, false); messages.addEventListener("keydown", onMessagesKey, false); }
     loadDims();
     if (area) area.addEventListener("scroll", function () { scanSoon(150); }, false);
