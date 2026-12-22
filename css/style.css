@@ -2510,3 +2510,19 @@ body.dark .fs-picker { background: #242f3d; }
   body.dark .modal-close:hover, body.dark .ns-close:hover, body.dark .ns-back:hover { background: rgba(255, 255, 255, .1); }
   body.dark .tab:hover, body.dark .tabs button:hover { background: rgba(255, 255, 255, .07); }
 }
+
+/* панель записи: ровно по полю ввода, под ней ничего не просвечивает */
+.composer.rec-on .composer-field, .composer.rec-on .reply-bar, .composer.rec-on .attach-strip { visibility: hidden; }
+.voice-panel { -webkit-box-sizing: border-box; box-sizing: border-box; border: 1px solid #dadce0; line-height: 43px; }
+@media (max-width: 699px) { .voice-panel { left: 8px; } .voice-panel.locked { right: 8px; } }
+.vp-eq i { height: 100%; -webkit-transform: scaleY(.12); transform: scaleY(.12); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+body.dark .voice-panel { border-color: #344454; }
+body.theme-green .voice-panel { background: #0b0f0c; color: #cfe8d6; border-color: #24302a; }
+body.theme-amber .voice-panel { background: #130d04; color: #ffdfa6; border-color: #3a2b12; }
+body.theme-white .voice-panel { background: #101113; color: #dfe2e6; border-color: #31343a; }
+body.theme-synth .voice-panel { background: #12041f; color: #ecd9ff; border-color: #3d1a5e; }
+body.theme-newyear .voice-panel { background: #0a1a2f; color: #e8f1ff; border-color: #1f3d63; }
+.vp-cancel, .vp-done { margin-top: 5px; }
+.vp-eq { font-size: 0; line-height: 26px; }
+.vp-eq i { vertical-align: top; }
+@media (max-width: 699px) { .vp-eq { width: 80px; } .vp-eq i { width: 2px; } }

@@ -467,6 +467,7 @@
     }
     return out;
   }
+  function nextFrame(fn) { var r = window.requestAnimationFrame || window.webkitRequestAnimationFrame; return r ? r.call(window, fn) : window.setTimeout(fn, 33); }
   function stopPlayer() {
     var p = player, node;
     if (!p) return;
@@ -477,10 +478,17 @@
     if (node) { node.className = "att-voice" + (node.getAttribute("data-new") === "1" ? " fresh" : ""); setVoiceFill(node, 0); setVoiceTime(node, 0); }
   }
   function setVoiceFill(node, ratio) {
-    var bars = node.getElementsByClassName("att-voice-wave")[0], i, lit;
-    if (!bars) return;
-    bars = bars.children; lit = Math.round(Math.max(0, Math.min(1, ratio)) * bars.length);
-    for (i = 0; i < bars.length; i++) bars[i].className = i < lit ? "on" : "";
+    var wave = node.getElementsByClassName("att-voice-wave")[0], bars, i, pos, lit, part, key;
+    if (!wave) return;
+    bars = wave.children; pos = Math.max(0, Math.min(1, ratio)) * bars.length; lit = Math.floor(pos); part = pos - lit;
+    key = lit + ":" + Math.round(part * 8);
+    if (wave.getAttribute("data-fill") === key) return;   // ничего не изменилось: не трогаем DOM
+    wave.setAttribute("data-fill", key);
+    for (i = 0; i < bars.length; i++) {
+      bars[i].className = i < lit ? "on" : "";
+      bars[i].style.opacity = i === lit && part > 0 ? String(0.35 + 0.65 * part) : "";
+      if (i === lit && part > 0) bars[i].className = "on";
+    }
   }
   function setVoiceTime(node, played) {
     var t = node.getElementsByClassName("att-voice-time")[0], total = Number(node.getAttribute("data-sec")) || 0;
@@ -506,6 +514,14 @@
         var d = audio.duration && isFinite(audio.duration) ? audio.duration : total;
         if (d && player === mine && !mine.seeking) { setVoiceFill(node, audio.currentTime / d); setVoiceTime(node, audio.currentTime); }
       };
+      // плавный ход: опрашиваем время каждый кадр, а не раз в четверть секунды, как timeupdate
+      (function tick() {
+        var d;
+        if (player !== mine || !mine.audio) return;
+        d = audio.duration && isFinite(audio.duration) ? audio.duration : total;
+        if (d && !audio.paused && !mine.seeking) { setVoiceFill(node, audio.currentTime / d); setVoiceTime(node, audio.currentTime); }
+        nextFrame(tick);
+      }());
       audio.onloadedmetadata = function () {
         var d = audio.duration && isFinite(audio.duration) ? audio.duration : total;
         if (startRatio > 0 && d) { try { audio.currentTime = d * startRatio; } catch (e) {} }
