@@ -163,7 +163,9 @@
   function onPick() {
     var input = this;
     setMenu(false);
-    addFiles(input.files, input.id === "attachFileInput");   // пункт «Файл»: что бы ни выбрали, уходит как файл без сжатия
+    // пункт «Файл»: что бы ни выбрали, уходит как файл без сжатия; окно «Отправить как файл» спрашивает подпись и группировку
+    if (input.id === "attachFileInput" && window.AvorerFileSend && input.files && input.files.length) window.AvorerFileSend.open(input.files);
+    else addFiles(input.files, input.id === "attachFileInput");
     clearInput(input);
   }
   // Ctrl+V / «Вставить» в поле ввода: фото и видео из буфера (скриншот, скопированный файл) добавляются во вложения; обычный текст вставляется как раньше
@@ -199,6 +201,30 @@
     }
     if (added) renderStrip();
     if (problems.length) { try { options.notify(problems.join(" ")); } catch (e) {} }
+  }
+  // отправка набора файлов из окна «Отправить как файл»: группой по 10 в одном сообщении или по одному; подпись у последнего сообщения
+  function sendFiles(list, caption, group) {
+    var files = [], i, batches = [], step = group ? FILES_MAX : 1, input = el("messageInput"), n = 0;
+    for (i = 0; i < list.length; i++) files.push(list[i]);
+    for (i = 0; i < files.length; i += step) batches.push(files.slice(i, i + step));
+    function wait(done) {
+      var tries = 0, timer = window.setInterval(function () {
+        tries += 1;
+        if (!busy() && !items.length) { window.clearInterval(timer); done(true); }
+        else if (!busy() && items.length && tries > 3) { window.clearInterval(timer); done(false); }   // отправка не удалась: файлы остаются в ленте
+      }, 250);
+    }
+    function next() {
+      if (n >= batches.length) return;
+      var batch = batches[n++];
+      addFiles(batch, true);
+      if (!items.length) return;
+      if (input) input.value = n === batches.length ? caption : "";
+      try { options.submit(); } catch (e) { return; }
+      wait(function (ok) { if (ok) next(); });
+    }
+    if (busy() || items.length) { try { options.notify("Сначала дождитесь отправки или уберите выбранные файлы."); } catch (e) {} return; }
+    next();
   }
   function clearInput(input) { try { input.value = ""; } catch (e) {} }   // чтобы тот же файл можно было выбрать ещё раз
   function startItemThumb(item) {
@@ -414,85 +440,32 @@
   function extOf(name) { var m = /\.([A-Za-z0-9]{1,12})$/.exec(String(name || "")); return m ? m[1].toLowerCase() : ""; }
   function extLabel(name) { var e = extOf(name); return e ? e.slice(0, 4).toUpperCase() : "FILE"; }
   /* ---------- голосовые сообщения ----------
-     гс — обычный файл с именем voice_<секунды>.<webm|ogg|m4a>, отдельного типа на сервере нет */
-  var VOICE_MAX = 300, rec = null, player = null;
+     гс — обычный файл с именем voice_<секунды>.<webm|ogg|m4a>, отдельного типа на сервере нет.
+     Запись и кнопка с жестами — в js/voice.js; здесь плеер и добавление записанного файла в сообщение. */
+  var suppressClickUntil = 0, player = null, WAVE_BARS = 34, playedVoices = {};
+  try { playedVoices = JSON.parse(window.localStorage.getItem("avorerxml-voice-played") || "{}") || {}; } catch (e) { playedVoices = {}; }
   function isVoice(name) { return /^voice_\d+\.[a-z0-9]+$/i.test(String(name || "")); }
   function voiceSeconds(name) { var r = /^voice_(\d+)\./i.exec(String(name || "")); return r ? Number(r[1]) : 0; }
   function clock(sec) { sec = Math.max(0, Math.round(sec || 0)); return Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60); }
-  function voiceSupported() {
-    var n = window.navigator;
-    return !!(window.MediaRecorder && n && n.mediaDevices && n.mediaDevices.getUserMedia && (window.Blob));
-  }
-  function pickMime() {
-    var list = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"], i;
-    if (!window.MediaRecorder.isTypeSupported) return "";
-    for (i = 0; i < list.length; i++) { try { if (window.MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
-    return "";
-  }
-  function mimeExt(mime) { return /mp4|aac/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm"; }
-  function voiceBar() {
-    var bar = el("voiceBar"), strip = el("attachStrip");
-    if (bar || !strip || !strip.parentNode) return bar;
-    bar = document.createElement("div");
-    bar.id = "voiceBar"; bar.className = "voice-bar hidden";
-    bar.innerHTML = '<span class="voice-dot"></span><span id="voiceTime" class="voice-time">0:00</span><span class="voice-hint">Запись…</span>' +
-      '<button type="button" class="voice-cancel" data-voice-act="cancel">Отмена</button><button type="button" class="voice-done" data-voice-act="done">Готово</button>';
-    strip.parentNode.insertBefore(bar, strip);
-    bar.onclick = function (event) {
-      var node = event.target, act = "";
-      while (node && node !== bar) { if (node.getAttribute && node.getAttribute("data-voice-act")) { act = node.getAttribute("data-voice-act"); break; } node = node.parentNode; }
-      if (act === "cancel") stopVoice(false); else if (act === "done") stopVoice(true);
-    };
-    return bar;
-  }
-  function paintVoice() {
-    var t = el("voiceTime");
-    if (rec && t) t.innerHTML = clock((new Date().getTime() - rec.start) / 1000);
-    if (rec && (new Date().getTime() - rec.start) / 1000 >= VOICE_MAX) stopVoice(true);
-  }
-  function startVoice() {
-    var bar;
-    if (rec || busy()) return;
-    if (items.length >= FILES_MAX) { try { options.notify("В одном сообщении можно отправить не больше " + FILES_MAX + " файлов."); } catch (e) {} return; }
-    if (!voiceSupported()) { try { options.notify("Запись голоса не поддерживается на этом устройстве."); } catch (e) {} return; }
-    setMenu(false);
-    (window.AvorerAudio ? window.AvorerAudio.openMic() : window.navigator.mediaDevices.getUserMedia({ audio: true })).then(function (raw) {
-      var mime = pickMime(), recorder, state, proc = window.AvorerAudio ? window.AvorerAudio.processStream(raw) : { stream: raw, stop: function () {} }, stream = proc.stream;
-      try { recorder = mime ? new window.MediaRecorder(stream, { mimeType: mime }) : new window.MediaRecorder(stream); }
-      catch (e) { stopTracks(raw); proc.stop(); try { options.notify("Не удалось начать запись."); } catch (x) {} return; }
-      state = { stream: stream, raw: raw, proc: proc, recorder: recorder, chunks: [], start: new Date().getTime(), mime: recorder.mimeType || mime || "audio/webm", keep: false, timer: 0 };
-      rec = state;
-      recorder.ondataavailable = function (e) { if (e.data && e.data.size) state.chunks.push(e.data); };
-      recorder.onstop = function () { finishVoice(state); };
-      recorder.start(1000);
-      bar = voiceBar();
-      if (bar) bar.className = "voice-bar";
-      state.timer = window.setInterval(paintVoice, 250);
-      paintVoice(); relayout();
-    }, function () { try { options.notify("Нет доступа к микрофону. Разрешите его в настройках."); } catch (e) {} });
-  }
-  function stopTracks(stream) { var t = stream && stream.getTracks ? stream.getTracks() : [], i; for (i = 0; i < t.length; i++) { try { t[i].stop(); } catch (e) {} } }
-  function stopVoice(keep) {
-    var state = rec, bar;
-    if (!state) return;
-    state.keep = !!keep; rec = null;
-    window.clearInterval(state.timer);
-    bar = el("voiceBar"); if (bar) bar.className = "voice-bar hidden";
-    try { if (state.recorder.state !== "inactive") state.recorder.stop(); else finishVoice(state); } catch (e) { finishVoice(state); }
-    relayout();
-  }
-  function finishVoice(state) {
-    var sec, blob, ext, name, file, item;
-    stopTracks(state.stream); stopTracks(state.raw); if (state.proc) state.proc.stop();
-    if (!state.keep || !state.chunks.length) return;
-    sec = Math.max(1, Math.round((new Date().getTime() - state.start) / 1000));
-    ext = mimeExt(state.mime); name = "voice_" + sec + "." + ext;
-    blob = new window.Blob(state.chunks, { type: state.mime });
-    try { file = new window.File([blob], name, { type: state.mime }); } catch (e) { file = blob; try { file.name = name; } catch (x) {} }
-    if (!file.size) return;
-    if (items.length >= FILES_MAX || busy()) return;
+  function markPlayed(id) { playedVoices[id] = 1; try { window.localStorage.setItem("avorerxml-voice-played", JSON.stringify(playedVoices)); } catch (e) {} }
+  // запись, сделанная кнопкой с микрофоном: кладём в сообщение как единственное вложение
+  function addVoice(file) {
+    var item;
+    if (!file || !file.size || items.length || busy()) return false;
     item = { uid: ++seq, file: file, kind: "file", thumb: "", mediaId: 0, error: "", percent: 0, state: "", freed: false };
     items.push(item); renderStrip();
+    return true;
+  }
+  // «волна» без анализа файла: высоты столбиков получаем из номера вложения, у одного гс они всегда одинаковые
+  function waveHtml(id) {
+    var seed = (Number(id) * 2654435761) % 4294967296, out = "", i, h;
+    for (i = 0; i < WAVE_BARS; i++) {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      h = 22 + Math.round((seed / 4294967296) * 78);
+      if (i % 9 === 0) h = Math.max(18, h - 30);
+      out += '<i style="height:' + h + '%"></i>';
+    }
+    return out;
   }
   function stopPlayer() {
     var p = player, node;
@@ -501,37 +474,191 @@
     try { p.audio.pause(); } catch (e) {}
     freeUrl(p.url);
     node = p.node;
-    if (node) { node.className = "att-voice"; setVoiceFill(node, 0); }
+    if (node) { node.className = "att-voice" + (node.getAttribute("data-new") === "1" ? " fresh" : ""); setVoiceFill(node, 0); setVoiceTime(node, 0); }
   }
   function setVoiceFill(node, ratio) {
-    var f = node.getElementsByClassName("att-voice-fill")[0];
-    if (f) f.style.width = Math.round(Math.max(0, Math.min(1, ratio)) * 100) + "%";
+    var bars = node.getElementsByClassName("att-voice-wave")[0], i, lit;
+    if (!bars) return;
+    bars = bars.children; lit = Math.round(Math.max(0, Math.min(1, ratio)) * bars.length);
+    for (i = 0; i < bars.length; i++) bars[i].className = i < lit ? "on" : "";
   }
-  function toggleVoice(node) {
-    var id = Number(node.getAttribute("data-voice")), same = player && player.node === node, name = fileNames[id] || "voice_0.webm", mime;
-    if (same && player.audio) {
-      if (player.audio.paused) { player.audio.play(); node.className = "att-voice playing"; } else { player.audio.pause(); node.className = "att-voice"; }
-      return;
-    }
+  function setVoiceTime(node, played) {
+    var t = node.getElementsByClassName("att-voice-time")[0], total = Number(node.getAttribute("data-sec")) || 0;
+    if (t) t.innerHTML = clock(played > 0 ? played : total);
+  }
+  function loadVoice(node, startRatio) {
+    var id = Number(node.getAttribute("data-voice")), name = fileNames[id] || "voice_0.webm", mime, mine;
+    mime = /m4a$/i.test(name) ? "audio/mp4" : /ogg$/i.test(name) ? "audio/ogg" : "audio/webm";
     stopPlayer();
     node.className = "att-voice loading";
-    mime = /m4a$/i.test(name) ? "audio/mp4" : /ogg$/i.test(name) ? "audio/ogg" : "audio/webm";
-    player = { node: node, audio: null, url: "" };
-    var mine = player;
+    mine = player = { node: node, audio: null, url: "" };
     http("GET", "/media/file/" + id, { responseType: "blob", timeout: 120000, done: function (status, body) {
       var audio, total = Number(node.getAttribute("data-sec")) || 0;
       if (player !== mine) return;
       if (status === 401) { stopPlayer(); try { options.onAuth(); } catch (e) {} return; }
       if (status !== 200 || !body) { stopPlayer(); say("Не удалось загрузить голосовое сообщение"); return; }
       mine.url = makeUrl(new window.Blob([body], { type: mime }));
-      audio = new window.Audio(); mine.audio = audio; if (window.AvorerAudio) window.AvorerAudio.prepare(audio);
+      audio = new window.Audio(); mine.audio = audio;
+      if (window.AvorerAudio) window.AvorerAudio.prepare(audio);
       audio.onended = function () { if (player === mine) stopPlayer(); };
       audio.onerror = function () { if (player === mine) { stopPlayer(); say("Не удалось воспроизвести голосовое сообщение"); } };
-      audio.ontimeupdate = function () { var d = audio.duration && isFinite(audio.duration) ? audio.duration : total; if (d) setVoiceFill(node, audio.currentTime / d); };
+      audio.ontimeupdate = function () {
+        var d = audio.duration && isFinite(audio.duration) ? audio.duration : total;
+        if (d && player === mine && !mine.seeking) { setVoiceFill(node, audio.currentTime / d); setVoiceTime(node, audio.currentTime); }
+      };
+      audio.onloadedmetadata = function () {
+        var d = audio.duration && isFinite(audio.duration) ? audio.duration : total;
+        if (startRatio > 0 && d) { try { audio.currentTime = d * startRatio; } catch (e) {} }
+      };
       audio.src = mine.url;
+      markPlayed(id); node.setAttribute("data-new", "0");
       node.className = "att-voice playing";
-      try { var pr = audio.play(); if (pr && pr.catch) pr.catch(function () { if (player === mine) stopPlayer(); say("Не удалось воспроизвести голосовое сообщение"); }); } catch (e) { stopPlayer(); }
+      try { var pr = audio.play(); if (pr && pr.catch) pr.catch(function () { if (player === mine) stopPlayer(); say("Не удалось воспроизвести голосовое сообщение"); }); } catch (e2) { stopPlayer(); }
     } });
+  }
+  function toggleVoice(node) {
+    var same = player && player.node === node;
+    if (same && player.audio) {
+      if (player.audio.paused) { player.audio.play(); node.className = "att-voice playing"; } else { player.audio.pause(); node.className = "att-voice paused"; }
+      return;
+    }
+    if (same) return;   // ещё грузится
+    loadVoice(node, 0);
+  }
+  // перемотка: нажатие и перетаскивание по «волне»
+  function seekRatio(wave, event) {
+    var rect = wave.getBoundingClientRect(), x = event.touches && event.touches.length ? event.touches[0].clientX : event.changedTouches && event.changedTouches.length ? event.changedTouches[0].clientX : event.clientX;
+    return Math.max(0, Math.min(1, (x - rect.left) / Math.max(1, rect.width)));
+  }
+  function startSeek(event) {
+    var wave = up(event.target, "att-voice-wave", this), node = wave && up(wave, "att-voice", this), same, move, end, ratio, total;
+    if (!wave || !node) return;
+    same = player && player.node === node && player.audio;
+    total = Number(node.getAttribute("data-sec")) || 0;
+    if (same) player.seeking = true;
+    ratio = seekRatio(wave, event);
+    setVoiceFill(node, ratio);
+    if (event.preventDefault && event.type === "touchstart") { /* прокрутку списка не блокируем: двигаем только по горизонтали */ }
+    move = function (e) { ratio = seekRatio(wave, e); setVoiceFill(node, ratio); var d = same && player && player.audio && player.audio.duration && isFinite(player.audio.duration) ? player.audio.duration : total; setVoiceTime(node, d * ratio); };
+    end = function () {
+      document.removeEventListener("mousemove", move, false); document.removeEventListener("mouseup", end, false);
+      document.removeEventListener("touchmove", move, false); document.removeEventListener("touchend", end, false); document.removeEventListener("touchcancel", end, false);
+      if (player && player.node === node && player.audio) {
+        player.seeking = false;
+        var d = player.audio.duration && isFinite(player.audio.duration) ? player.audio.duration : total;
+        try { player.audio.currentTime = d * ratio; } catch (e) {}
+        if (player.audio.paused) { player.audio.play(); node.className = "att-voice playing"; }
+      } else loadVoice(node, ratio); suppressClickUntil = new Date().getTime() + 400;
+    };
+    document.addEventListener("mousemove", move, false); document.addEventListener("mouseup", end, false);
+    document.addEventListener("touchmove", move, false); document.addEventListener("touchend", end, false); document.addEventListener("touchcancel", end, false);
+    suppressClickUntil = new Date().getTime() + 600;
+  }
+  /* ---------- файлы в чате: автозагрузка, кружок прогресса, пауза, открытие ----------
+     Файл качается частями по 512 КБ (заголовок Range), поэтому паузу можно поставить и продолжить с того же места. */
+  var fdl = {}, CHUNK = 524288, AUTO_MAX = 25 * 1024 * 1024, RING = 125.66, fileActive = 0, fileWaiting = [];
+  function fmtPair(loaded, total) {
+    if (total >= 1048576) return (loaded / 1048576).toFixed(1).replace(".", ",") + " / " + (total / 1048576).toFixed(1).replace(".", ",") + " МБ";
+    return Math.round(loaded / 1024) + " / " + Math.max(1, Math.round(total / 1024)) + " КБ";
+  }
+  function fileEntry(id, total) {
+    if (!fdl[id]) fdl[id] = { id: id, total: Number(total) || 0, loaded: 0, chunks: [], status: "idle", blob: null, path: "", req: null, started: false };
+    if (total && !fdl[id].total) fdl[id].total = Number(total);
+    return fdl[id];
+  }
+  function fileState(id) { return fdl[id] ? fdl[id].status : "idle"; }
+  function paintFile(id) {
+    var e = fdl[id], nodes = document.querySelectorAll('.att-file[data-file="' + id + '"]'), i, node, size, ring, ratio;
+    if (!e) return;
+    ratio = e.total ? Math.min(1, e.loaded / e.total) : 0;
+    for (i = 0; i < nodes.length; i++) {
+      node = nodes[i];
+      node.className = "att-file is-" + e.status;
+      size = node.getElementsByClassName("att-file-size")[0];
+      if (size) size.innerHTML = e.status === "loading" || e.status === "paused" ? fmtPair(e.loaded, e.total) : fmtSize(e.total);
+      ring = node.getElementsByClassName("afi-prog")[0];
+      if (ring) ring.setAttribute("stroke-dashoffset", String(RING * (1 - Math.max(0.06, ratio))));
+    }
+  }
+  function finishFile(e, blob) {
+    var L = window.AvorerLocalCache;
+    e.blob = blob; e.chunks = []; e.status = "done"; e.loaded = e.total = e.total || blob.size; e.req = null;
+    if (L && L.put && !e.cached) { try { L.put("f" + e.id, blob, "files", fileNames[e.id] || "file"); } catch (x) {} }
+    fileActive -= 1; paintFile(e.id); nextFile();
+  }
+  function nextFile() {
+    var id;
+    while (fileActive < 2 && fileWaiting.length) { id = fileWaiting.shift(); if (fdl[id] && fdl[id].status === "loading" && !fdl[id].req) pumpFile(fdl[id]); }
+  }
+  function pumpFile(e) {
+    var to;
+    if (e.status !== "loading" || e.req) return;
+    fileActive += 1;
+    chunkFile(e);
+  }
+  function chunkFile(e) {
+    var from = e.loaded, to = e.total ? Math.min(e.total, from + CHUNK) - 1 : from + CHUNK - 1;
+    e.req = http("GET", "/media/file/" + e.id, { responseType: "blob", timeout: 60000, headers: { Range: "bytes=" + from + "-" + to }, done: function (status, body) {
+      e.req = null;
+      if (e.status !== "loading") { fileActive -= 1; nextFile(); return; }   // пауза: частичный ответ отбрасываем
+      if (status === 401) { fileActive -= 1; e.status = "paused"; paintFile(e.id); try { options.onAuth(); } catch (x) {} return; }
+      if (status === 200 && body) { e.cached = body.size > 0 && from === 0 && !e.chunks.length && !!window.AvorerLocalCache; finishFile(e, body); return; }
+      if (status === 206 && body) {
+        e.chunks.push(body); e.loaded += body.size; paintFile(e.id);
+        if (!e.total || e.loaded < e.total) { if (!body.size) { fileActive -= 1; e.status = "paused"; paintFile(e.id); return; } chunkFile(e); return; }
+        finishFile(e, new window.Blob(e.chunks, { type: "application/octet-stream" }));
+        return;
+      }
+      if (status === 416 && e.loaded) { finishFile(e, new window.Blob(e.chunks, { type: "application/octet-stream" })); return; }
+      fileActive -= 1; e.status = "paused"; paintFile(e.id);
+      say(status === 404 ? "Файл недоступен." : "Не удалось скачать файл. Нажмите на него, чтобы продолжить.");
+      nextFile();
+    } });
+  }
+  function startFile(id, total) {
+    var e = fileEntry(id, total);
+    if (e.status === "done" || e.status === "loading") return;
+    e.status = "loading"; e.started = true; paintFile(id);
+    if (fileActive < 2) pumpFile(e); else fileWaiting.push(id);
+  }
+  function pauseFile(id) {
+    var e = fdl[id];
+    if (!e || e.status !== "loading") return;
+    e.status = "paused"; paintFile(id);
+    if (e.req) { try { e.req.abort(); } catch (x) {} }
+  }
+  function openFileById(id) {
+    var e = fdl[id], L = window.AvorerLocalCache, name = fileNames[id] || "file", url;
+    if (!e || !e.blob) return;
+    if (L && L.request) {
+      if (e.path) { L.request("avorerxml-local-open-file", { path: e.path }); return; }
+      L.save(e.blob, name, function (ok, where) {
+        if (!ok) { say("Не удалось сохранить файл"); return; }
+        e.path = where; say("Сохранено: " + where, 6000);
+        L.request("avorerxml-local-open-file", { path: where });
+      });
+      return;
+    }
+    url = makeUrl(e.blob);
+    saveFile(e.blob, name, url, function () { freeUrl(url); });
+  }
+  // нажатие на карточку: скачать, поставить на паузу, продолжить или открыть
+  function fileAction(id, total) {
+    var st = fileState(id);
+    if (st === "done") openFileById(id);
+    else if (st === "loading") pauseFile(id);
+    else startFile(id, total);
+  }
+  function scanFiles(area, rect) {
+    var nodes = area.getElementsByClassName("att-file"), i, node, box, id, e, total;
+    for (i = 0; i < nodes.length; i++) {
+      node = nodes[i]; id = Number(node.getAttribute("data-file")); total = Number(node.getAttribute("data-size")) || 0;
+      e = fileEntry(id, total);
+      if (e.status !== "idle" || e.started) { if (node.className.indexOf("is-" + e.status) < 0) paintFile(id); continue; }
+      box = node.getBoundingClientRect();
+      if (box.bottom < rect.top - PREFETCH || box.top > rect.bottom + PREFETCH) continue;
+      if (e.total && e.total <= AUTO_MAX) startFile(id, total);
+    }
   }
   // карточки файлов: значок с расширением, имя и размер; нажатие скачивает файл
   function filesHtml(m) {
@@ -541,15 +668,17 @@
       if (a.mediaType !== "file" || !(id > 0)) continue;
       name = String(a.name || "Файл"); fileNames[id] = name;
       if (isVoice(name)) {
-        out += '<div class="att-voice" data-voice="' + id + '" data-sec="' + voiceSeconds(name) + '" role="button" tabindex="0" aria-label="Голосовое сообщение">' +
-          '<span class="att-voice-btn"></span><span class="att-voice-body"><span class="att-voice-bar"><span class="att-voice-fill"></span></span>' +
-          '<span class="att-voice-time">' + clock(voiceSeconds(name)) + '</span></span></div>';
+        out += '<div class="att-voice' + (playedVoices[id] ? '' : ' fresh') + '" data-voice="' + id + '" data-new="' + (playedVoices[id] ? 0 : 1) + '" data-sec="' + voiceSeconds(name) + '" role="button" tabindex="0" aria-label="Голосовое сообщение">' +
+          '<span class="att-voice-btn"></span><span class="att-voice-main"><span class="att-voice-wave">' + waveHtml(id) + '</span>' +
+          '<span class="att-voice-meta"><span class="att-voice-time">' + clock(voiceSeconds(name)) + '</span>, ' + fmtSize(a.sizeBytes) + '<i class="att-voice-dot"></i></span></span></div>';
         continue;
       }
-      out += '<div class="att-file" data-file="' + id + '" role="button" tabindex="0" aria-label="Скачать файл ' + esc(name) + '">' +
-        '<span class="att-file-icon">' + esc(extLabel(name)) + '</span>' +
-        '<span class="att-file-text"><span class="att-file-name">' + esc(name) + '</span><span class="att-file-size">' + fmtSize(a.sizeBytes) + '</span></span>' +
-        '<span class="att-file-state"></span></div>';
+      var fe = fileEntry(id, a.sizeBytes);
+      out += '<div class="att-file is-' + fe.status + '" data-file="' + id + '" data-size="' + (Number(a.sizeBytes) || 0) + '" role="button" tabindex="0" aria-label="Файл ' + esc(name) + '">' +
+        '<span class="att-file-icon"><span class="afi-ext">' + esc(extLabel(name)) + '</span>' +
+        '<svg class="afi-ring" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle class="afi-track" cx="22" cy="22" r="20"/><circle class="afi-prog" cx="22" cy="22" r="20" stroke-dasharray="125.66" stroke-dashoffset="' + (RING * (1 - Math.max(0.06, fe.total ? fe.loaded / fe.total : 0))) + '"/></svg>' +
+        '<span class="afi-glyph afi-down"></span><span class="afi-glyph afi-pause"></span></span>' +
+        '<span class="att-file-text"><span class="att-file-name">' + esc(name) + '</span><span class="att-file-size">' + (fe.status === "loading" || fe.status === "paused" ? fmtPair(fe.loaded, fe.total) : fmtSize(a.sizeBytes)) + '</span></span></div>';
     }
     return out;
   }
@@ -882,6 +1011,7 @@
     scanTimer = null;
     if (!area || !options) return;
     rect = area.getBoundingClientRect();
+    scanFiles(area, rect);
     // видео: размеры из кэша применяем сразу, превью держим только рядом с экраном, ближние — первыми
     nodes = area.getElementsByClassName("att-video");
     for (i = 0; i < nodes.length; i++) {
@@ -1302,10 +1432,10 @@
   /* ---------- нажатия в ленте ---------- */
   function onMessagesClick(event) {
     var card = up(event.target, "att-file", this), voice = up(event.target, "att-voice", this), tile, grid, nodes, ids = [], index = 0, i, state, fid;
-    if (voice) { toggleVoice(voice); return; }
+    if (voice) { if (new Date().getTime() < suppressClickUntil) return; toggleVoice(voice); return; }
     if (card) {
       fid = Number(card.getAttribute("data-file"));
-      downloadFileById(fid, fileNames[fid] || "file", function (err) { if (err) say(err.message || "Не удалось скачать файл"); });
+      fileAction(fid, Number(card.getAttribute("data-size")) || 0);
       return;
     }
     tile = up(event.target, "att-tile", this);
@@ -1337,7 +1467,8 @@
     epoch += 1;
     closeViewer();
     setMenu(false);
-    stopVoice(false); stopPlayer();
+    if (window.AvorerVoice) window.AvorerVoice.cancel();
+    stopPlayer();
     queue = []; thumbQueue = []; probeQueue = [];   // до abort: иначе отмена запроса тут же запускает очередь прошлого чата
     for (i = 0; i < snapshot.length; i++) { if (snapshot[i] && !snapshot[i].isUpload) snapshot[i].abort(); }
     for (i in cache) if (cache.hasOwnProperty(i)) { freeUrl(cache[i].url); }
@@ -1364,9 +1495,7 @@
       };
     }
     if (strip) strip.onclick = onStripClick;
-    if (el("attachVoiceItem")) {
-      if (voiceSupported()) el("attachVoiceItem").onclick = startVoice; else el("attachVoiceItem").style.display = "none";
-    }
+    if (messages) { messages.addEventListener("mousedown", startSeek, false); messages.addEventListener("touchstart", startSeek, false); }
     if (messages) { messages.addEventListener("click", onMessagesClick, false); messages.addEventListener("keydown", onMessagesKey, false); }
     loadDims();
     if (area) area.addEventListener("scroll", function () { scanSoon(150); }, false);
@@ -1381,7 +1510,7 @@
 
   window.AvorerMedia = {
     init: init, html: html, has: has, scanSoon: scanSoon, reset: reset,
-    count: function () { return items.length; }, download: download, hasFiles: hasFiles, filesHtml: filesHtml, notice: say, busy: busy, stripHeight: stripHeight, upload: upload,
+    count: function () { return items.length; }, download: download, hasFiles: hasFiles, filesHtml: filesHtml, addVoice: addVoice, sendFiles: sendFiles, fileLimit: function () { return FILE_MAX; }, fileCount: function () { return FILES_MAX; }, isVoice: isVoice, notice: say, busy: busy, stripHeight: stripHeight, upload: upload,
     closeMenu: function () { setMenu(false); }
   };
 }());

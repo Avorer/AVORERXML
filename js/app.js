@@ -41,7 +41,14 @@
     notify: function (message) { showError(new Error(message)); },
     info: function (message, ms) { flash(message, ms); },
     layout: function () { fitInput(); },
+    submit: function () { sendMessage(); },
     onAuth: function () { signOut("Сессия завершена. Войдите снова."); }
+  });
+  // js/voice.js: кнопка отправки превращается в микрофон (удержание — запись голосового сообщения)
+  if (window.AvorerVoice) window.AvorerVoice.init({
+    button: el("sendButton"), form: el("sendForm"), input: el("messageInput"),
+    canRecord: function () { return !!currentChat && canSendToChat(currentChat); },
+    submit: function () { sendMessage(); }
   });
 
   // Технические роли сервера → русские названия для интерфейса
@@ -791,9 +798,11 @@
       (f.chatName ? '<div class="fwd-chat">Из: ' + escapeHtml(f.chatName) + '</div>' : '') + '</div>';
   }
   // цитата сообщения, на которое ответили (поля сервера только через escapeHtml)
+  // гс — файл с именем voice_<секунды>.<расширение>; в ответах и превью он подписан «Голосовое сообщение»
+  function attachmentKind(a) { return a && a.mediaType === "file" && /^voice_\d+\.[a-z0-9]+$/i.test(String(a.name || "")) ? "voice" : (a ? a.mediaType : ""); }
   function quoteSnippet(r) {
     if (r.text) return r.text;
-    return r.mediaType === "video" ? "Видео" : r.mediaType === "image" ? "Фото" : r.mediaType === "file" ? "Файл" : r.mediaType === "sticker" ? "Стикер" : "";
+    return r.mediaType === "video" ? "Видео" : r.mediaType === "image" ? "Фото" : r.mediaType === "voice" ? "Голосовое сообщение" : r.mediaType === "file" ? "Файл" : r.mediaType === "sticker" ? "Стикер" : "";
   }
   function replyHtml(m) {
     var r = m.replyTo;
@@ -910,7 +919,7 @@
   function replyHeight() { return replyTo ? REPLY_H : 0; }
   function setReply(m) {
     if (!m || !currentChat || !canSendToChat(currentChat)) return;
-    replyTo = { chatId: currentChat.id, id: m.id, from: m.from || "AXML", text: m.text || "", mediaType: m.sticker ? "sticker" : m.attachments && m.attachments.length ? m.attachments[0].mediaType : "" };
+    replyTo = { chatId: currentChat.id, id: m.id, from: m.from || "AXML", text: m.text || "", mediaType: m.sticker ? "sticker" : m.attachments && m.attachments.length ? attachmentKind(m.attachments[0]) : "" };
     text(el("replyBarName"), "Ответ · " + (isMine(m) ? "Вы" : replyTo.from));
     text(el("replyBarSnippet"), quoteSnippet(replyTo));
     show(el("replyBar")); fitInput();
@@ -3104,7 +3113,7 @@
   }
 
   /* ---------- темы и аккаунт ---------- */
-  var THEME_NAMES = [["light", "Светлая"], ["dark", "Тёмная"], ["green", "Green"], ["amber", "Amber"], ["white", "White"], ["synth", "Synth"], ["newyear", "Новый год"]];
+  var THEME_NAMES = [["light", "Белый снег"], ["dark", "Ночная синь"], ["green", "Зелёная матрица"], ["amber", "Янтарный закат"], ["white", "Серебряный иней"], ["synth", "Фиолетовый неон"], ["newyear", "Новый год"]];
   function currentTheme() {
     var c = document.body.className;
     return c === "" ? "light" : c === "dark" ? "dark" : c.replace(/^dark theme-/, "");
@@ -3646,6 +3655,7 @@
     if (window.AvorerEmoji) { try { panel = window.AvorerEmoji.height(); window.AvorerEmoji.layout(62 + extra); } catch (e) { panel = 0; } }
     el("messageInput").style.height = (45 + rows) + "px";
     el("sendForm").style.height = (62 + extra) + "px";
+    if (window.AvorerVoice) window.AvorerVoice.refresh();
     if (el("sendForm").className.indexOf("hidden") >= 0) {
       el("messageArea").style.bottom = el("readOnlyNotice").className.indexOf("hidden") >= 0 ? "0px" : "62px";
     } else el("messageArea").style.bottom = (62 + extra + panel) + "px";
