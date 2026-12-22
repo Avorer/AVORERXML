@@ -55,7 +55,7 @@
     }, 2500);
   }, false);
 }());</script>
-  <link rel="stylesheet" href="css/style.css?v=110">
+  <link rel="stylesheet" href="css/style.css?v=112">
   <script>/* есть сохранённый вход — экран входа не показываем ни на кадр, пока приложение восстанавливает сеанс */try { if (window.localStorage.getItem("avorerxml-token")) document.documentElement.className += " has-token"; } catch (e) {}</script>
 </head>
 <body>
@@ -169,11 +169,10 @@
               <div class="attach-menu-item"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M5 18l5-5 3.500 3.500 2.500-2.500 4 4"/></svg><span>Фото</span><input id="attachPhotoInput" type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="Отправить фото"></div>
               <div class="attach-menu-item"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12.500" height="12" rx="2.500"/><path d="M15.500 10.500l5.500-3v9l-5.500-3"/></svg><span>Видео</span><input id="attachVideoInput" type="file" multiple accept="video/mp4,video/webm,video/quicktime,.mov" aria-label="Отправить видео"></div>
               <div class="attach-menu-item"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.500H7.500a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.500V8h4.500"/></svg><span>Файл</span><input id="attachFileInput" type="file" multiple aria-label="Отправить файл"></div>
-              <div id="attachVoiceItem" class="attach-menu-item" role="button" tabindex="0"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3.500" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg><span>Голосовое</span></div>
             </div>
             <textarea id="messageInput" rows="1" maxlength="100000" placeholder="Сообщение" autocomplete="off"></textarea>
           </div>
-          <button class="send-button" type="submit" aria-label="Отправить"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3 20.5L21.5 12 3 3.5 3 10l11 2-11 2z"/></svg></button>
+          <button id="sendButton" class="send-button" type="submit" aria-label="Отправить"><svg class="send-arrow" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3 20.5L21.5 12 3 3.5 3 10l11 2-11 2z"/></svg><svg class="send-micro" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/></svg></button>
         </form>
         <div id="readOnlyNotice" class="read-only-notice hidden">Писать могут только администраторы и модераторы.</div>
       </main>
@@ -194,10 +193,12 @@
   <script src="js/audiodev.js?v=1"></script>
   <script src="js/notify.js?v=13"></script>
   <script src="js/avatars.js?v=4"></script>
-  <script src="js/media.js?v=33"></script>
+  <script src="js/media.js?v=35"></script>
+  <script src="js/voice.js?v=1"></script>
+  <script src="js/filesend.js?v=1"></script>
   <script src="vendor/lottie_light_canvas.min.js?v=5.13.0"></script>
   <script src="js/stickers.js?v=13"></script>
-  <script src="js/app.js?v=105"></script>
+  <script src="js/app.js?v=107"></script>
   <script src="js/emoji.js?v=12"></script>
   <script src="js/install.js?v=2"></script>
 </body>

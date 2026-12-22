@@ -1,0 +1,248 @@
+/* Голосовые сообщения AXML: кнопка отправки превращается в микрофон (как в Telegram).
+   Удержание — запись, вверх — закрепить запись (замок), влево — отмена, отпустить — отправить.
+   В закреплённом виде панель показывает «Отмена» и «Готово». ES5, на устройствах без записи кнопка остаётся обычной. */
+(function () {
+  "use strict";
+  var opts = null, btn = null, form = null, input = null, panel = null, lockEl = null;
+  var micMode = false, rec = null, tmr = 0, levels = [], BARS = 26, MAX_SEC = 300;
+  var LOCK_PX = 70, CANCEL_PX = 110;
+
+  function el(id) { return document.getElementById(id); }
+  function A() { return window.AvorerAudio; }
+  function supported() {
+    var n = window.navigator;
+    return !!(window.MediaRecorder && n && n.mediaDevices && n.mediaDevices.getUserMedia && window.Blob);
+  }
+  function clock(sec) { sec = Math.max(0, Math.round(sec || 0)); return Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60); }
+  function pickMime() {
+    var list = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"], i;
+    if (!window.MediaRecorder.isTypeSupported) return "";
+    for (i = 0; i < list.length; i++) { try { if (window.MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
+    return "";
+  }
+  function mimeExt(mime) { return /mp4|aac/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm"; }
+  function stopTracks(stream) { var t = stream && stream.getTracks ? stream.getTracks() : [], i; for (i = 0; i < t.length; i++) { try { t[i].stop(); } catch (e) {} } }
+  function say(message) { try { if (window.AvorerMedia && window.AvorerMedia.notice) window.AvorerMedia.notice(message, 2500); } catch (e) {} }
+
+  /* ---------- кнопка: стрелка или микрофон ---------- */
+  function composerEmpty() {
+    return !!input && !String(input.value || "").replace(/\s+/g, "") && !(window.AvorerMedia && window.AvorerMedia.count());
+  }
+  function canRecord() { return supported() && opts && (!opts.canRecord || opts.canRecord()); }
+  function micActive() { return micMode && !rec && composerEmpty() && canRecord(); }
+  function refresh() {
+    if (!btn) return;
+    var mic = micMode && composerEmpty() && canRecord();
+    btn.className = btn.className.replace(/\s*send-mic/g, "") + (mic ? " send-mic" : "");
+    btn.setAttribute("aria-label", mic ? "Записать голосовое сообщение" : "Отправить");
+    btn.setAttribute("title", mic ? "Удерживайте, чтобы записать голосовое сообщение" : "");
+  }
+
+  /* ---------- панель записи ---------- */
+  function build() {
+    var bars = "", i, svgLock;
+    if (panel) return;
+    for (i = 0; i < BARS; i++) bars += "<i></i>";
+    panel = document.createElement("div");
+    panel.id = "voicePanel"; panel.className = "voice-panel hidden";
+    panel.innerHTML = '<span class="vp-dot"></span><span id="vpTime" class="vp-time">0:00</span><span id="vpEq" class="vp-eq">' + bars + '</span>' +
+      '<span id="vpHint" class="vp-hint">‹ Влево — отмена</span>' +
+      '<span id="vpBtns" class="vp-btns"><button type="button" class="vp-cancel" data-act="cancel">Отмена</button><button type="button" class="vp-done" data-act="done">Готово</button></span>';
+    form.appendChild(panel);
+    svgLock = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path id="vlShackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+    lockEl = document.createElement("div");
+    lockEl.id = "voiceLock"; lockEl.className = "voice-lock hidden";
+    lockEl.innerHTML = svgLock + '<span id="vlHint" class="vl-hint">Вверх</span>';
+    form.appendChild(lockEl);
+    panel.onclick = function (e) {
+      var n = e.target, act = "";
+      while (n && n !== panel) { if (n.getAttribute && n.getAttribute("data-act")) { act = n.getAttribute("data-act"); break; } n = n.parentNode; }
+      if (!rec || !rec.locked) return;
+      if (act === "cancel") finish(false); else if (act === "done") finish(true);
+    };
+    lockEl.onmousedown = lockEl.ontouchstart = onUnlockStart;
+  }
+  function paint() {
+    var t, i, nodes, h;
+    if (!rec) return;
+    t = (new Date().getTime() - rec.start) / 1000;
+    if (el("vpTime")) el("vpTime").innerHTML = clock(t);
+    nodes = el("vpEq") ? el("vpEq").children : [];
+    for (i = 0; i < nodes.length; i++) {
+      h = levels[levels.length - nodes.length + i];
+      nodes[i].style.height = Math.round(10 + (h || 0) * 90) + "%";
+    }
+    if (t >= MAX_SEC) finish(true);
+  }
+  function level() {
+    var an = rec && rec.analyser, data, i, sum = 0, v;
+    if (!an) { levels.push(0.05); return; }
+    data = rec.data; an.getByteTimeDomainData(data);
+    for (i = 0; i < data.length; i++) { v = (data[i] - 128) / 128; sum += v * v; }
+    levels.push(Math.min(1, Math.sqrt(sum / data.length) * 4.5));
+    if (levels.length > 200) levels.shift();
+  }
+  function showUi() {
+    build();
+    panel.className = "voice-panel" + (rec && rec.locked ? " locked" : "");
+    lockEl.className = "voice-lock" + (rec && rec.locked ? " locked" : "");
+    btn.className = btn.className.replace(/\s*send-rec/g, "") + " send-rec";
+    form.className = form.className.replace(/\s*rec-locked/g, "") + (rec && rec.locked ? " rec-locked" : "");
+    el("vpHint").className = "vp-hint";
+    if (el("vlHint")) el("vlHint").innerHTML = rec && rec.locked ? "Вниз — снять" : "Вверх";
+  }
+  function hideUi() {
+    if (panel) panel.className = "voice-panel hidden";
+    if (lockEl) lockEl.className = "voice-lock hidden";
+    if (form) form.className = form.className.replace(/\s*rec-locked/g, "");
+    if (btn) { btn.className = btn.className.replace(/\s*send-rec/g, ""); btn.style.webkitTransform = btn.style.transform = ""; }
+    refresh();
+  }
+
+  /* ---------- запись ---------- */
+  function start() {
+    var token = {};
+    if (rec || !canRecord()) return;
+    rec = { token: token, start: new Date().getTime(), locked: false, released: false, chunks: [], ready: false };
+    levels = [];
+    showUi(); paint();
+    (A() ? A().openMic() : window.navigator.mediaDevices.getUserMedia({ audio: true })).then(function (raw) {
+      var mime, recorder, proc, stream, Ctor, ctx, src;
+      if (!rec || rec.token !== token) { stopTracks(raw); return; }
+      mime = pickMime();
+      proc = A() ? A().processStream(raw) : { stream: raw, stop: function () {} };
+      stream = proc.stream;
+      try { recorder = mime ? new window.MediaRecorder(stream, { mimeType: mime }) : new window.MediaRecorder(stream); }
+      catch (e) { stopTracks(raw); proc.stop(); say("Не удалось начать запись."); abort(); return; }
+      rec.raw = raw; rec.proc = proc; rec.stream = stream; rec.recorder = recorder; rec.mime = recorder.mimeType || mime || "audio/webm";
+      Ctor = window.AudioContext || window.webkitAudioContext;
+      if (Ctor) {
+        try {
+          ctx = new Ctor(); src = ctx.createMediaStreamSource(raw); rec.analyser = ctx.createAnalyser(); rec.analyser.fftSize = 512;
+          src.connect(rec.analyser); rec.data = new Uint8Array(rec.analyser.fftSize); rec.ctx = ctx;
+        } catch (e2) { rec.analyser = null; }
+      }
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) rec && rec.chunks.push(e.data); };
+      rec.start = new Date().getTime();
+      recorder.start(500);
+      rec.ready = true;
+      window.clearInterval(tmr);
+      tmr = window.setInterval(function () { level(); paint(); }, 60);
+      if (rec.released && !rec.locked) finish(rec.pendingSend);   // палец уже отпустили, пока браузер спрашивал доступ
+    }, function (err) {
+      abort();
+      say(err && (err.name === "NotAllowedError" || err.name === "SecurityError") ? "Нет доступа к микрофону. Разрешите его в настройках." : "Микрофон не найден или занят другим приложением.");
+    });
+  }
+  function abort() {
+    var r = rec; rec = null;
+    window.clearInterval(tmr);
+    if (r) { stopTracks(r.raw); if (r.proc) r.proc.stop(); try { if (r.ctx) r.ctx.close(); } catch (e) {} }
+    hideUi();
+  }
+  function finish(send) {
+    var r = rec, sec;
+    if (!r) return;
+    if (!r.ready) { r.released = true; r.pendingSend = send; if (!send) abort(); return; }
+    rec = null;
+    window.clearInterval(tmr);
+    sec = Math.round((new Date().getTime() - r.start) / 1000);
+    hideUi();
+    if (send && (new Date().getTime() - r.start) < 700) { send = false; say("Удерживайте кнопку, чтобы записать голосовое сообщение"); }
+    r.recorder.onstop = function () {
+      var blob, file, name, ext;
+      stopTracks(r.raw); stopTracks(r.stream); if (r.proc) r.proc.stop(); try { if (r.ctx) r.ctx.close(); } catch (e) {}
+      if (!send || !r.chunks.length) return;
+      ext = mimeExt(r.mime); name = "voice_" + Math.max(1, sec) + "." + ext;
+      blob = new window.Blob(r.chunks, { type: r.mime });
+      try { file = new window.File([blob], name, { type: r.mime }); } catch (e) { file = blob; try { file.name = name; } catch (x) {} }
+      if (window.AvorerMedia && window.AvorerMedia.addVoice(file) && opts.submit) opts.submit();
+    };
+    try { if (r.recorder.state !== "inactive") r.recorder.stop(); else r.recorder.onstop(); } catch (e) { r.recorder.onstop(); }
+  }
+
+  /* ---------- жесты на кнопке ---------- */
+  var drag = null;
+  function point(e) {
+    var t = e.touches && e.touches.length ? e.touches[0] : e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e;
+    return { x: t.clientX, y: t.clientY };
+  }
+  function onDown(e) {
+    var p;
+    if (e.type === "mousedown" && e.button) return;
+    if (!micActive()) return;
+    e.preventDefault();   // без этого после касания придёт «click» и форма отправится
+    p = point(e);
+    drag = { x: p.x, y: p.y, mode: "button", moved: false };
+    start();
+    document.addEventListener("mousemove", onMove, false); document.addEventListener("mouseup", onUp, false);
+    document.addEventListener("touchmove", onMove, false); document.addEventListener("touchend", onUp, false); document.addEventListener("touchcancel", onUp, false);
+  }
+  function onMove(e) {
+    var p, dx, dy, hint;
+    if (!drag || !rec) return;
+    p = point(e); dx = p.x - drag.x; dy = p.y - drag.y;
+    if (e.cancelable && e.type === "touchmove") e.preventDefault();
+    if (drag.mode === "button") {
+      dx = Math.min(0, dx); dy = Math.min(0, dy);
+      btn.style.webkitTransform = btn.style.transform = "translate(" + Math.max(dx, -CANCEL_PX - 20) + "px," + Math.max(dy, -LOCK_PX - 20) + "px)";
+      hint = el("vpHint");
+      if (hint) {
+        hint.className = "vp-hint" + (dx < -CANCEL_PX * 0.6 ? " warn" : "");
+        hint.innerHTML = dx < -CANCEL_PX * 0.6 ? "Отпустите — отмена" : "‹ Влево — отмена";
+      }
+      if (-dx > CANCEL_PX) { endDrag(); finish(false); return; }
+      if (-dy > LOCK_PX) {
+        rec.locked = true; endDrag(); btn.style.webkitTransform = btn.style.transform = ""; showUi();
+      }
+    } else if (drag.mode === "unlock") {
+      if (dy > 40) { rec.locked = false; drag.mode = "pull"; showUi(); }
+    }
+  }
+  function endDrag() {
+    drag = null;
+    document.removeEventListener("mousemove", onMove, false); document.removeEventListener("mouseup", onUp, false);
+    document.removeEventListener("touchmove", onMove, false); document.removeEventListener("touchend", onUp, false); document.removeEventListener("touchcancel", onUp, false);
+  }
+  function onUp(e) {
+    var mode = drag && drag.mode;
+    if (!drag) return;
+    endDrag();
+    if (!rec) return;
+    if (mode === "button" || mode === "pull") { if (!rec.locked) finish(e.type !== "touchcancel"); }
+  }
+  // снять замок: нажать на значок замка и потянуть вниз, дальше запись идёт, пока палец на экране
+  function onUnlockStart(e) {
+    var p;
+    if (!rec || !rec.locked) return;
+    e.preventDefault();
+    p = point(e);
+    drag = { x: p.x, y: p.y, mode: "unlock", moved: false };
+    document.addEventListener("mousemove", onMove, false); document.addEventListener("mouseup", onUp, false);
+    document.addEventListener("touchmove", onMove, false); document.addEventListener("touchend", onUp, false); document.addEventListener("touchcancel", onUp, false);
+  }
+  // короткое нажатие на стрелку при пустом поле: включаем режим микрофона
+  function onClick(e) {
+    if (rec) { e.preventDefault(); return; }
+    if (!composerEmpty() || !canRecord()) return;
+    e.preventDefault();
+    micMode = true; refresh();
+    say("Теперь кнопка записывает голос: удерживайте её");
+  }
+
+  window.AvorerVoice = {
+    supported: supported,
+    init: function (o) {
+      opts = o; btn = o.button; form = o.form; input = o.input;
+      if (!btn || !form || !supported()) return;
+      btn.addEventListener("mousedown", onDown, false);
+      btn.addEventListener("touchstart", onDown, false);
+      btn.addEventListener("click", onClick, false);
+      if (input) input.addEventListener("input", refresh, false);
+      refresh();
+    },
+    refresh: refresh,
+    cancel: function () { if (rec) { drag && endDrag(); abort(); } },
+    recording: function () { return !!rec; }
+  };
+}());
