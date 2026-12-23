@@ -530,6 +530,42 @@
     };
     reader.readAsArrayBuffer(blob);
   }
+  // play() может отказать по безобидным причинам: не считаем это ошибкой и не рвём воспроизведение
+  function onPlayRejected(err, mine, node, audio) {
+    var name = err && err.name ? err.name : "";
+    if (player !== mine) return;
+    if (name === "NotSupportedError") return;   // формат не принят: дальше сработает onerror и запасной путь через WAV
+    if (name === "AbortError") {                // запрос прервала смена источника или пауза: пробуем ещё раз
+      if (!mine.retried) { mine.retried = true; window.setTimeout(function () { if (player === mine) { try { var p2 = audio.play(); if (p2 && p2.catch) p2.catch(function (e2) { onPlayRejected(e2, mine, node, audio); }); } catch (e3) {} } }, 120); }
+      return;
+    }
+    if (name === "NotAllowedError") {           // браузер требует нового касания: оставляем звук загруженным, следующее нажатие запустит его
+      node.className = "att-voice paused";
+      return;
+    }
+    stopPlayer(); say("Не удалось воспроизвести голосовое сообщение" + (name ? " (" + name + ")" : ""));
+  }
+  // тип звука по первым байтам: имя файла может не совпадать с содержимым
+  function sniffAudio(blob, fallback, done) {
+    var reader, finished = false;
+    function end(m) { if (!finished) { finished = true; done(m || fallback); } }
+    if (!window.FileReader || !blob || !blob.slice) { end(); return; }
+    try {
+      reader = new window.FileReader();
+      reader.onerror = function () { end(); };
+      reader.onload = function () {
+        var b = new Uint8Array(reader.result), str = function (from, len) { var t = "", i; for (i = from; i < from + len && i < b.length; i++) t += String.fromCharCode(b[i]); return t; };
+        if (b[0] === 0x1A && b[1] === 0x45 && b[2] === 0xDF && b[3] === 0xA3) end("audio/webm");
+        else if (str(0, 4) === "OggS") end("audio/ogg");
+        else if (str(4, 4) === "ftyp") end("audio/mp4");
+        else if (str(0, 4) === "RIFF" && str(8, 4) === "WAVE") end("audio/wav");
+        else if (str(0, 3) === "ID3" || (b[0] === 0xFF && (b[1] & 0xE0) === 0xE0)) end("audio/mpeg");
+        else end();
+      };
+      reader.readAsArrayBuffer(blob.slice(0, 16));
+      window.setTimeout(function () { end(); }, 1500);
+    } catch (e) { end(); }
+  }
   function loadVoice(node, startRatio) {
     var id = Number(node.getAttribute("data-voice")), name = fileNames[id] || "voice_0.webm", mime, mine;
     mime = /m4a$/i.test(name) ? "audio/mp4" : /ogg$/i.test(name) ? "audio/ogg" : "audio/webm";
@@ -537,12 +573,15 @@
     node.className = "att-voice loading";
     mine = player = { node: node, audio: null, url: "" };
     http("GET", "/media/file/" + id, { responseType: "blob", timeout: 120000, done: function (status, body) {
-      var audio, total = Number(node.getAttribute("data-sec")) || 0;
       if (player !== mine) return;
       if (status === 401) { stopPlayer(); try { options.onAuth(); } catch (e) {} return; }
       if (status !== 200 || !body) { stopPlayer(); say("Не удалось загрузить голосовое сообщение"); return; }
       mine.body = body;
-      mine.url = makeUrl(new window.Blob([body], { type: mime }));
+      sniffAudio(body, mime, function (realMime) { if (player !== mine) return; begin(realMime); });
+    } });
+    function begin(realMime) {
+      var audio, total = Number(node.getAttribute("data-sec")) || 0, body = mine.body;
+      mine.url = makeUrl(new window.Blob([body], { type: realMime }));
       audio = new window.Audio(); mine.audio = audio;
       if (window.AvorerAudio) window.AvorerAudio.prepare(audio);
       audio.onended = function () { if (player === mine) stopPlayer(); };
@@ -575,8 +614,8 @@
         if (options && options.onPlayed && Number(node.getAttribute("data-msg")) > 0) { try { options.onPlayed(Number(node.getAttribute("data-msg"))); } catch (e0) {} }
       }
       node.className = "att-voice playing";
-      try { var pr = audio.play(); if (pr && pr.catch) pr.catch(function () { if (player === mine) stopPlayer(); say("Не удалось воспроизвести голосовое сообщение"); }); } catch (e2) { stopPlayer(); }
-    } });
+      try { var pr = audio.play(); if (pr && pr.catch) pr.catch(function (err) { onPlayRejected(err, mine, node, audio); }); } catch (e2) { stopPlayer(); }
+    }
   }
   function toggleVoice(node) {
     var same = player && player.node === node;
