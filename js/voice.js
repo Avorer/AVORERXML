@@ -3,7 +3,7 @@
    В закреплённом виде панель показывает «Отмена» и «Готово». ES5, на устройствах без записи кнопка остаётся обычной. */
 (function () {
   "use strict";
-  var opts = null, btn = null, form = null, input = null, panel = null, lockEl = null;
+  var opts = null, btn = null, vbtn = null, recEl = null, form = null, input = null, panel = null, lockEl = null;
   var micMode = false, rec = null, frame = 0, smooth = [], BARS = 26, MAX_SEC = 300, TAP_MS = 450, WARM_MS = 90000, warm = null, shownSec = -1, upAt = 0;
   var LOCK_PX = 70, CANCEL_PX = 110;
 
@@ -67,10 +67,18 @@
     return !!input && !String(input.value || "").replace(/\s+/g, "") && !(window.AvorerMedia && window.AvorerMedia.count());
   }
   function canRecord() { return supported() && opts && (!opts.canRecord || opts.canRecord()); }
-  function micActive() { return micMode && !rec && composerEmpty() && canRecord(); }
+  function sepMode() { return !!vbtn && vbtn.offsetWidth > 0; }   // на больших экранах с мышью микрофон — отдельная кнопка рядом с «Отправить»
+  function micActive() { return !sepMode() && micMode && !rec && composerEmpty() && canRecord(); }
+  function sepActive() { return sepMode() && !rec && composerEmpty() && canRecord(); }
   function refresh() {
     if (!btn) return;
-    var mic = micMode && composerEmpty() && canRecord();
+    var mic = !sepMode() && micMode && composerEmpty() && canRecord(), idle;
+    if (vbtn) {
+      idle = !rec && composerEmpty() && canRecord();
+      vbtn.className = "voice-button" + (idle || rec ? "" : " is-off") + (rec && recEl === vbtn ? " send-rec" : "");
+      vbtn.setAttribute("aria-disabled", idle || rec ? "false" : "true");
+      vbtn.setAttribute("title", idle ? "Записать голосовое сообщение: нажмите, чтобы записывать, или удерживайте" : "Голосовое сообщение нельзя отправить вместе с текстом или файлами");
+    }
     btn.className = btn.className.replace(/\s*send-mic/g, "") + (mic ? " send-mic" : "");
     btn.setAttribute("aria-label", mic ? "Записать голосовое сообщение" : "Отправить");
     btn.setAttribute("title", mic ? "Удерживайте, чтобы записать голосовое сообщение" : "");
@@ -134,7 +142,7 @@
     build();
     panel.className = "voice-panel" + (rec && rec.locked ? " locked" : "");
     lockEl.className = "voice-lock" + (rec && rec.locked ? " locked" : "");
-    btn.className = btn.className.replace(/\s*send-rec/g, "") + " send-rec";
+    (recEl || btn).className = (recEl || btn).className.replace(/\s*send-rec/g, "") + " send-rec";
     form.className = form.className.replace(/\s*rec-(locked|on)/g, "") + " rec-on" + (rec && rec.locked ? " rec-locked" : "");
     el("vpHint").className = "vp-hint";
     if (el("vlHint")) el("vlHint").innerHTML = rec && rec.locked ? "Вниз — снять" : "Вверх";
@@ -144,6 +152,8 @@
     if (lockEl) lockEl.className = "voice-lock hidden";
     if (form) form.className = form.className.replace(/\s*rec-(locked|on)/g, "");
     if (btn) { btn.className = btn.className.replace(/\s*send-rec/g, ""); btn.style.webkitTransform = btn.style.transform = ""; }
+    if (vbtn) { vbtn.style.webkitTransform = vbtn.style.transform = ""; }
+    recEl = null;
     refresh();
   }
 
@@ -216,11 +226,13 @@
   }
   function onDown(e) {
     var p;
+    var sep = e.currentTarget === vbtn;
     if (e.type === "mousedown" && e.button) return;
-    if (!micActive()) return;
+    if (!(sep ? sepActive() : micActive())) return;
     e.preventDefault();   // без этого после касания придёт «click» и форма отправится
     p = point(e);
-    drag = { x: p.x, y: p.y, mode: "button", moved: false, t0: new Date().getTime() };
+    recEl = sep ? vbtn : btn;
+    drag = { x: p.x, y: p.y, mode: "button", moved: false, t0: new Date().getTime(), sep: sep, el: recEl };
     start();
     document.addEventListener("mousemove", onMove, false); document.addEventListener("mouseup", onUp, false);
     document.addEventListener("touchmove", onMove, false); document.addEventListener("touchend", onUp, false); document.addEventListener("touchcancel", onUp, false);
@@ -232,7 +244,7 @@
     if (e.cancelable && e.type === "touchmove") e.preventDefault();
     if (drag.mode === "button") {
       dx = Math.min(0, dx); dy = Math.min(0, dy);
-      btn.style.webkitTransform = btn.style.transform = "translate(" + Math.max(dx, -CANCEL_PX - 20) + "px," + Math.max(dy, -LOCK_PX - 20) + "px)";
+      drag.el.style.webkitTransform = drag.el.style.transform = "translate(" + Math.max(dx, -CANCEL_PX - 20) + "px," + Math.max(dy, -LOCK_PX - 20) + "px)";
       hint = el("vpHint");
       if (hint) {
         hint.className = "vp-hint" + (dx < -CANCEL_PX * 0.6 ? " warn" : "");
@@ -240,7 +252,7 @@
       }
       if (-dx > CANCEL_PX) { endDrag(); finish(false); return; }
       if (-dy > LOCK_PX) {
-        rec.locked = true; endDrag(); btn.style.webkitTransform = btn.style.transform = ""; showUi();
+        var el0 = drag.el; rec.locked = true; endDrag(); el0.style.webkitTransform = el0.style.transform = ""; showUi();
       }
     } else if (drag.mode === "unlock") {
       if (dy > 40) { rec.locked = false; drag.mode = "pull"; showUi(); }
@@ -252,13 +264,16 @@
     document.removeEventListener("touchmove", onMove, false); document.removeEventListener("touchend", onUp, false); document.removeEventListener("touchcancel", onUp, false);
   }
   function onUp(e) {
-    var mode = drag && drag.mode, t0 = drag && drag.t0;
+    var mode = drag && drag.mode, t0 = drag && drag.t0, sep = drag && drag.sep;
     if (!drag) return;
     upAt = new Date().getTime();
     endDrag();
     if (!rec) return;
     // короткое касание: запись не нужна, кнопка возвращается к «Отправить»
-    if (mode === "button" && !rec.locked && e.type !== "touchcancel" && t0 && new Date().getTime() - t0 < TAP_MS) { abort(); micMode = false; refresh(); return; }
+    if (mode === "button" && !rec.locked && e.type !== "touchcancel" && t0 && new Date().getTime() - t0 < TAP_MS) {
+      if (sep) { rec.locked = true; vbtn.style.webkitTransform = vbtn.style.transform = ""; showUi(); return; }   // отдельная кнопка: щелчок включает запись, дальше «Отмена» / «Готово»
+      abort(); micMode = false; refresh(); return;
+    }
     if (mode === "button" || mode === "pull") { if (!rec.locked) finish(e.type !== "touchcancel"); }
   }
   // снять замок: нажать на значок замка и потянуть вниз, дальше запись идёт, пока палец на экране
@@ -284,10 +299,21 @@
     supported: supported,
     init: function (o) {
       opts = o; btn = o.button; form = o.form; input = o.input;
+      if (el("voiceButton") && !supported()) el("voiceButton").style.display = "none";
       if (!btn || !form || !supported()) return;
       btn.addEventListener("mousedown", onDown, false);
       btn.addEventListener("touchstart", onDown, false);
       btn.addEventListener("click", onClick, false);
+      vbtn = el("voiceButton");
+      if (vbtn) {
+        vbtn.addEventListener("mousedown", onDown, false);
+        vbtn.addEventListener("touchstart", onDown, false);
+        vbtn.addEventListener("click", function (e) {
+          e.preventDefault();
+          if (e.detail === 0 && sepActive()) { recEl = vbtn; start(); if (rec) { rec.locked = true; showUi(); } }   // с клавиатуры (Enter / пробел)
+        }, false);
+      }
+      window.addEventListener("resize", refresh, false);
       document.addEventListener("visibilitychange", function () { if (document.hidden) dropWarm(); }, false);
       if (input) input.addEventListener("input", refresh, false);
       refresh();

@@ -42,6 +42,7 @@
     info: function (message, ms) { flash(message, ms); },
     layout: function () { fitInput(); },
     submit: function () { sendMessage(); },
+    onPlayed: function (messageId) { if (currentChat) { try { var r = request("voicePlayed", { chatId: currentChat.id, messageId: messageId }); if (r && r.catch) r.catch(function () {}); } catch (e) {} } },
     onAuth: function () { signOut("Сессия завершена. Войдите снова."); }
   });
   // js/voice.js: кнопка отправки превращается в микрофон (удержание — запись голосового сообщения)
@@ -820,7 +821,7 @@
     var stickerOnly = !!m.sticker && !m.text && !media && !m.forwardedFrom;   // стикер без пузыря, как в Telegram (ответ на него — плашка с цитатой над стикером)
     return '<div id="msg-' + Number(m.id) + '" class="message' + (mine ? ' mine' : '') + (stickerOnly ? ' sticker-only' : '') + (stickerOnly && m.replyTo && m.replyTo.id ? ' sticker-reply' : '') + (media ? ' has-media' : '') + (media && !m.text ? ' media-only' : '') + (media && !(!mine && currentChat && currentChat.type === "group" || mine && role) && !m.forwardedFrom ? ' media-flush' : '') + '" data-id="' + Number(m.id) + '">' +
       (!mine && currentChat && currentChat.type === "group" || mine && role ? '<div class="message-author" style="color:' + groupAuthorColor(m) + '">' + escapeHtml(m.from) + (role ? roleBadgeHtml(m.senderRole) : '') + '</div>': '') +
-      forwardedHtml(m) + replyHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (files ? window.AvorerMedia.filesHtml(m) : '') +
+      forwardedHtml(m) + replyHtml(m) + (media ? window.AvorerMedia.html(m) : '') + (files ? window.AvorerMedia.filesHtml(m, mine, myLogin) : '') +
       (m.sticker ? '<div class="message-sticker">' + window.AvorerStickers.html(m.sticker, escapeHtml) + '</div>' : '') +
       (m.text || !media && !files && !m.sticker ? '<div>' + linkify(m.text) + '</div>' : '') + reactionsHtml(m) + '<div class="message-time">' + time +
       (receipt ? '<span id="receipt-' + Number(m.id) + '">' + receiptHtml(m) + '</span>' : '') + '</div></div>';
@@ -1092,6 +1093,11 @@
     if (data.type === "message") notifyDesktopMessage(data);
     if (data.type === "typing") { onTyping(data); return; }
     if (data.type === "reactions") { if (currentChat && data.chatId === currentChat.id && knownIds[data.messageId]) setReactions(data.messageId, data.reactions); return; }
+    if (data.type === "voicePlayed") {
+      // автор видит, что гс прослушали (точка гаснет); свои прослушивания на других устройствах гасят точку у входящих
+      if (window.AvorerMedia && window.AvorerMedia.setListened) window.AvorerMedia.setListened(data.messageId, String(data.login || "").toLowerCase() === String(myLogin || "").toLowerCase());
+      return;
+    }
     if (data.type === "ai_status") { setAiOnline(!!data.online); return; }
     if (data.type === "message") {
       if (data.message && data.message.from) { stopTyping(data.message.chatId, data.message.from); updateSubtitle(); renderChatList(); }

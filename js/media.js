@@ -473,7 +473,7 @@
     if (!p) return;
     player = null;
     try { p.audio.pause(); } catch (e) {}
-    freeUrl(p.url);
+    freeUrl(p.url); if (p.url2) freeUrl(p.url2);
     node = p.node;
     if (node) { node.className = "att-voice" + (node.getAttribute("data-new") === "1" ? " fresh" : ""); setVoiceFill(node, 0); setVoiceTime(node, 0); }
   }
@@ -494,6 +494,42 @@
     var t = node.getElementsByClassName("att-voice-time")[0], total = Number(node.getAttribute("data-sec")) || 0;
     if (t) t.innerHTML = clock(played > 0 ? played : total);
   }
+  // WAV из расшифрованного звука: для случаев, когда сам элемент audio не принял файл
+  function decodeToWav(blob, ok, fail) {
+    var C = window.AudioContext || window.webkitAudioContext, reader, ctx;
+    if (!C || !window.FileReader || !blob) { fail(); return; }
+    reader = new window.FileReader();
+    reader.onerror = function () { fail(); };
+    reader.onload = function () {
+      var done = false;
+      function good(buf) {
+        var n, rate, ch, data, view, i, c, v, o, wav;
+        if (done) return; done = true;
+        try { ctx.close(); } catch (e) {}
+        n = buf.length; rate = buf.sampleRate; ch = buf.numberOfChannels;
+        data = new window.ArrayBuffer(44 + n * 2); view = new window.DataView(data);
+        function str(at, t) { var k; for (k = 0; k < t.length; k++) view.setUint8(at + k, t.charCodeAt(k)); }
+        str(0, "RIFF"); view.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+        str(36, "data"); view.setUint32(40, n * 2, true);
+        o = 44;
+        for (i = 0; i < n; i++) {
+          v = 0; for (c = 0; c < ch; c++) v += buf.getChannelData(c)[i];
+          v = Math.max(-1, Math.min(1, v / ch));
+          view.setInt16(o, v < 0 ? v * 32768 : v * 32767, true); o += 2;
+        }
+        wav = makeUrl(new window.Blob([data], { type: "audio/wav" }));
+        ok(wav);
+      }
+      function bad() { if (done) return; done = true; try { ctx.close(); } catch (e) {} fail(); }
+      try {
+        ctx = new C();
+        var p = ctx.decodeAudioData(reader.result, good, bad);
+        if (p && p.then) p.then(good, bad);
+      } catch (e2) { bad(); }
+    };
+    reader.readAsArrayBuffer(blob);
+  }
   function loadVoice(node, startRatio) {
     var id = Number(node.getAttribute("data-voice")), name = fileNames[id] || "voice_0.webm", mime, mine;
     mime = /m4a$/i.test(name) ? "audio/mp4" : /ogg$/i.test(name) ? "audio/ogg" : "audio/webm";
@@ -505,11 +541,18 @@
       if (player !== mine) return;
       if (status === 401) { stopPlayer(); try { options.onAuth(); } catch (e) {} return; }
       if (status !== 200 || !body) { stopPlayer(); say("Не удалось загрузить голосовое сообщение"); return; }
+      mine.body = body;
       mine.url = makeUrl(new window.Blob([body], { type: mime }));
       audio = new window.Audio(); mine.audio = audio;
       if (window.AvorerAudio) window.AvorerAudio.prepare(audio);
       audio.onended = function () { if (player === mine) stopPlayer(); };
-      audio.onerror = function () { if (player === mine) { stopPlayer(); say("Не удалось воспроизвести голосовое сообщение"); } };
+      audio.onerror = function () {
+        var code = audio.error && audio.error.code ? audio.error.code : 0;
+        if (player !== mine) return;
+        // запасной путь: браузер не смог открыть файл сам — расшифровываем звук и проигрываем как WAV
+        if (!mine.wav) { mine.wav = true; decodeToWav(mine.body, function (wavUrl) { if (player !== mine) { freeUrl(wavUrl); return; } mine.url2 = wavUrl; audio.src = wavUrl; try { var pr2 = audio.play(); if (pr2 && pr2.catch) pr2.catch(function () {}); } catch (e3) {} }, function () { if (player === mine) { stopPlayer(); say("Не удалось воспроизвести голосовое сообщение (код " + code + ")"); } }); return; }
+        stopPlayer(); say("Не удалось воспроизвести голосовое сообщение (код " + code + ")");
+      };
       audio.ontimeupdate = function () {
         var d = audio.duration && isFinite(audio.duration) ? audio.duration : total;
         if (d && player === mine && !mine.seeking) { setVoiceFill(node, audio.currentTime / d); setVoiceTime(node, audio.currentTime); }
@@ -527,7 +570,10 @@
         if (startRatio > 0 && d) { try { audio.currentTime = d * startRatio; } catch (e) {} }
       };
       audio.src = mine.url;
-      markPlayed(id); node.setAttribute("data-new", "0");
+      if (node.getAttribute("data-mine") !== "1") {
+        markPlayed(id); node.setAttribute("data-new", "0");
+        if (options && options.onPlayed && Number(node.getAttribute("data-msg")) > 0) { try { options.onPlayed(Number(node.getAttribute("data-msg"))); } catch (e0) {} }
+      }
       node.className = "att-voice playing";
       try { var pr = audio.play(); if (pr && pr.catch) pr.catch(function () { if (player === mine) stopPlayer(); say("Не удалось воспроизвести голосовое сообщение"); }); } catch (e2) { stopPlayer(); }
     } });
@@ -677,14 +723,17 @@
     }
   }
   // карточки файлов: значок с расширением, имя и размер; нажатие скачивает файл
-  function filesHtml(m) {
-    var list = m && m.attachments, i, a, id, name, out = "";
+  function filesHtml(m, mine, myLogin) {
+    var list = m && m.attachments, i, a, id, name, out = "", fresh, by = m && m.voiceListenedBy || [], k, heard = false;
+    for (k = 0; k < by.length; k++) if (String(by[k]).toLowerCase() === String(myLogin || "").toLowerCase()) heard = true;
     for (i = 0; list && i < list.length; i++) {
       a = list[i] || {}; id = Number(a.id);
       if (a.mediaType !== "file" || !(id > 0)) continue;
       name = String(a.name || "Файл"); fileNames[id] = name;
       if (isVoice(name)) {
-        out += '<div class="att-voice' + (playedVoices[id] ? '' : ' fresh') + '" data-voice="' + id + '" data-new="' + (playedVoices[id] ? 0 : 1) + '" data-sec="' + voiceSeconds(name) + '" role="button" tabindex="0" aria-label="Голосовое сообщение">' +
+        // у своего сообщения точка горит, пока его не прослушает кто-то другой; у чужого — пока не прослушаю я
+        fresh = mine ? !by.length : !(playedVoices[id] || heard);
+        out += '<div class="att-voice' + (fresh ? ' fresh' : '') + '" data-voice="' + id + '" data-msg="' + Number(m.id) + '" data-mine="' + (mine ? 1 : 0) + '" data-new="' + (fresh ? 1 : 0) + '" data-sec="' + voiceSeconds(name) + '" role="button" tabindex="0" aria-label="Голосовое сообщение">' +
           '<span class="att-voice-btn"></span><span class="att-voice-main"><span class="att-voice-wave">' + waveHtml(id) + '</span>' +
           '<span class="att-voice-meta"><span class="att-voice-time">' + clock(voiceSeconds(name)) + '</span>, ' + fmtSize(a.sizeBytes) + '<i class="att-voice-dot"></i></span></span></div>';
         continue;
@@ -1526,6 +1575,17 @@
 
   window.AvorerMedia = {
     init: init, html: html, has: has, scanSoon: scanSoon, reset: reset,
+    setListened: function (messageId, byMe) {
+      var nodes = document.querySelectorAll('.att-voice[data-msg="' + Number(messageId) + '"]'), i, id;
+      for (i = 0; i < nodes.length; i++) {
+        id = Number(nodes[i].getAttribute("data-voice"));
+        // чужое прослушивание гасит точку только у моего сообщения, моё — только у входящего
+        if ((nodes[i].getAttribute("data-mine") === "1") === !!byMe) continue;
+        if (byMe) markPlayed(id);
+        nodes[i].setAttribute("data-new", "0");
+        nodes[i].className = nodes[i].className.replace(/\s*fresh/g, "");
+      }
+    },
     count: function () { return items.length; }, download: download, hasFiles: hasFiles, filesHtml: filesHtml, addVoice: addVoice, sendFiles: sendFiles, fileLimit: function () { return FILE_MAX; }, fileCount: function () { return FILES_MAX; }, isVoice: isVoice, notice: say, busy: busy, stripHeight: stripHeight, upload: upload,
     closeMenu: function () { setMenu(false); }
   };

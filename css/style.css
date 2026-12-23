@@ -2526,3 +2526,27 @@ body.theme-newyear .voice-panel { background: #0a1a2f; color: #e8f1ff; border-co
 .vp-eq { font-size: 0; line-height: 26px; }
 .vp-eq i { vertical-align: top; }
 @media (max-width: 699px) { .vp-eq { width: 80px; } .vp-eq i { width: 2px; } }
+
+/* отдельная кнопка голосового сообщения: большие экраны с мышью (на телефоне и планшете микрофон — это сама кнопка отправки) */
+.voice-button { display: none; }
+@media (min-width: 700px) and (hover: hover) and (pointer: fine) {
+  .voice-button { display: block; position: absolute; z-index: 2; right: 62px; bottom: 8px; width: 45px; height: 45px; padding: 0; border: 0; border-radius: 50%; background: rgba(128, 128, 128, .16); color: #3390ec; cursor: pointer; text-align: center; -webkit-user-select: none; user-select: none; touch-action: none; }
+  .voice-button svg { display: block; margin: 0 auto; }
+  .voice-button:hover { background: rgba(51, 144, 236, .18); }
+  .voice-button.is-off { opacity: .38; cursor: default; }
+  .voice-button.is-off:hover { background: rgba(128, 128, 128, .16); }
+  .voice-button.send-rec { z-index: 6; background: #3390ec; color: #fff; -webkit-box-shadow: 0 0 0 8px rgba(51, 144, 236, .22); box-shadow: 0 0 0 8px rgba(51, 144, 236, .22); -webkit-transition: none; transition: none; }
+  .composer { padding-right: 116px; }
+  .voice-panel { right: 116px; }
+  .voice-panel.locked { right: 12px; }
+  .voice-lock { right: 62px; }
+  .composer.rec-locked .voice-button { visibility: hidden; }
+}
+body.theme-green .voice-button { color: #4cf08a; }
+body.theme-amber .voice-button { color: #ffb000; }
+body.theme-white .voice-button { color: #ffffff; }
+body.theme-synth .voice-button { color: #ff5fae; }
+body.theme-newyear .voice-button { color: #ff4d62; }
+body.dark .voice-button { color: #5ea9f0; }
+body.theme-green .voice-button, body.theme-amber .voice-button, body.theme-white .voice-button, body.theme-synth .voice-button, body.theme-newyear .voice-button { }
+.voice-button.send-rec { color: #fff !important; }
