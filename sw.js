@@ -3,8 +3,8 @@
    Ещё воркер принимает Web Push: показывает «Новое сообщение от …» (без текста сообщения) и по нажатию открывает нужный чат.
    Стратегия: сначала сеть, при её отсутствии — копия из кэша. Так обновления сайта приходят сразу.
    Написан без async/await, чтобы работать в старых Chrome/Android WebView. */
-var CACHE = "avorerxml-shell-v117";
-var SHELL = ["./", "index.html", "css/style.css?v=114", "js/config.js", "js/push.js?v=5", "js/audiodev.js?v=1", "js/notify.js?v=13", "js/emoji.js?v=12", "js/avatars.js?v=4", "js/media.js?v=37", "js/voice.js?v=3", "js/filesend.js?v=1", "js/app.js?v=108",
+var CACHE = "avorerxml-shell-v118";
+var SHELL = ["./", "index.html", "css/style.css?v=114", "js/config.js", "js/push.js?v=5", "js/audiodev.js?v=1", "js/notify.js?v=14", "js/emoji.js?v=12", "js/avatars.js?v=4", "js/media.js?v=38", "js/voice.js?v=3", "js/filesend.js?v=1", "js/app.js?v=109",
              "js/stickers.js?v=13", "vendor/lottie_light_canvas.min.js?v=5.13.0",
              "img/chat-doodle.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
@@ -72,17 +72,36 @@ self.addEventListener("push", function (event) {
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
       // Вкладка открыта и в фокусе — сообщение уже пришло по WebSocket, системное окно только мешало бы.
       // Safari требует показывать уведомление на каждый push, поэтому там не пропускаем.
+      var shown = false;
+      function show() {
+        if (shown) return; shown = true;
+        return self.registration.showNotification(title, {
+          body: body,
+          icon: icon,
+          tag: "avorerxml-chat-" + data.chatId,   // новые сообщения одного чата заменяют предыдущее уведомление
+          renotify: true,
+          data: { chatId: data.chatId }
+        });
+      }
+      // Окно в фокусе и именно этот чат открыт — системное окно мешало бы. Если открыт другой чат, уведомление показывает система,
+      // а в приложении второго окна нет (см. notify.js). Safari требует показывать уведомление на каждый push.
+      var focused = null;
       if (!isAppleSafari()) {
         for (var i = 0; i < list.length; i++) {
-          if (list[i].visibilityState === "visible" && list[i].focused) return;
+          if (list[i].visibilityState === "visible" && list[i].focused) { focused = list[i]; break; }
         }
       }
-      return self.registration.showNotification(title, {
-        body: body,
-        icon: icon,
-        tag: "avorerxml-chat-" + data.chatId,   // новые сообщения одного чата заменяют предыдущее уведомление
-        renotify: true,
-        data: { chatId: data.chatId }
+      if (!focused) return show();
+      return new Promise(function (resolve) {
+        var channel, timer = setTimeout(function () { resolve(show()); }, 600);   // нет ответа — лучше показать
+        try {
+          channel = new MessageChannel();
+          channel.port1.onmessage = function (reply) {
+            clearTimeout(timer);
+            resolve(reply && reply.data && reply.data.viewing ? undefined : show());
+          };
+          focused.postMessage({ type: "avorerxml-viewing", chatId: data.chatId }, [channel.port2]);
+        } catch (e) { clearTimeout(timer); resolve(show()); }
       });
     })
   );

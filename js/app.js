@@ -2892,6 +2892,10 @@
       window.navigator.serviceWorker.addEventListener("message", function (event) {
         var data = event && event.data;
         if (data && data.type === "avorerxml-open-chat") onPushChat(data.chatId);
+        // сервис-воркер спрашивает, открыт ли этот чат прямо сейчас: тогда системное уведомление не показывается
+        if (data && data.type === "avorerxml-viewing" && event.ports && event.ports[0]) {
+          try { event.ports[0].postMessage({ viewing: !!(currentChat && String(currentChat.id) === String(data.chatId) && !document.hidden) }); } catch (e1) {}
+        }
       });
     } catch (e) {}
   }

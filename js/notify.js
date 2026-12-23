@@ -465,6 +465,7 @@
     if (mode === "off") return false;
     return !!state.settings[key];
   }
+  function systemAllowed() { try { return !!(window.Notification && window.Notification.permission === "granted"); } catch (e) { return false; } }
   function previewText(message) {
     var t = message && typeof message.text === "string" ? message.text.replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "") : "";
     if (t) return t.length > 120 ? t.slice(0, 120) + "…" : t;
@@ -490,7 +491,8 @@
     if (isDesktopHost()) return "desktop";
     // Android: системное уведомление уже показано ОС, второе внутри приложения не нужно
     if (isNative()) return true;
-    if (ctx.windowActive) toast({ chatId: message.chatId, name: s.showName ? (chatName || name) : "AXML", sub: s.showName && chatName ? name : "", text: text || "Новое сообщение", login: s.showName && !chatName ? message.from : "", group: !!chatName, chat: chat || data.chat, ai: !chatName && String(message.from).toLowerCase() === "axmlai" });
+    // в браузере при разрешённых системных уведомлениях второе окно внутри страницы не нужно: сообщение покажет система
+    if (ctx.windowActive && !systemAllowed()) toast({ chatId: message.chatId, name: s.showName ? (chatName || name) : "AXML", sub: s.showName && chatName ? name : "", text: text || "Новое сообщение", login: s.showName && !chatName ? message.from : "", group: !!chatName, chat: chat || data.chat, ai: !chatName && String(message.from).toLowerCase() === "axmlai" });
     return true;
   }
   // данные для системного уведомления приложения для Windows: имя/название и текст по настройкам
