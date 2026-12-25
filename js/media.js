@@ -70,7 +70,7 @@
   // cfg: { responseType, body, contentType, timeout, progress(frac), done(status, response, text) }
   // В приложении для компьютера (window.AvorerLocalCache) файлы сначала берутся с диска, и только потом с сервера
   function http(method, path, cfg) {
-    var L = window.AvorerLocalCache, match = L && method === "GET" && cfg.responseType === "blob" ? /^\/media\/file\/(\d+)$/.exec(path) : null, inner = null, cancelled = false, net;
+    var L = window.AvorerLocalCache || window.AvorerDeviceCache, match = L && method === "GET" && cfg.responseType === "blob" ? /^\/media\/file\/(\d+)$/.exec(path) : null, inner = null, cancelled = false, net;
     if (!match) return httpNet(method, path, cfg);
     net = { responseType: cfg.responseType, timeout: cfg.timeout, done: function (status, body, text) {
       if (status === 200 && body) { try { if (fileNames[match[1]]) L.put("f" + match[1], body, "files", fileNames[match[1]]); else L.put("f" + match[1], body); } catch (e) {} }

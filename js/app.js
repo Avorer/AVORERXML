@@ -1256,7 +1256,9 @@
     vibrate: "M8 4h8a1 1 0 011 1v14a1 1 0 01-1 1H8a1 1 0 01-1-1V5a1 1 0 011-1zM3 8v8M21 8v8",
     taskbar: "M3 5h18v11H3zM8 20h8M12 16v4",
     save: "M5 3h11l4 4v13a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1zM8 3v5h7V3M7 21v-7h10v7",
-    copy: "M9 9h10v11H9zM5 15V4h10"
+    copy: "M9 9h10v11H9zM5 15V4h10",
+    memory: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
+    mic: "M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4"
   };
   function icon(name, size) {
     size = size || 22;
@@ -3317,8 +3319,48 @@
   var PUSH_STATUS = { on: "включены", off: "выключены", denied: "заблокированы в браузере", conflict: "привязаны к другому аккаунту", "server-off": "недоступны на сервере", unsupported: "не поддерживаются" };
   // «Приложение»: темы, стикеры и уведомления; сами настройки уведомлений — в окне из js/notify.js
   // окно «Настройки» на всех платформах: только кнопки; «Продвинутые настройки» и «Версия и обновления» есть там, где поддерживаются
+  // на телефоне (веб и APK) окна настроек — в стиле «Уведомления и звуки»: карточки со строками, значками и стрелками
+  function phoneStyle() { return !!(window.AvorerNotify && window.AvorerNotify.ui && window.AvorerNotify.ui.isPhone()); }
+  function phoneModal(html) { openModal(html); fitModal(true, "ns-host"); }
+  function micStatusText(state) {
+    return state === "granted" ? "Доступ разрешён" : state === "denied" ? "Доступ запрещён: разрешите его в настройках браузера или телефона" : "Нажмите, чтобы разрешить доступ";
+  }
+  function phoneSettings(message, isError) {
+    var ui = window.AvorerNotify.ui, upd = window.AvorerUpdate, dev = window.AvorerDeviceMemory, voice = window.AvorerVoice, h;
+    var hasAdv = !!((upd && upd.openAdvanced) || dev), hasMic = !!(voice && voice.supported && voice.supported() && voice.micState);
+    function r(id, iconName, name, sub, cls) { return ui.row({ id: id, link: true, chevron: true, iconName: iconName, iconClass: cls, name: name, sub: sub }); }
+    h = ui.head("Настройки", false) + '<div class="ns-scroll sm-scroll">' +
+      '<div class="ns-card">' + r("nsChats", "chat", "Настройки чатов", "Темы и стикеры", "c-blue") + r("nsNotify", "bell", "Уведомления и звуки", "Сообщения, звук, голос", "c-green") + '</div>' +
+      (hasMic ? ui.section("Голос") + '<div class="ns-card">' + r("nsMic", "mic", "Микрофон", "Проверяем…", "c-purple") + '</div>' : '') +
+      ((hasAdv || upd) ? ui.section("Устройство") + '<div class="ns-card">' +
+        (hasAdv ? r("nsAdv", "sliders", "Продвинутые настройки", dev ? "Память устройства" : "Папка сохранения, память", "c-blue") : '') +
+        (upd ? r("nsUpd", "refresh", "Версия и обновления", upd.hasNew() ? "Доступно обновление" : "", "c-green") : '') + '</div>' : '') +
+      '<div id="notifyMsg" class="' + (isError ? 'error-text' : 'ok-text') + ' ns-msg" aria-live="polite"></div></div>';
+    phoneModal(ui.wrap(h));
+    el("nsChats").onclick = function () { chatSettingsModal(); };
+    el("nsNotify").onclick = function () { if (window.AvorerNotify) window.AvorerNotify.open(function () { appModal(); }); };
+    if (hasAdv) el("nsAdv").onclick = function () { if (dev) dev.open(function () { appModal(); }); else upd.openAdvanced(function () { appModal(); }); };
+    if (upd) {
+      if (upd.hasNew()) el("nsUpd").insertAdjacentHTML("beforeend", '<i class="upd-dot" aria-label="Есть обновление"></i>');
+      el("nsUpd").onclick = function () { upd.open(function () { appModal(); }); };
+    }
+    if (hasMic) {
+      var serial = modalSerial;
+      var paintMic = function () {
+        voice.micState(function (state) {
+          var node = el("nsMic");
+          if (serial !== modalSerial || !node) return;
+          node.getElementsByClassName("ns-sub")[0].textContent = micStatusText(state) + (state !== "granted" && voice.isIOS && voice.isIOS() ? ". На iPhone Safari спрашивает при каждом заходе: «аА» → Настройки веб-сайта → Микрофон → Разрешить" : "");
+        });
+      };
+      paintMic();
+      el("nsMic").onclick = function () { voice.requestMic(function (ok) { flash(ok ? "Доступ к микрофону есть" : "Нет доступа к микрофону"); paintMic(); }); };
+    }
+    text(el("notifyMsg"), message || "");
+  }
   function desktopSettings(message, isError) {
     var upd = window.AvorerUpdate, adv = !!(upd && upd.openAdvanced);
+    if (phoneStyle()) { phoneSettings(message, isError); return; }
     openModal('<h3>Настройки</h3><div class="action-list">' +
       actionButton("chatSetOpen", "modal-action", "chat", "Настройки чатов") +
       actionButton("notifyOpen", "modal-action", "bell", "Уведомления и звуки") +
@@ -3335,6 +3377,20 @@
     text(el("notifyMsg"), message || "");
   }
   function chatSettingsModal() {
+    if (phoneStyle()) {
+      var ui = window.AvorerNotify.ui;
+      phoneModal(ui.wrap(ui.head("Настройки чатов", true) + '<div class="ns-scroll sm-scroll"><div class="ns-card">' +
+        (stickersAvailable ? ui.row({ id: "nsStickers", link: true, chevron: true, iconName: "sticker", iconClass: "c-purple", name: "Управление стикерами", sub: "Наборы и добавление" }) : '') +
+        ui.row({ id: "nsThemes", link: true, chevron: true, iconName: "palette", iconClass: "c-blue", name: "Темы", sub: "Оформление мессенджера" }) + '</div></div>'));
+      el("nsBack").onclick = function () { appModal(); };
+      if (el("nsStickers")) el("nsStickers").onclick = function () { stickerManageModal(); };
+      el("nsThemes").onclick = function () {
+        openModal('<h3>Темы</h3>' + themesHtml() + '<button id="themesBack" class="outline-button" type="button">Назад</button>');
+        bindThemes(); setThemesOpen(true);
+        el("themesBack").onclick = function () { chatSettingsModal(); };
+      };
+      return;
+    }
     openModal('<h3>Настройки чатов</h3><div class="action-list">' +
       (stickersAvailable ? actionButton("stickerManageOpen", "modal-action", "sticker", "Управление стикерами") : '') +
       actionButton("themesOpen", "modal-action", "palette", "Темы") + '</div>' +
