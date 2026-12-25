@@ -42,7 +42,7 @@
     info: function (message, ms) { flash(message, ms); },
     layout: function () { fitInput(); },
     submit: function () { sendMessage(); },
-    onPlayed: function (messageId) { if (currentChat) { try { var r = request("voicePlayed", { chatId: currentChat.id, messageId: messageId }); if (r && r.catch) r.catch(function () {}); } catch (e) {} } },
+    onPlayed: function (messageId) { if (currentChat) sendVoicePlayed(currentChat.id, messageId, 0); },
     onAuth: function () { signOut("Сессия завершена. Войдите снова."); }
   });
   // js/voice.js: кнопка отправки превращается в микрофон (удержание — запись голосового сообщения)
@@ -703,6 +703,8 @@
         return request("history", { chatId: chatId, before: page[0].id }).then(take);
       }
       dropMissing(collected, result.more && collected.length ? collected[0].id : 0, eligible);
+      // события «прослушал» за время обрыва связи не приходили: гасим точки по свежему списку
+      collected.forEach(function (m) { var by = m && m.voiceListenedBy, q; if (by && window.AvorerMedia && window.AvorerMedia.setListened) for (q = 0; q < by.length; q++) window.AvorerMedia.setListened(m.id, String(by[q]).toLowerCase() === String(myLogin || "").toLowerCase()); });
       // добавляем всё разом, чтобы при новой ошибке не осталось дыры в середине
       var stick = nearBottom(), area = el("messageArea"), fromBottom = area.scrollHeight - area.scrollTop, top = area.scrollTop;
       // в пустом чате пагинация ещё не начиналась
@@ -1089,6 +1091,11 @@
     }
   }
 
+  // «прослушал» уходит автору с повтором: связь на телефоне часто рвётся, и одно неудачное сообщение теряло бы точку навсегда
+  function sendVoicePlayed(chatId, messageId, attempt) {
+    var fail = function () { if (attempt < 3) window.setTimeout(function () { sendVoicePlayed(chatId, messageId, attempt + 1); }, 3000 * (attempt + 1)); };
+    try { var r = request("voicePlayed", { chatId: chatId, messageId: messageId }); if (r && r.catch) r.catch(fail); } catch (e) { fail(); }
+  }
   function handleEvent(data) {
     if (data.type === "message") notifyDesktopMessage(data);
     if (data.type === "typing") { onTyping(data); return; }
