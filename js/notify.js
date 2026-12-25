@@ -529,6 +529,11 @@
 
   /* ---------- публичный интерфейс ---------- */
   window.AvorerNotify = {
+    // разметка окон в этом же стиле для других страниц настроек (js/app.js, js/devicecache.js)
+    ui: {
+      isPhone: isPhone, head: head, row: row, section: section, wrap: wrap, toggle: toggle,
+      api: function () { return api; }
+    },
     // api: request, escapeHtml, icon, avatarAttr, refreshAvatars(node?), groupAvatar(id, url), chats(), openChat(id), openModal, fitModal, serial, flash, signOut, unsupportedText
     init: function (options) {
       api = options;
