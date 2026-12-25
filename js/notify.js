@@ -108,7 +108,9 @@
 
   /* ---------- устройства звука: микрофон, динамик, громкость, проверка (браузер и компьютер; на Android нет) ---------- */
   var METER_BARS = 30;
-  function voiceAvailable() { return !isNative() && !!(window.AvorerAudio && window.AvorerAudio.supported()); }
+  // в APK (Capacitor) выбор устройств ввода и вывода звука не нужен: им заведует Android
+  function inCapacitor() { return !!(window.Capacitor || window.AvorerDeviceMemory); }
+  function voiceAvailable() { return !isNative() && !inCapacitor() && !!(window.AvorerAudio && window.AvorerAudio.supported()); }
   function voiceHtml() {
     var c = window.AvorerAudio.config(), sink = window.AvorerAudio.sinkSupported(), bars = "", i;
     for (i = 0; i < METER_BARS; i++) bars += '<span class="vs-bar"></span>';
