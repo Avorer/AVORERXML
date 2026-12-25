@@ -762,6 +762,13 @@
     }
   }
   // карточки файлов: значок с расширением, имя и размер; нажатие скачивает файл
+  // прослушанное раньше (или когда связи не было) отправляем автору заново: иначе у него точка не погаснет
+  var syncedPlays = {};
+  function syncPlayed(messageId) {
+    if (!(messageId > 0) || syncedPlays[messageId]) return;
+    syncedPlays[messageId] = 1;
+    window.setTimeout(function () { try { if (options && options.onPlayed) options.onPlayed(messageId); } catch (e) {} }, 700);
+  }
   function filesHtml(m, mine, myLogin) {
     var list = m && m.attachments, i, a, id, name, out = "", fresh, by = m && m.voiceListenedBy || [], k, heard = false;
     for (k = 0; k < by.length; k++) if (String(by[k]).toLowerCase() === String(myLogin || "").toLowerCase()) heard = true;
@@ -772,6 +779,7 @@
       if (isVoice(name)) {
         // у своего сообщения точка горит, пока его не прослушает кто-то другой; у чужого — пока не прослушаю я
         fresh = mine ? !by.length : !(playedVoices[id] || heard);
+        if (!mine && !heard && playedVoices[id]) syncPlayed(Number(m.id));
         out += '<div class="att-voice' + (fresh ? ' fresh' : '') + '" data-voice="' + id + '" data-msg="' + Number(m.id) + '" data-mine="' + (mine ? 1 : 0) + '" data-new="' + (fresh ? 1 : 0) + '" data-sec="' + voiceSeconds(name) + '" role="button" tabindex="0" aria-label="Голосовое сообщение">' +
           '<span class="att-voice-btn"></span><span class="att-voice-main"><span class="att-voice-wave">' + waveHtml(id) + '</span>' +
           '<span class="att-voice-meta"><span class="att-voice-time">' + clock(voiceSeconds(name)) + '</span>, ' + fmtSize(a.sizeBytes) + '<i class="att-voice-dot"></i></span></span></div>';
