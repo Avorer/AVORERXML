@@ -2616,3 +2616,30 @@ body.theme-green .voice-button, body.theme-amber .voice-button, body.theme-white
   body.theme-newyear .voice-button { color: #e8f1ff; }
   .voice-button svg { width: 24px; height: 24px; margin: 6px auto 0; }
 }
+
+/* плеер голосовых под шапкой чата: очередь сверху вниз */
+.vq { position: absolute; z-index: 2; top: 56px; left: 0; right: 0; height: 40px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 0 6px 0 8px; background: #fff; border-bottom: 1px solid #dadce0; color: #17212b; }
+.has-vq .message-area { top: 96px; }
+.messenger:not(.chat-open) .vq { display: none; }
+.vq-btn { -webkit-flex-shrink: 0; flex-shrink: 0; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #3390ec; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.vq-btn svg { display: block; }
+.vq .vq-btn.is-off.is-off:not(.vq-x) { color: #707579; opacity: .55; cursor: default; }
+.vq-title { -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; margin: 0 10px 0 8px; overflow: hidden; font-size: 14px; line-height: 40px; text-overflow: ellipsis; white-space: nowrap; }
+.vq-title b { font-weight: 600; }
+.vq-time { -webkit-flex-shrink: 0; flex-shrink: 0; min-width: 34px; margin-right: 10px; font-size: 13px; text-align: right; opacity: .65; }
+.vq-x { color: #707579; }
+@media (hover: hover) { .vq-btn:hover { background: rgba(128, 128, 128, .16); } }
+@media (max-width: 480px) { .vq-title { font-size: 13px; } .vq-time { margin-right: 6px; } }
+body.dark .vq { background: #17212b; border-color: #0e1621; color: #f5f5f5; }
+body.dark .vq-btn:not(.vq-x) { color: #5ea9f0; }
+body.theme-green .vq { background: #151b17; border-color: #24302a; color: #cfe8d6; }
+body.theme-green .vq-btn:not(.vq-x) { color: #4cf08a; }
+body.theme-amber .vq { background: #20170a; border-color: #3a2b12; color: #ffdfa6; }
+body.theme-amber .vq-btn:not(.vq-x) { color: #ffb000; }
+body.theme-white .vq { background: #1b1d20; border-color: #31343a; color: #dfe2e6; }
+body.theme-white .vq-btn:not(.vq-x) { color: #ffffff; }
+body.theme-synth .vq { background: #200a35; border-color: #3d1a5e; color: #ecd9ff; }
+body.theme-synth .vq-btn:not(.vq-x) { color: #ff5fae; }
+body.theme-newyear .vq { background: #112641; border-color: #1f3d63; color: #e8f1ff; }
+body.theme-newyear .vq-btn:not(.vq-x) { color: #ff4d62; }
+body.dark .vq-x, body.dark 

@@ -55,7 +55,7 @@
     }, 2500);
   }, false);
 }());</script>
-  <link rel="stylesheet" href="css/style.css?v=116">
+  <link rel="stylesheet" href="css/style.css?v=117">
   <script>/* есть сохранённый вход — экран входа не показываем ни на кадр, пока приложение восстанавливает сеанс */try { if (window.localStorage.getItem("avorerxml-token")) document.documentElement.className += " has-token"; } catch (e) {}</script>
 </head>
 <body>
@@ -155,6 +155,14 @@
           <h2>Добро пожаловать в AXML</h2>
           <p>Выберите чат слева или начните новый диалог.</p>
         </div>
+        <div id="voiceQueue" class="vq hidden">
+          <button id="vqPrev" class="vq-btn" type="button" aria-label="Предыдущее голосовое"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M11 6v12L3 12zM21 6v12l-8-6z"/></svg></button>
+          <button id="vqPlay" class="vq-btn" type="button" aria-label="Пауза"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+          <button id="vqNext" class="vq-btn" type="button" aria-label="Следующее голосовое"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M13 6v12l8-6zM3 6v12l8-6z"/></svg></button>
+          <div id="vqTitle" class="vq-title"></div>
+          <span id="vqTime" class="vq-time">0:00</span>
+          <button id="vqClose" class="vq-btn vq-x" type="button" aria-label="Закрыть плеер"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
         <div id="messageArea" class="message-area hidden">
           <button id="loadOlderButton" class="load-older hidden" type="button">Загрузить предыдущие сообщения</button>
           <div id="messages" class="messages"></div>
@@ -194,7 +202,7 @@
   <script src="js/audiodev.js?v=1"></script>
   <script src="js/notify.js?v=16"></script>
   <script src="js/avatars.js?v=4"></script>
-  <script src="js/media.js?v=40"></script>
+  <script src="js/media.js?v=41"></script>
   <script src="js/voice.js?v=4"></script>
   <script src="js/filesend.js?v=1"></script>
   <script src="vendor/lottie_light_canvas.min.js?v=5.13.0"></script>
