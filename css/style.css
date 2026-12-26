@@ -184,8 +184,8 @@ svg { display: block; margin: 0 auto; pointer-events: none; }
 /* ---------- значки ролей ---------- */
 /* значки ролей: у каждой роли своя иконка и свой цвет (владелец — золото, администратор — синий, модератор — фиолетовый) */
 /* значок роли — один SVG (круг и иконка вместе), поэтому иконка всегда ровно по центру круга при любом дробном положении и масштабе */
-.role-badge { display: inline-block; width: 20px; height: 20px; margin-left: 6px; font-size: 0; line-height: 0; vertical-align: -5px; color: #707579; -webkit-flex-shrink: 0; flex-shrink: 0; }
-.role-badge svg { display: block; width: 20px; height: 20px; }
+.role-badge { display: inline-block; width: 14px; height: 14px; margin-left: 5px; font-size: 0; line-height: 0; vertical-align: -2px; color: #707579; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.role-badge svg { display: block; width: 14px; height: 14px; }
 .role-badge .rb-circle { fill: currentColor; fill-opacity: .15; stroke: currentColor; stroke-opacity: .5; stroke-width: 1; }
 .role-badge.owner { color: #c98a06; }
 .role-badge.admin { color: #3388e0; }
