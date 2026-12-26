@@ -195,14 +195,26 @@
       rec.start = new Date().getTime();
       recorder.start(500);
       rec.ready = true;
+      notifyRecording(true);
       if (rec.released) finish(rec.pendingSend);   // палец уже отпустили, пока браузер спрашивал доступ
     }, function (err) {
       abort();
       say(err && (err.name === "NotAllowedError" || err.name === "SecurityError") ? (isIOS() ? "Нет доступа к микрофону. Разрешите его: «аА» в адресной строке → Настройки веб-сайта → Микрофон." : "Нет доступа к микрофону. Разрешите его в настройках.") : "Микрофон не найден или занят другим приложением.");
     });
   }
+  // «записывает голосовое сообщение» для остальных участников чата: отметка раз в 4 с, при отмене или отправке — «stop»
+  var recTimer = 0, recNotified = false;
+  function notifyRecording(on) {
+    window.clearInterval(recTimer); recTimer = 0;
+    if (!opts || !opts.onRecording) return;
+    if (on) {
+      recNotified = true; opts.onRecording("voice");
+      recTimer = window.setInterval(function () { if (rec && rec.ready) opts.onRecording("voice"); else notifyRecording(false); }, 4000);
+    } else if (recNotified) { recNotified = false; opts.onRecording("stop"); }
+  }
   function abort() {
     var r = rec; rec = null;
+    notifyRecording(false);
     stopFrame(frame);
     if (r) { release(r.raw); if (r.proc) r.proc.stop(); try { if (r.src) r.src.disconnect(); } catch (e) {} }
     hideUi();
@@ -212,6 +224,7 @@
     if (!r) return;
     if (!r.ready) { r.released = true; r.pendingSend = send; if (!send) abort(); return; }
     rec = null;
+    notifyRecording(false);
     stopFrame(frame);
     sec = Math.round((new Date().getTime() - r.start) / 1000);
     hideUi();

@@ -2643,3 +2643,13 @@ body.theme-synth .vq-btn:not(.vq-x) { color: #ff5fae; }
 body.theme-newyear .vq { background: #112641; border-color: #1f3d63; color: #e8f1ff; }
 body.theme-newyear .vq-btn:not(.vq-x) { color: #ff4d62; }
 body.dark .vq-x { color: #8b97a3; }
+
+/* голосовое: значки плей/пауза — векторные и строго по центру круга; статус записи — пульсирующий кружок вместо точек печати */
+.att-voice:focus { outline: 0; }
+.att-voice:focus-visible .att-voice-btn { -webkit-box-shadow: 0 0 0 3px rgba(51, 144, 236, .35); box-shadow: 0 0 0 3px rgba(51, 144, 236, .35); }
+.att-voice-btn:after, .att-voice.playing .att-voice-btn:after { content: ""; position: absolute; top: 0; left: 0; width: 44px; height: 44px; border: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M8.5 5.5v13l10.5-6.5z'/%3E%3C/svg%3E") no-repeat center center; background-size: 26px 26px; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.att-voice.playing .att-voice-btn:after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M7 5h3.6v14H7zM13.4 5H17v14h-3.6z'/%3E%3C/svg%3E"); }
+.rec-dot { display: inline-block; position: relative; width: 10px; height: 10px; margin-left: 6px; vertical-align: middle; }
+.rec-dot i { position: absolute; top: 0; left: 0; width: 10px; height: 10px; border-radius: 50%; background: currentColor; -webkit-animation: rec-pulse 1.2s infinite ease-in-out; animation: rec-pulse 1.2s infinite ease-in-out; }
+@-webkit-keyframes rec-pulse { 0%, 100% { -webkit-transform: scale(.4); opacity: .45; } 50% { -webkit-transform: scale(1); opacity: 1; } }
+@keyframes rec-pulse { 0%, 100% { transform: scale(.4); opacity: .45; } 50% { transform: scale(1); opacity: 1; } }
