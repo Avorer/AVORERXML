@@ -568,9 +568,14 @@
       window.setTimeout(function () { end(); }, 1500);
     } catch (e) { end(); }
   }
+  // WebM/Ogg старые iPhone открыть не могут вообще — говорим об этом прямо, а не просто «код 4»
+  function failText(p, code) {
+    if (p && /webm|ogg/.test(p.real || "") && /iPhone|iPad|iPod/.test(window.navigator.userAgent || "")) return "Этот iPhone не воспроизводит такой формат (WebM). Обновите iOS; новые голосовые уже отправляются в понятном ему формате";
+    return "Не удалось воспроизвести голосовое сообщение (код " + code + ")";
+  }
   function loadVoice(node, startRatio) {
     var id = Number(node.getAttribute("data-voice")), name = fileNames[id] || "voice_0.webm", mime, mine;
-    mime = /m4a$/i.test(name) ? "audio/mp4" : /ogg$/i.test(name) ? "audio/ogg" : "audio/webm";
+    mime = /m4a$/i.test(name) ? "audio/mp4" : /wav$/i.test(name) ? "audio/wav" : /ogg$/i.test(name) ? "audio/ogg" : "audio/webm";
     stopPlayer(true);
     node.className = "att-voice loading";
     mine = player = { node: node, audio: null, url: "" };
@@ -583,6 +588,7 @@
       sniffAudio(body, mime, function (realMime) { if (player !== mine) return; begin(realMime); });
     } });
     function begin(realMime) {
+      mine.real = realMime;
       var audio, total = Number(node.getAttribute("data-sec")) || 0, body = mine.body;
       mine.url = makeUrl(new window.Blob([body], { type: realMime }));
       // один и тот же элемент для всех голосовых: iOS разрешает следующему без нажатия, только если звук уже был запущен пальцем
@@ -599,8 +605,8 @@
         var code = audio.error && audio.error.code ? audio.error.code : 0;
         if (player !== mine) return;
         // запасной путь: браузер не смог открыть файл сам — расшифровываем звук и проигрываем как WAV
-        if (!mine.wav) { mine.wav = true; decodeToWav(mine.body, function (wavUrl) { if (player !== mine) { freeUrl(wavUrl); return; } mine.url2 = wavUrl; audio.src = wavUrl; try { var pr2 = audio.play(); if (pr2 && pr2.catch) pr2.catch(function () {}); } catch (e3) {} }, function () { if (player === mine) { stopPlayer(); say("Не удалось воспроизвести голосовое сообщение (код " + code + ")"); } }); return; }
-        stopPlayer(); say("Не удалось воспроизвести голосовое сообщение (код " + code + ")");
+        if (!mine.wav) { mine.wav = true; decodeToWav(mine.body, function (wavUrl) { if (player !== mine) { freeUrl(wavUrl); return; } mine.url2 = wavUrl; audio.src = wavUrl; try { var pr2 = audio.play(); if (pr2 && pr2.catch) pr2.catch(function () {}); } catch (e3) {} }, function () { if (player === mine) { stopPlayer(); say(failText(mine, code)); } }); return; }
+        stopPlayer(); say(failText(mine, code));
       };
       audio.ontimeupdate = function () {
         var d = audio.duration && isFinite(audio.duration) ? audio.duration : total;
