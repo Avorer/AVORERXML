@@ -20,6 +20,41 @@
     for (i = 0; i < list.length; i++) { try { if (window.MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
     return "";
   }
+  // WebM/Opus (Windows, Android, Linux) старые iPhone не воспроизводят, поэтому такая запись перед отправкой превращается в WAV 16 кГц моно:
+  // он играет везде, вплоть до iOS 9. Запись в MP4/AAC (iPhone, Mac) уходит как есть.
+  var WAV_RATE = 16000;
+  function wavFromBuffer(buf) {
+    var sr = buf.sampleRate, rate = sr < WAV_RATE ? sr : WAV_RATE, ratio = sr / rate, len = buf.length, chs = buf.numberOfChannels, data = [], n = Math.floor(len / ratio), out, view, i, j, k, from, to, sum, count, v, c;
+    for (c = 0; c < chs; c++) data.push(buf.getChannelData(c));
+    out = new ArrayBuffer(44 + n * 2); view = new DataView(out);
+    function str(at, t) { var q; for (q = 0; q < t.length; q++) view.setUint8(at + q, t.charCodeAt(q)); }
+    str(0, "RIFF"); view.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); str(36, "data"); view.setUint32(40, n * 2, true);
+    for (j = 0; j < n; j++) {
+      from = Math.floor(j * ratio); to = Math.min(len, Math.max(from + 1, Math.floor((j + 1) * ratio))); sum = 0; count = 0;
+      for (i = from; i < to; i++) { for (k = 0; k < chs; k++) sum += data[k][i]; count += chs; }
+      v = count ? sum / count : 0; v = v > 1 ? 1 : v < -1 ? -1 : v;
+      view.setInt16(44 + j * 2, v < 0 ? v * 32768 : v * 32767, true);
+    }
+    return new window.Blob([out], { type: "audio/wav" });
+  }
+  function toWav(blob, cb) {
+    var ctx = sharedCtx(), reader, done = false;
+    function fin(b) { if (!done) { done = true; cb(b); } }
+    if (!ctx || !window.FileReader) { fin(null); return; }
+    window.setTimeout(function () { fin(null); }, 20000);
+    try {
+      reader = new window.FileReader();
+      reader.onerror = function () { fin(null); };
+      reader.onload = function () {
+        try {
+          var p = ctx.decodeAudioData(reader.result, function (buf) { try { fin(wavFromBuffer(buf)); } catch (e) { fin(null); } }, function () { fin(null); });
+          if (p && p.catch) p.catch(function () { fin(null); });
+        } catch (e2) { fin(null); }
+      };
+      reader.readAsArrayBuffer(blob);
+    } catch (e3) { fin(null); }
+  }
   function mimeExt(mime) { return /mp4|aac/.test(mime) ? "m4a" : /ogg/.test(mime) ? "ogg" : "webm"; }
   function stopTracks(stream) { var t = stream && stream.getTracks ? stream.getTracks() : [], i; for (i = 0; i < t.length; i++) { try { t[i].stop(); } catch (e) {} } }
   function say(message) { try { if (window.AvorerMedia && window.AvorerMedia.notice) window.AvorerMedia.notice(message, 2500); } catch (e) {} }
@@ -230,13 +265,17 @@
     hideUi();
     if (send && (new Date().getTime() - r.start) < 700) { send = false; say("Удерживайте кнопку, чтобы записать голосовое сообщение"); }
     r.recorder.onstop = function () {
-      var blob, file, name, ext;
+      var blob;
       release(r.raw); if (r.stream !== r.raw) stopTracks(r.stream); if (r.proc) r.proc.stop(); try { if (r.src) r.src.disconnect(); } catch (e) {}
       if (!send || !r.chunks.length) return;
-      ext = mimeExt(r.mime); name = "voice_" + Math.max(1, sec) + "." + ext;
       blob = new window.Blob(r.chunks, { type: r.mime });
-      try { file = new window.File([blob], name, { type: r.mime }); } catch (e) { file = blob; try { file.name = name; } catch (x) {} }
-      if (window.AvorerMedia && window.AvorerMedia.addVoice(file) && opts.submit) opts.submit();
+      function ship(body, ext, type) {
+        var file, name = "voice_" + Math.max(1, sec) + "." + ext;
+        try { file = new window.File([body], name, { type: type }); } catch (e) { file = body; try { file.name = name; } catch (x) {} }
+        if (window.AvorerMedia && window.AvorerMedia.addVoice(file) && opts.submit) opts.submit();
+      }
+      if (/mp4|aac/.test(r.mime)) { ship(blob, "m4a", r.mime); return; }
+      toWav(blob, function (wav) { if (wav) ship(wav, "wav", "audio/wav"); else ship(blob, mimeExt(r.mime), r.mime); });
     };
     try { if (r.recorder.state !== "inactive") r.recorder.stop(); else r.recorder.onstop(); } catch (e) { r.recorder.onstop(); }
   }
