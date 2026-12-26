@@ -442,6 +442,7 @@
   /* ---------- голосовые сообщения ----------
      гс — обычный файл с именем voice_<секунды>.<webm|ogg|m4a>, отдельного типа на сервере нет.
      Запись и кнопка с жестами — в js/voice.js; здесь плеер и добавление записанного файла в сообщение. */
+  var sharedAudio = null, voiceRate = 1, vq = null;
   var suppressClickUntil = 0, player = null, WAVE_BARS = 34, playedVoices = {};
   try { playedVoices = JSON.parse(window.localStorage.getItem("avorerxml-voice-played") || "{}") || {}; } catch (e) { playedVoices = {}; }
   function isVoice(name) { return /^voice_\d+\.[a-z0-9]+$/i.test(String(name || "")); }
@@ -468,10 +469,11 @@
     return out;
   }
   function nextFrame(fn) { var r = window.requestAnimationFrame || window.webkitRequestAnimationFrame; return r ? r.call(window, fn) : window.setTimeout(fn, 33); }
-  function stopPlayer() {
+  function stopPlayer(keepBar) {
     var p = player, node;
-    if (!p) return;
+    if (!p) { if (!keepBar) hideBar(); return; }
     player = null;
+    if (!keepBar) hideBar();
     try { p.audio.pause(); } catch (e) {}
     freeUrl(p.url); if (p.url2) freeUrl(p.url2);
     node = p.node;
@@ -569,9 +571,10 @@
   function loadVoice(node, startRatio) {
     var id = Number(node.getAttribute("data-voice")), name = fileNames[id] || "voice_0.webm", mime, mine;
     mime = /m4a$/i.test(name) ? "audio/mp4" : /ogg$/i.test(name) ? "audio/ogg" : "audio/webm";
-    stopPlayer();
+    stopPlayer(true);
     node.className = "att-voice loading";
     mine = player = { node: node, audio: null, url: "" };
+    showBar(node);
     http("GET", "/media/file/" + id, { responseType: "blob", timeout: 120000, done: function (status, body) {
       if (player !== mine) return;
       if (status === 401) { stopPlayer(); try { options.onAuth(); } catch (e) {} return; }
@@ -582,9 +585,16 @@
     function begin(realMime) {
       var audio, total = Number(node.getAttribute("data-sec")) || 0, body = mine.body;
       mine.url = makeUrl(new window.Blob([body], { type: realMime }));
-      audio = new window.Audio(); mine.audio = audio;
+      // один и тот же элемент для всех голосовых: iOS разрешает следующему без нажатия, только если звук уже был запущен пальцем
+      audio = sharedAudio || (sharedAudio = new window.Audio()); mine.audio = audio;
       if (window.AvorerAudio) window.AvorerAudio.prepare(audio);
-      audio.onended = function () { if (player === mine) stopPlayer(); };
+      audio.onended = function () {
+        var next;
+        if (player !== mine) return;
+        // по очереди: следующее голосовое ниже по чату (в том числе пришедшее во время прослушивания)
+        next = neighbour(node, 1);
+        if (next) loadVoice(next, 0); else stopPlayer();
+      };
       audio.onerror = function () {
         var code = audio.error && audio.error.code ? audio.error.code : 0;
         if (player !== mine) return;
@@ -602,6 +612,7 @@
         if (player !== mine || !mine.audio) return;
         d = audio.duration && isFinite(audio.duration) ? audio.duration : total;
         if (d && !audio.paused && !mine.seeking) { setVoiceFill(node, audio.currentTime / d); setVoiceTime(node, audio.currentTime); }
+        paintBar();
         nextFrame(tick);
       }());
       audio.onloadedmetadata = function () {
@@ -609,6 +620,7 @@
         if (startRatio > 0 && d) { try { audio.currentTime = d * startRatio; } catch (e) {} }
       };
       audio.src = mine.url;
+      try { audio.defaultPlaybackRate = voiceRate; audio.playbackRate = voiceRate; } catch (e3) {}
       if (node.getAttribute("data-mine") !== "1") {
         markPlayed(id); node.setAttribute("data-new", "0");
         if (options && options.onPlayed && Number(node.getAttribute("data-msg")) > 0) { try { options.onPlayed(Number(node.getAttribute("data-msg"))); } catch (e0) {} }
@@ -617,10 +629,96 @@
       try { var pr = audio.play(); if (pr && pr.catch) pr.catch(function (err) { onPlayRejected(err, mine, node, audio); }); } catch (e2) { stopPlayer(); }
     }
   }
+  /* ---------- узкая панель плеера под шапкой чата: очередь голосовых сверху вниз ---------- */
+  var MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+  var ICON_PLAY = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';
+  var ICON_PAUSE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+  function voiceNodes() {
+    var box = document.getElementById("messages");
+    return box ? Array.prototype.slice.call(box.querySelectorAll(".att-voice")) : [];
+  }
+  function neighbour(node, dir) {
+    var list = voiceNodes(), i = list.indexOf(node);
+    return i < 0 ? null : list[i + dir] || null;
+  }
+  function barInit() {
+    var root;
+    if (vq) return vq;
+    root = document.getElementById("voiceQueue");
+    if (!root) return null;
+    vq = { root: root, panel: document.getElementById("chatPanel"), area: document.getElementById("messageArea"), prev: document.getElementById("vqPrev"),
+      play: document.getElementById("vqPlay"), next: document.getElementById("vqNext"), title: document.getElementById("vqTitle"), time: document.getElementById("vqTime"),
+      close: document.getElementById("vqClose"), on: false, node: null, paused: null, timeText: "", hasNext: null, frames: 0 };
+    vq.prev.onclick = function () {
+      var before;
+      if (!player) return;
+      // как везде: первое нажатие начинает текущее заново, второе подряд переключает на предыдущее
+      if (player.audio && player.audio.currentTime > 1.5) { try { player.audio.currentTime = 0; } catch (e) {} paintBar(true); return; }
+      before = neighbour(player.node, -1);
+      if (before) loadVoice(before, 0); else if (player.audio) { try { player.audio.currentTime = 0; } catch (e2) {} }
+    };
+    vq.next.onclick = function () {
+      var after;
+      if (!player) return;
+      after = neighbour(player.node, 1);
+      if (after) loadVoice(after, 0);   // последнего нет: стрелка серая и ничего не делает
+    };
+    vq.play.onclick = function () { if (player) { toggleVoice(player.node); paintBar(true); } };
+    vq.close.onclick = function () { stopPlayer(); };
+    return vq;
+  }
+  function whenText(ts) {
+    var d = new Date(Number(ts)), now = new Date();
+    if (isNaN(d.getTime())) return "";
+    return d.getDate() + " " + MONTHS[d.getMonth()] + (d.getFullYear() !== now.getFullYear() ? " " + d.getFullYear() : "") + " в " + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+  }
+  function barLayout(on) {
+    var b = barInit(), area, from;
+    if (!b || b.on === on) return;
+    b.on = on; area = b.area;
+    from = area ? area.scrollHeight - area.scrollTop - area.clientHeight : 0;   // чтобы низ чата не уезжал под панель
+    b.root.className = on ? "vq" : "vq hidden";
+    b.panel.className = b.panel.className.replace(/\s*\bhas-vq\b/g, "") + (on ? " has-vq" : "");
+    if (area) area.scrollTop = Math.max(0, area.scrollHeight - area.clientHeight - from);
+  }
+  function showBar(node) {
+    var b = barInit(), mineNode;
+    if (!b) return;
+    barLayout(true);
+    mineNode = node.getAttribute("data-mine") === "1";
+    b.title.innerHTML = '<b>' + (mineNode ? "Вы" : esc(node.getAttribute("data-from") || "")) + '</b> ' + esc(whenText(node.getAttribute("data-ts")));
+    b.node = node; b.paused = null; b.timeText = ""; b.hasNext = null; b.frames = 0;
+    paintBar(true);
+  }
+  function hideBar() {
+    var b = vq;
+    if (!b || !b.on) return;
+    barLayout(false);
+    b.node = null;
+  }
+  function paintBar(force) {
+    var b = vq, paused, t, text, hn;
+    if (!b || !b.on || !player) return;
+    paused = !!(player.audio && player.audio.paused);
+    if (force || b.paused !== paused) {
+      b.paused = paused;
+      b.play.innerHTML = paused ? ICON_PLAY : ICON_PAUSE;
+      b.play.setAttribute("aria-label", paused ? "Продолжить" : "Пауза");
+    }
+    t = player.audio ? Math.floor(player.audio.currentTime || 0) : 0;
+    text = Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60);
+    if (b.timeText !== text) { b.timeText = text; b.time.textContent = text; }
+    if (force || b.frames % 45 === 0) {
+      hn = !!neighbour(player.node, 1);
+      if (b.hasNext !== hn) { b.hasNext = hn; b.next.className = hn ? "vq-btn" : "vq-btn is-off"; }
+    }
+    b.frames += 1;
+  }
   function toggleVoice(node) {
     var same = player && player.node === node;
     if (same && player.audio) {
       if (player.audio.paused) { player.audio.play(); node.className = "att-voice playing"; } else { player.audio.pause(); node.className = "att-voice paused"; }
+      paintBar(true);
       return;
     }
     if (same) return;   // ещё грузится
@@ -780,7 +878,7 @@
         // у своего сообщения точка горит, пока его не прослушает кто-то другой; у чужого — пока не прослушаю я
         fresh = mine ? !by.length : !(playedVoices[id] || heard);
         if (!mine && !heard && playedVoices[id]) syncPlayed(Number(m.id));
-        out += '<div class="att-voice' + (fresh ? ' fresh' : '') + '" data-voice="' + id + '" data-msg="' + Number(m.id) + '" data-mine="' + (mine ? 1 : 0) + '" data-new="' + (fresh ? 1 : 0) + '" data-sec="' + voiceSeconds(name) + '" role="button" tabindex="0" aria-label="Голосовое сообщение">' +
+        out += '<div class="att-voice' + (fresh ? ' fresh' : '') + '" data-voice="' + id + '" data-from="' + esc(m.from || "") + '" data-ts="' + (Number(m.time) || 0) + '" data-msg="' + Number(m.id) + '" data-mine="' + (mine ? 1 : 0) + '" data-new="' + (fresh ? 1 : 0) + '" data-sec="' + voiceSeconds(name) + '" role="button" tabindex="0" aria-label="Голосовое сообщение">' +
           '<span class="att-voice-btn"></span><span class="att-voice-main"><span class="att-voice-wave">' + waveHtml(id) + '</span>' +
           '<span class="att-voice-meta"><span class="att-voice-time">' + clock(voiceSeconds(name)) + '</span>, ' + fmtSize(a.sizeBytes) + '<i class="att-voice-dot"></i></span></span></div>';
         continue;
