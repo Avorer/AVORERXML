@@ -49,7 +49,8 @@
   if (window.AvorerVoice) window.AvorerVoice.init({
     button: el("sendButton"), form: el("sendForm"), input: el("messageInput"),
     canRecord: function () { return !!currentChat && canSendToChat(currentChat); },
-    submit: function () { sendMessage(); }
+    submit: function () { sendMessage(); },
+    onRecording: function (kind) { reportRecording(kind); }
   });
 
   // Технические роли сервера → русские названия для интерфейса
@@ -428,7 +429,7 @@
     if (!item || !message) return;
     preview = String(message.text || "").replace(/\s+/g, " ");
     if (!preview && message.sticker) preview = "Стикер";
-    if (!preview && message.attachments && message.attachments.length) preview = "Вложение";
+    if (!preview && message.attachments && message.attachments.length) preview = /^voice_\d+\.[a-z0-9]+$/i.test(String(message.attachments[0].name || "")) ? "Голосовое сообщение" : "Вложение";
     if (preview.length > 120) preview = preview.slice(0, 120);
     item.lastMessage = preview; item.unread = 0;
     item.lastMessageId = Number(message.id) || top + 1;
@@ -1998,25 +1999,31 @@
   /* ---------- «печатает…» ---------- */
   // typers[chatId][login] = момент, до которого считаем, что человек печатает; клиент шлёт отметку раз в 4 с, показываем 6 с
   var typers = {}, typingTimer = 0, typingSentAt = 0, TYPING_SHOW_MS = 6000, TYPING_SEND_MS = 4000;
+  // Кто показан в статусе: пока хоть кто-то печатает, показываем только «печатает» (запись голоса скрыта); когда печатающих нет, а кто-то
+  // записывает голосовое — «записывает голосовое сообщение». У массива есть свойство kind: "" или "voice".
   function typingNow(chatId) {
-    var list = [], box = typers[chatId], login, now = new Date().getTime();
-    if (!box) return list;
-    for (login in box) if (box.hasOwnProperty(login)) { if (box[login] > now) list.push(login); else delete box[login]; }
+    var typing = [], voice = [], box = typers[chatId], login, now = new Date().getTime(), list;
+    if (box) for (login in box) if (box.hasOwnProperty(login)) {
+      if (box[login].until <= now) delete box[login];
+      else if (box[login].kind === "voice") voice.push(login); else typing.push(login);
+    }
+    list = typing.length ? typing : voice;
+    list.kind = typing.length ? "" : "voice";
     return list;
   }
   function typingHtml(who, group, short) {
-    var label;
-    if (!group) label = "печатает";
-    else if (who.length === 1) label = escapeHtml(who[0]) + " печатает";
-    else if (who.length === 2) label = escapeHtml(who[0]) + " и " + escapeHtml(who[1]) + " печатают";
-    else label = who.length + " " + plural(who.length, "человек", "человека", "человек") + " печатают";
-    return label + '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
+    var label, voice = who.kind === "voice", verb = voice ? ["записывает", "записывают"] : ["печатает", "печатают"], tail = voice ? " голосовое сообщение" : "";
+    if (!group) label = verb[0] + tail;
+    else if (who.length === 1) label = escapeHtml(who[0]) + " " + verb[0] + tail;
+    else if (who.length === 2) label = escapeHtml(who[0]) + " и " + escapeHtml(who[1]) + " " + verb[1] + tail;
+    else label = who.length + " " + plural(who.length, "человек", "человека", "человек") + " " + verb[1] + tail;
+    return label + (voice ? '<span class="rec-dot" aria-hidden="true"><i></i></span>' : '<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>');
   }
   // подпись и список чатов перерисовываем, только когда поменялось, кто печатает: иначе анимация точек каждую секунду начинается заново и дёргается
   var typingSig = "";
   function refreshTyping() {
     var sig = "", chatId;
-    for (chatId in typers) if (typers.hasOwnProperty(chatId)) sig += chatId + ":" + typingNow(chatId).join(",") + ";";
+    for (chatId in typers) if (typers.hasOwnProperty(chatId)) sig += chatId + ":" + typingNow(chatId).kind + typingNow(chatId).join(",") + ";";
     updateSubtitle();
     if (sig !== typingSig) { typingSig = sig; renderChatList(); }
   }
@@ -2030,8 +2037,9 @@
   function onTyping(data) {
     var me = String(data.login).toLowerCase() === myLogin.toLowerCase();
     if (me || !data.chatId) return;
+    if (data.kind === "stop") { stopTyping(data.chatId, data.login); refreshTyping(); return; }
     if (!typers[data.chatId]) typers[data.chatId] = {};
-    typers[data.chatId][data.login] = new Date().getTime() + TYPING_SHOW_MS;
+    typers[data.chatId][data.login] = { until: new Date().getTime() + TYPING_SHOW_MS, kind: data.kind === "voice" ? "voice" : "" };
     refreshTyping();
     if (!typingTimer) typingTimer = window.setTimeout(typingTick, 1000);
   }
@@ -2048,6 +2056,14 @@
     if (now - typingSentAt < TYPING_SEND_MS) return;
     typingSentAt = now;
     request("typing", { chatId: currentChat.id }).catch(function () {});
+  }
+  // запись голосового: сообщаем участникам чата, где началась запись, и снимаем отметку в том же чате
+  var recordingChat = null;
+  function reportRecording(kind) {
+    var id = kind === "voice" ? (currentChat && !isSystemChat(currentChat) && !currentChat.isAi ? currentChat.id : null) : recordingChat;
+    if (!id) return;
+    recordingChat = kind === "voice" ? id : null;
+    request("typing", { chatId: id, kind: kind }).catch(function () {});
   }
   var aiOnline = null;   // null — сервер не сообщал (старый сервер)
   function setAiOnline(value) {
