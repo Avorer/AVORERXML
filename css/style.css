@@ -2642,4 +2642,4 @@ body.theme-synth .vq { background: #200a35; border-color: #3d1a5e; color: #ecd9f
 body.theme-synth .vq-btn:not(.vq-x) { color: #ff5fae; }
 body.theme-newyear .vq { background: #112641; border-color: #1f3d63; color: #e8f1ff; }
 body.theme-newyear .vq-btn:not(.vq-x) { color: #ff4d62; }
-body.dark .vq-x, body.dark 
+body.dark .vq-x { color: #8b97a3; }
