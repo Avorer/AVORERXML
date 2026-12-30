@@ -3148,7 +3148,7 @@
   }
 
   /* ---------- темы и аккаунт ---------- */
-  var THEME_NAMES = [["light", "Белый снег"], ["dark", "Ночная синь"], ["green", "Зелёная матрица"], ["amber", "Янтарный закат"], ["white", "Серебряный иней"], ["synth", "Фиолетовый неон"], ["newyear", "Новый год"]];
+  var THEME_NAMES = [["light", "Белый снег"], ["dark", "Ночная синь"], ["green", "Зелёная матрица"], ["amber", "Янтарный закат"], ["white", "Серебряный иней"], ["synth", "Фиолетовый неон"], ["newyear", "Новый 2К27"]];
   function currentTheme() {
     var c = document.body.className;
     return c === "" ? "light" : c === "dark" ? "dark" : c.replace(/^dark theme-/, "");

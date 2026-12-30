@@ -2389,7 +2389,7 @@ body.theme-newyear .chat-item-name, body.theme-newyear .chat-title { color: #fff
 .ns-cnt-b.on i { background: #2bd4b8; }
 .ns-cnt-b.on span { color: #2bb5a0; opacity: 1; }
 /* имя скрыто: вместо буквы — значок приложения AXML */
-.ns-pv-av.ns-pv-brand, .ns-toast-av.ns-toast-brand { font-size: 0; color: transparent; background: #1a6fd6 url(../icons/icon-192.png) center center no-repeat; -webkit-background-size: cover; background-size: cover; }
+.ns-pv-av.ns-pv-brand, .ns-toast-av.ns-toast-brand { font-size: 0; color: transparent; background: #1a6fd6 url(../icons/icon-round-192.png) center center no-repeat; -webkit-background-size: cover; background-size: cover; }
 /* файлы и документы в сообщениях и в ленте вложений */
 .attach-item.file .attach-thumb { background-color: #3390ec; text-align: center; }
 .attach-ext { display: block; margin-top: 12px; color: #fff; font-size: 15px; font-weight: bold; line-height: 18px; }
@@ -2653,3 +2653,7 @@ body.dark .vq-x { color: #8b97a3; }
 .rec-dot i { position: absolute; top: 0; left: 0; width: 10px; height: 10px; border-radius: 50%; background: currentColor; -webkit-animation: rec-pulse 1.2s infinite ease-in-out; animation: rec-pulse 1.2s infinite ease-in-out; }
 @-webkit-keyframes rec-pulse { 0%, 100% { -webkit-transform: scale(.4); opacity: .45; } 50% { -webkit-transform: scale(1); opacity: 1; } }
 @keyframes rec-pulse { 0%, 100% { transform: scale(.4); opacity: .45; } 50% { transform: scale(1); opacity: 1; } }
+/* значок приложения (круглый) вместо буквы X на входе и в приветствии; цвета тем на него не влияют */
+body .brand-mark, body .empty-logo, body .empty-state .empty-logo { background: url(../icons/icon-round-192.png) center center no-repeat !important; -webkit-background-size: cover !important; background-size: cover !important; color: transparent; font-size: 0; -webkit-box-shadow: none !important; box-shadow: none !important; }
+/* на телефонах и планшетах после записи голоса у кнопок не должно оставаться системной цветной обводки фокуса */
+@media (pointer: coarse), (hover: none) { button:focus, a:focus, [tabindex]:focus, [role="button"]:focus { outline: 0; } }
