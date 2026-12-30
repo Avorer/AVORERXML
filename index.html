@@ -55,14 +55,14 @@
     }, 2500);
   }, false);
 }());</script>
-  <link rel="stylesheet" href="css/style.css?v=119">
+  <link rel="stylesheet" href="css/style.css?v=120">
   <script>/* есть сохранённый вход — экран входа не показываем ни на кадр, пока приложение восстанавливает сеанс */try { if (window.localStorage.getItem("avorerxml-token")) document.documentElement.className += " has-token"; } catch (e) {}</script>
 </head>
 <body>
   <div id="app" class="app">
     <section id="loginScreen" class="login-screen">
       <form id="loginForm" class="login-card">
-        <div class="brand-mark">X</div>
+        <div class="brand-mark" role="img" aria-label="AXML"></div>
         <h1>AXML</h1>
         <p id="authDescription" class="muted">Войдите в свой аккаунт</p>
         <div id="inviteNotice" class="invite-notice hidden">Вас пригласили. Войдите или зарегистрируйтесь, чтобы продолжить.</div>
@@ -84,7 +84,7 @@
         <div class="login-foot">Защищённое подключение</div>
       </form>
       <form id="forgotForm" class="login-card hidden" novalidate>
-        <div class="brand-mark">X</div>
+        <div class="brand-mark" role="img" aria-label="AXML"></div>
         <h1>Восстановление</h1>
         <p class="muted">Укажите почту аккаунта, мы пришлём код подтверждения</p>
         <label for="forgotEmail">Email</label>
@@ -94,7 +94,7 @@
         <button id="forgotBack" class="plain-button" type="button">Назад ко входу</button>
       </form>
       <form id="codeForm" class="login-card hidden" novalidate>
-        <div class="brand-mark">X</div>
+        <div class="brand-mark" role="img" aria-label="AXML"></div>
         <h1 id="codeTitle">Код из письма</h1>
         <p id="codeDescription" class="muted"></p>
         <label for="codeInput">Шестизначный код</label>
@@ -151,7 +151,7 @@
           <button id="chatMoreButton" class="icon-button" type="button" aria-label="Информация"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 3.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4zm0 6.5a2 2 0 100 4 2 2 0 000-4z"/></svg></button>
         </header>
         <div id="emptyState" class="empty-state">
-          <div class="empty-logo">X</div>
+          <div class="empty-logo" role="img" aria-label="AXML"></div>
           <h2>Добро пожаловать в AXML</h2>
           <p>Выберите чат слева или начните новый диалог.</p>
         </div>
@@ -203,11 +203,11 @@
   <script src="js/notify.js?v=16"></script>
   <script src="js/avatars.js?v=4"></script>
   <script src="js/media.js?v=42"></script>
-  <script src="js/voice.js?v=6"></script>
+  <script src="js/voice.js?v=7"></script>
   <script src="js/filesend.js?v=1"></script>
   <script src="vendor/lottie_light_canvas.min.js?v=5.13.0"></script>
   <script src="js/stickers.js?v=13"></script>
-  <script src="js/app.js?v=112"></script>
+  <script src="js/app.js?v=113"></script>
   <script src="js/emoji.js?v=12"></script>
   <script src="js/install.js?v=2"></script>
 </body>

@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var opts = null, btn = null, vbtn = null, recEl = null, form = null, input = null, panel = null;
-  var HINT = "‹ <span class=\"vp-w\">Влево — </span>отмена", micMode = false, rec = null, frame = 0, smooth = [], BARS = 26, MAX_SEC = 300, TAP_MS = 450, WARM_MS = 90000, WARM_IOS_MS = 1800000, warm = null, shownSec = -1, upAt = 0, sepCache = null, lastKey = "", shared = null;
+  var HINT = "‹ <span class=\"vp-w\">Влево — </span>отмена", micMode = false, rec = null, frame = 0, smooth = [], BARS = 26, MAX_SEC = 300, TAP_MS = 450, UI_MS = 260, WARM_MS = 90000, WARM_IOS_MS = 1800000, warm = null, shownSec = -1, upAt = 0, sepCache = null, lastKey = "", shared = null;
   var LOCK_PX = 70, CANCEL_PX = 110;
 
   function el(id) { return document.getElementById(id); }
@@ -193,6 +193,11 @@
     if (form.className.indexOf("rec-on") < 0) form.className += " rec-on";
     el("vpHint").className = "vp-hint";
   }
+  // после записи фокус не должен оставаться на кнопке (в Android он рисуется цветной рамкой)
+  function blurButtons() {
+    var a = document.activeElement;
+    try { if (a && a.blur && a !== input && /^(BUTTON|A)$/.test(a.tagName)) a.blur(); } catch (e) {}
+  }
   function hideUi() {
     if (panel) panel.className = "voice-panel hidden";
     if (form) form.className = form.className.replace(/\s*rec-on/g, "");
@@ -200,6 +205,7 @@
     if (vbtn) { vbtn.style.webkitTransform = vbtn.style.transform = ""; }
     recEl = null;
     lastKey = "";
+    blurButtons();
     refresh();
   }
 
@@ -209,7 +215,9 @@
     if (rec || !canRecord()) return;
     rec = { token: token, start: new Date().getTime(), released: false, chunks: [], ready: false };
     smooth = []; shownSec = -1;
-    showUi(); stopFrame(frame); loop();
+    // панель записи показываем, только когда кнопку уже держат: короткое касание (переключение режима) не должно её мигать
+    rec.uiTimer = window.setTimeout(function () { if (rec && rec.token === token && !rec.released) { rec.uiShown = true; showUi(); if (rec.ready) notifyRecording(true); } }, UI_MS);
+    stopFrame(frame); loop();
     acquire().then(function (raw) {
       var mime, recorder, proc, stream, ctx, src;
       if (!rec || rec.token !== token) { release(raw); return; }
@@ -230,7 +238,7 @@
       rec.start = new Date().getTime();
       recorder.start(500);
       rec.ready = true;
-      notifyRecording(true);
+      if (rec.uiShown) notifyRecording(true);   // собеседникам «записывает» показываем только при настоящей записи, не при коротком касании
       if (rec.released) finish(rec.pendingSend);   // палец уже отпустили, пока браузер спрашивал доступ
     }, function (err) {
       abort();
@@ -249,6 +257,7 @@
   }
   function abort() {
     var r = rec; rec = null;
+    if (r) window.clearTimeout(r.uiTimer);
     notifyRecording(false);
     stopFrame(frame);
     if (r) { release(r.raw); if (r.proc) r.proc.stop(); try { if (r.src) r.src.disconnect(); } catch (e) {} }
@@ -259,6 +268,7 @@
     if (!r) return;
     if (!r.ready) { r.released = true; r.pendingSend = send; if (!send) abort(); return; }
     rec = null;
+    window.clearTimeout(r.uiTimer);
     notifyRecording(false);
     stopFrame(frame);
     sec = Math.round((new Date().getTime() - r.start) / 1000);
